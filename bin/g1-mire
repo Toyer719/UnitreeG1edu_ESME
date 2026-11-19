@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Le robot se place devant la mire ArUco « origine » (6 marqueurs), vue par sa caméra :
+#   g1-mire imprimer [--cote 70] [--sortie ~/mire_origine.pdf]   la mire à imprimer (A4 paysage)
+#   g1-mire voir [--camera poitrine|tete|N] --cote <mm mesurés>    où est le robot (rien ne bouge)
+#   g1-mire aller --distance 1.0 --cote <mm> [--armer]            se placer devant elle (à blanc sans --armer)
+# Python du projet (.venv-projet : OpenCV 4.11 avec ArUco) avec ROS 2 et le SDK Python d'Unitree.
+# Pas de set -u : les scripts de ROS 2 ne le supportent pas.
+RACINE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+source "$HOME/robot-g1/setup/env.sh"
+PY="$RACINE/.venv-projet/bin/python"
+[ -x "$PY" ] || PY="$HOME/robot-g1/.venv-projet/bin/python"
+export PYTHONPATH="$RACINE:$RACINE/third_party/unitree_sdk2_python${PYTHONPATH:+:$PYTHONPATH}"
+exec "$PY" "$RACINE/outils/mire.py" "$@"
