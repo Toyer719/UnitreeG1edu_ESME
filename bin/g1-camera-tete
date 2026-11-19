@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# La caméra de la tête du G1 (RealSense D435i, branchée sur le Jetson), lue par nous dans un petit
+# conteneur, car le service videohub d'Unitree ne répond pas sur ce robot (il attend /dev/video4,
+# qui n'existe pas : vu le 19/11/2026) :
+#   g1-camera-tete demarrer   lance la capture sur le Jetson : /camera_tete/image/compressed (640 × 480, 10 Hz)
+#   g1-camera-tete voir       ouvre l'image sur le PC (rqt_image_view)
+#   g1-camera-tete etat       la capture tourne-t-elle, et à quelle fréquence arrive l'image ?
+#   g1-camera-tete arreter    arrête la capture (rien d'autre n'est touché sur le Jetson)
+# Le robot ne bouge pas : on lit seulement l'image. Câble branché, après source ~/robot-g1/setup/robot.sh.
+# Pas de set -u : les scripts de ROS 2 ne le supportent pas.
+JETSON="${G1_JETSON:-unitree@192.168.123.164}"
+NOM=g1-camera-tete
+SUJET=/camera_tete/image/compressed
+SSH=(ssh -o BatchMode=yes -o ConnectTimeout=5 "$JETSON")
+
+dire() { echo "g1-camera-tete : $*"; }
+
+trouver_couleur() {
+  # Le nœud vidéo couleur de la RealSense : celui qui donne du YUYV (VIDIOC_ENUM_FMT, sans outil)
+  "${SSH[@]}" python3 - <<'EOF'
+import fcntl, glob, os, struct
+VIDIOC_ENUM_FMT = 0xc0405602
+YUYV = 0x56595559
+for chemin in sorted(glob.glob('/dev/video*'), key=lambda p: int(p[10:]) if p[10:].isdigit() else 999):
+    nom = open(f'/sys/class/video4linux/{os.path.basename(chemin)}/name').read().strip() if os.path.exists(
+        f'/sys/class/video4linux/{os.path.basename(chemin)}/name') else ''
+    if 'RealSense' not in nom:
+        continue
+    try:
+        fd = os.open(chemin, os.O_RDWR | os.O_NONBLOCK)
+    except OSError:
+        continue
+    try:
+        for i in range(32):
+            buf = bytearray(struct.pack('II', i, 1) + bytes(56))
+            try:
+                fcntl.ioctl(fd, VIDIOC_ENUM_FMT, buf)
+            except OSError:
+                break
+            if struct.unpack_from('I', buf, 44)[0] == YUYV:
+                print(chemin)
+                raise SystemExit(0)
+    finally:
+        os.close(fd)
+raise SystemExit(1)
+EOF
+}
+
+case "$1" in
+  demarrer)
+    dev=$(trouver_couleur) || { dire "erreur : pas de caméra RealSense couleur trouvée sur le Jetson (câble ? Jetson allumé ?)"; exit 1; }
+    "${SSH[@]}" "docker rm -f $NOM >/dev/null 2>&1; docker run -d --rm --name $NOM --network host --init \
+      --user \"\$(id -u):\$(id -g)\" --device $dev:/dev/g1_camera -e ROS_DOMAIN_ID=0 -e G1_INTERFACES=auto \
+      -e G1_LANCEMENT=commande g1-jetson:arm64 ros2 run g1_equipe camera_usb --ros-args \
+      -p peripherique:=/dev/g1_camera -p largeur:=640 -p hauteur:=480 -p ips:=30 -p largeur_publiee:=640 \
+      -p frequence_hz:=10 -r /camera_poitrine/image/compressed:=$SUJET \
+      -r /camera_poitrine/etat:=/camera_tete/etat >/dev/null" \
+      || { dire "erreur : le conteneur ne démarre pas (g1-jetson envoyer d'abord ?)"; exit 1; }
+    dire "capture lancée sur le Jetson ($dev) : $SUJET, 640 × 480 à 10 Hz. Pour voir : g1-camera-tete voir"
+    ;;
+  voir)
+    source "$HOME/robot-g1/setup/env.sh"
+    exec ros2 run rqt_image_view rqt_image_view "$SUJET"
+    ;;
+  etat)
+    "${SSH[@]}" "docker ps --filter name=$NOM --format '{{.Names}} : {{.Status}}'" | grep . || dire "la capture ne tourne pas"
+    source "$HOME/robot-g1/setup/env.sh"
+    timeout 6 ros2 topic hz "$SUJET" 2>/dev/null | head -2
+    ;;
+  arreter)
+    "${SSH[@]}" "docker rm -f $NOM >/dev/null 2>&1" && dire "capture arrêtée"
+    ;;
+  *)
+    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2
+    ;;
+esac

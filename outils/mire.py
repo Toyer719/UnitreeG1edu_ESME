@@ -68,9 +68,12 @@ PAS_MAX = 30
 DUREE_MAX_S = 180.0
 ATTENTE_ARRET_S = 2.0          # le robot se pose avant qu'on mesure de nouveau
 COTE_PX_MIN = 16.0             # en dessous, la mire est trop petite dans l'image
-# Caméra de la tête (--camera tete) : position approchée, à vérifier (--camera-z, --camera-tangage)
-POSITION_TETE = {"x": 0.06, "y": 0.0, "z": 1.25, "roulis": 0.0, "tangage": math.radians(35.0), "lacet": 0.0}
-CHAMP_TETE_DEG = 70.0
+# Caméra de la tête (--camera tete) : la RealSense D435i, lue par g1-camera-tete sur SUJET_TETE.
+# Position approchée d'après une image du 19/11 (elle regarde nettement vers le bas), à vérifier
+# (--camera-z, --camera-tangage). Champ : 69° en 16/9, environ 55° en 640 × 480 (4/3).
+SUJET_TETE = "/camera_tete/image/compressed"
+POSITION_TETE = {"x": 0.06, "y": 0.0, "z": 1.20, "roulis": 0.0, "tangage": math.radians(50.0), "lacet": 0.0}
+CHAMP_TETE_DEG = 55.0
 ETATS_PONT_OK = ("pret", "en_mouvement")
 # Suivre une mire tenue à la main (g1-mire suivre)
 SUIVI_DISTANCE = 1.2           # m gardés entre le robot et la mire
@@ -390,74 +393,13 @@ def consigne_suivi(s, etat, distance=SUIVI_DISTANCE, distance_min=SUIVI_DISTANCE
 
 # ---------------------------------------------------------------- l'image
 
-class SourceTete:
-    """La caméra de la tête du G1 : service videohub (api 1001), par ROS 2 comme le pilotage
-    (/api/videohub/request, JPEG dans le champ binary de /api/videohub/response) ; 5 demandes par
-    seconde au plus. Seules les réponses à nos demandes comptent."""
-
-    def __init__(self, noeud, periode=0.2):
-        from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
-        from unitree_api.msg import Request, Response
-        self.Request = Request
-        fiable = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE, history=HistoryPolicy.KEEP_LAST)
-        au_mieux = QoSProfile(depth=50, reliability=ReliabilityPolicy.BEST_EFFORT, history=HistoryPolicy.KEEP_LAST)
-        self.pub = noeud.create_publisher(Request, "/api/videohub/request", fiable)
-        noeud.create_subscription(Response, "/api/videohub/response", self._recevoir, au_mieux)
-        self.description = "caméra de la tête du robot (videohub)"
-        self._verrou = threading.Lock()
-        self._attendus = set()
-        self._derniere = None
-        self._numero = 0
-        self._fin = threading.Event()
-        self._fil = threading.Thread(target=self._demander, args=(periode,), daemon=True)
-        self._fil.start()
-
-    def _demander(self, periode):
-        while not self._fin.is_set():
-            ident = time.monotonic_ns()
-            r = self.Request()
-            h = r.header
-            h.identity.id = ident
-            h.identity.api_id = 1001
-            h.lease.id = 0
-            h.policy.priority = 0
-            h.policy.noreply = False
-            r.parameter = ""
-            r.binary = []
-            with self._verrou:
-                self._attendus.add(ident)
-                if len(self._attendus) > 50:
-                    self._attendus = set(sorted(self._attendus)[-20:])
-            self.pub.publish(r)
-            self._fin.wait(periode)
-
-    def _recevoir(self, msg):
-        ident = msg.header.identity.id
-        with self._verrou:
-            if ident not in self._attendus:
-                return
-            self._attendus.discard(ident)
-        if msg.header.status.code != 0:
-            return
-        b = msg.binary
-        octets = b.tobytes() if hasattr(b, "tobytes") else bytes(v & 0xFF for v in b)
-        with self._verrou:
-            self._numero += 1
-            self._derniere = (self._numero, octets, time.time())
-
-    def prendre(self, apres=0):
-        cv2 = _cv2()
-        with self._verrou:
-            derniere = self._derniere
-        if derniere is None or derniere[0] <= apres:
-            return None
-        image = cv2.imdecode(np.frombuffer(derniere[1], np.uint8), cv2.IMREAD_COLOR)
-        if image is None:
-            return None
-        return derniere[0], image, derniere[2]
-
-    def fermer(self):
-        self._fin.set()
+def SourceTete(noeud):
+    """La caméra de la tête : l'image publiée par g1-camera-tete (RealSense du Jetson) sur SUJET_TETE.
+    Le service videohub d'Unitree ne répond pas sur ce robot (il attend /dev/video4, absent)."""
+    from outils.visiteurs import SourceRobot
+    source = SourceRobot(noeud, SUJET_TETE)
+    source.description = f"caméra de la tête du robot ({SUJET_TETE}, lancée par g1-camera-tete)"
+    return source
 
 
 class Ros:
@@ -576,7 +518,8 @@ class Oeil:
                      "moins précise ; rapprochez le robot, imprimez-la plus grande, ou publiez l'image en 1280 px")
             R, t = mire_dans_robot(pose, self.position)
             return situation(R, t, self.args.distance, self.args.sol), pose
-        return None, "aucune image reçue"
+        return None, ("aucune image reçue (caméra de la tête : g1-camera-tete demarrer)"
+                      if self.args.camera == "tete" else "aucune image reçue")
 
     def mediane(self, duree=1.0, minimum=3):
         """Médiane des situations sur « duree » secondes (robot immobile), ou (None, raison)."""
