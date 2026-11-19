@@ -6,10 +6,12 @@ g1-mire : le robot se place devant la mire ArUco « origine » (6 marqueurs), vu
   g1-mire voir                           la mire et où est le robot par rapport à elle (rien ne bouge)
   g1-mire aller --distance 1.0           ce que ferait le robot, sans bouger (essai à blanc)
   g1-mire aller --distance 1.0 --armer   le robot se place à 1 m devant la mire, face à elle
+  g1-mire suivre --armer                 quelqu'un tient la mire : le robot se tourne vers elle et
+                                         garde 1,2 m ; si la personne bouge, il la suit
 
 Réglages communs :
-  --camera poitrine|tete|N|/dev/…|image.png   d'où vient l'image (défaut : poitrine, la See3CAM du
-        robot sur /camera_poitrine/image/compressed ; tete : la caméra de la tête, service videohub)
+  --camera tete|poitrine|N|/dev/…|image.png   d'où vient l'image (défaut : tete, la caméra de la tête
+        du robot, service videohub par ROS 2 ; poitrine : la See3CAM sur /camera_poitrine/image/compressed)
   --cote 70        côté d'un carré noir de la mire, en mm, MESURÉ sur la feuille imprimée
   --lieu L         position de la caméra sur le robot : camera.yaml du lieu (sinon l'exemple)
   --calibration K.npz   étalonnage de la caméra (K, dist, image_size), sinon son champ de vision
@@ -70,6 +72,19 @@ COTE_PX_MIN = 16.0             # en dessous, la mire est trop petite dans l'imag
 POSITION_TETE = {"x": 0.06, "y": 0.0, "z": 1.25, "roulis": 0.0, "tangage": math.radians(35.0), "lacet": 0.0}
 CHAMP_TETE_DEG = 70.0
 ETATS_PONT_OK = ("pret", "en_mouvement")
+# Suivre une mire tenue à la main (g1-mire suivre)
+SUIVI_DISTANCE = 1.2           # m gardés entre le robot et la mire
+SUIVI_DISTANCE_MIN = 0.8       # m : jamais plus près ; le robot s'arrête (ou recule avec --reculer)
+SUIVI_BANDE_DEBUT = 0.20       # m d'écart pour se mettre à marcher
+SUIVI_BANDE_FIN = 0.08         # m d'écart pour s'arrêter (le robot glisse encore de 10 à 20 cm)
+SUIVI_ANGLE_DEBUT = math.radians(10.0)
+SUIVI_ANGLE_FIN = math.radians(4.0)
+SUIVI_ANGLE_MARCHE = math.radians(30.0)   # au-delà, il tourne sur place avant d'avancer
+SUIVI_VITESSE_LOIN = 0.20      # m/s quand la mire est à plus de 0,6 m de la bonne distance
+SUIVI_RECUL = 0.12             # m/s en arrière (--reculer)
+SUIVI_RECUL_MAX = 1.0          # m en arrière au plus pendant un suivi
+SUIVI_PERDUE_S = 0.8           # s sans voir la mire : le robot s'arrête et attend
+SUIVI_DUREE_S = 300.0
 
 
 class Erreur(Exception):
@@ -317,43 +332,138 @@ def texte_situation(s, distance):
             f"{s['cible_y'] * 100:+.0f} cm à gauche, {math.degrees(s['cible_angle']):+.0f}°")
 
 
+def consigne_suivi(s, etat, distance=SUIVI_DISTANCE, distance_min=SUIVI_DISTANCE_MIN, reculer=False,
+                   recule_m=0.0, vitesse_lin=VITESSE_LIN, vitesse_rot=VITESSE_ROT):
+    """Suivre une mire tenue à la main : (vx, wz, état, texte). « s » : la situation vue (None si la
+    mire n'est pas vue depuis un moment) ; « état » : {"tourne": bool, "marche": -1, 0 ou 1}, gardé
+    d'un appel à l'autre (hystérésis : on démarre à 20 cm ou 10° d'écart, on s'arrête à 8 cm ou 4°,
+    car le robot glisse encore après l'arrêt). Jamais en marche et en pas de côté à la fois ; tourner
+    et avancer ensemble, oui. Jamais plus près que distance_min."""
+    etat = dict(etat)
+    if s is None:
+        etat.update(tourne=False, marche=0)
+        return 0.0, 0.0, etat, "mire perdue : je m'arrête et j'attends"
+    d = math.hypot(s["mire_x"], s["mire_y"])
+    angle = math.atan2(s["mire_y"], s["mire_x"])
+    ecart = d - distance
+    if etat.get("tourne"):
+        if abs(angle) < SUIVI_ANGLE_FIN:
+            etat["tourne"] = False
+    elif abs(angle) > SUIVI_ANGLE_DEBUT:
+        etat["tourne"] = True
+    marche = etat.get("marche", 0)
+    if marche > 0 and ecart < SUIVI_BANDE_FIN:
+        marche = 0
+    elif marche < 0 and ecart > -SUIVI_BANDE_FIN:
+        marche = 0
+    elif marche == 0 and ecart > SUIVI_BANDE_DEBUT:
+        marche = 1
+    elif marche == 0 and ecart < -SUIVI_BANDE_DEBUT and reculer:
+        marche = -1
+    if marche > 0 and abs(angle) > SUIVI_ANGLE_MARCHE:
+        marche = 0                                    # d'abord se tourner vers la mire
+    if d < distance_min:
+        marche = -1 if reculer and recule_m < SUIVI_RECUL_MAX else 0
+    if marche < 0 and recule_m >= SUIVI_RECUL_MAX:
+        marche = 0
+    etat["marche"] = marche
+    wz = math.copysign(vitesse_rot, angle) if etat["tourne"] else 0.0
+    if marche > 0:
+        vx = max(vitesse_lin, SUIVI_VITESSE_LOIN) if ecart > 0.6 else vitesse_lin
+    elif marche < 0:
+        vx = -max(SUIVI_RECUL, vitesse_lin if vitesse_lin > VITESSE_LIN else SUIVI_RECUL)
+    else:
+        vx = 0.0
+    morceaux = []
+    if wz:
+        morceaux.append("je tourne vers la " + ("gauche" if wz > 0 else "droite"))
+    if vx > 0:
+        morceaux.append("j'avance")
+    elif vx < 0:
+        morceaux.append("je recule")
+    if d < distance_min and vx >= 0:
+        morceaux.append(f"trop près (moins de {distance_min:.1f} m) : je ne m'approche plus")
+    texte = (f"mire à {d:.2f} m, {math.degrees(angle):+.0f}° : "
+             + (", ".join(morceaux) if morceaux else "je reste en place"))
+    return vx, wz, etat, texte
+
+
 # ---------------------------------------------------------------- l'image
 
 class SourceTete:
-    """La caméra de la tête du G1 : service videohub (api 1001, JPEG), par le SDK d'Unitree."""
+    """La caméra de la tête du G1 : service videohub (api 1001), par ROS 2 comme le pilotage
+    (/api/videohub/request, JPEG dans le champ binary de /api/videohub/response) ; 5 demandes par
+    seconde au plus. Seules les réponses à nos demandes comptent."""
 
-    def __init__(self, interface="eno2"):
-        try:
-            from unitree_sdk2py.core.channel import ChannelFactoryInitialize
-            from unitree_sdk2py.go2.video.video_client import VideoClient
-        except ImportError:
-            raise Erreur("unitree_sdk2py introuvable : lancez g1-mire (il le charge depuis third_party)") from None
-        ChannelFactoryInitialize(0, interface)
-        self.client = VideoClient()
-        self.client.SetTimeout(3.0)
-        self.client.Init()
-        self.description = "caméra de la tête (videohub)"
+    def __init__(self, noeud, periode=0.2):
+        from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
+        from unitree_api.msg import Request, Response
+        self.Request = Request
+        fiable = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE, history=HistoryPolicy.KEEP_LAST)
+        au_mieux = QoSProfile(depth=50, reliability=ReliabilityPolicy.BEST_EFFORT, history=HistoryPolicy.KEEP_LAST)
+        self.pub = noeud.create_publisher(Request, "/api/videohub/request", fiable)
+        noeud.create_subscription(Response, "/api/videohub/response", self._recevoir, au_mieux)
+        self.description = "caméra de la tête du robot (videohub)"
+        self._verrou = threading.Lock()
+        self._attendus = set()
+        self._derniere = None
         self._numero = 0
+        self._fin = threading.Event()
+        self._fil = threading.Thread(target=self._demander, args=(periode,), daemon=True)
+        self._fil.start()
+
+    def _demander(self, periode):
+        while not self._fin.is_set():
+            ident = time.monotonic_ns()
+            r = self.Request()
+            h = r.header
+            h.identity.id = ident
+            h.identity.api_id = 1001
+            h.lease.id = 0
+            h.policy.priority = 0
+            h.policy.noreply = False
+            r.parameter = ""
+            r.binary = []
+            with self._verrou:
+                self._attendus.add(ident)
+                if len(self._attendus) > 50:
+                    self._attendus = set(sorted(self._attendus)[-20:])
+            self.pub.publish(r)
+            self._fin.wait(periode)
+
+    def _recevoir(self, msg):
+        ident = msg.header.identity.id
+        with self._verrou:
+            if ident not in self._attendus:
+                return
+            self._attendus.discard(ident)
+        if msg.header.status.code != 0:
+            return
+        b = msg.binary
+        octets = b.tobytes() if hasattr(b, "tobytes") else bytes(v & 0xFF for v in b)
+        with self._verrou:
+            self._numero += 1
+            self._derniere = (self._numero, octets, time.time())
 
     def prendre(self, apres=0):
         cv2 = _cv2()
-        code, donnees = self.client.GetImageSample()
-        if code != 0 or not donnees:
+        with self._verrou:
+            derniere = self._derniere
+        if derniere is None or derniere[0] <= apres:
             return None
-        image = cv2.imdecode(np.frombuffer(bytes(donnees), np.uint8), cv2.IMREAD_COLOR)
+        image = cv2.imdecode(np.frombuffer(derniere[1], np.uint8), cv2.IMREAD_COLOR)
         if image is None:
             return None
-        self._numero += 1
-        return self._numero, image, time.time()
+        return derniere[0], image, derniere[2]
 
     def fermer(self):
-        pass
+        self._fin.set()
 
 
 class Ros:
     """Le nœud ROS 2 de g1-mire : image du robot, état du pont, ordres /cmd_vel."""
 
-    def __init__(self, avec_image, armer=False):
+    def __init__(self, avec_image, armer=False, tete=False):
         import rclpy
         from geometry_msgs.msg import Twist
         from std_msgs.msg import String
@@ -371,6 +481,8 @@ class Ros:
             from outils.visiteurs import SourceRobot
             self.source = SourceRobot(self.noeud, SUJET_IMAGE)
             self.source.description = f"caméra de poitrine du robot ({SUJET_IMAGE})"
+        if tete:
+            self.source = SourceTete(self.noeud)
         self._fin = threading.Event()
         self._fil = threading.Thread(target=self._tourner, daemon=True)
         self._fil.start()
@@ -417,7 +529,7 @@ def ouvrir_source(texte, camera, ros):
     if texte == "poitrine":
         return ros.source
     if texte == "tete":
-        return SourceTete()
+        return ros.source
     from outils.visiteurs import SourceLocale
     return SourceLocale(texte, camera)
 
@@ -509,7 +621,8 @@ def lire_camera(lieu):
 
 def commande_voir(args):
     camera, origine = lire_camera(args.lieu)
-    ros = Ros(avec_image=args.camera == "poitrine") if args.camera == "poitrine" else None
+    ros = Ros(avec_image=args.camera == "poitrine", tete=args.camera == "tete") \
+        if args.camera in ("poitrine", "tete") else None
     source = ouvrir_source(args.camera, camera, ros)
     dire(f"image : {source.description} ; position de la caméra : {origine} ; carrés de {args.cote:.0f} mm")
     oeil = Oeil(source, camera, args)
@@ -534,7 +647,7 @@ def commande_aller(args):
     if args.distance < DISTANCE_MIN + 0.1:
         raise Erreur(f"--distance {args.distance} : au moins {DISTANCE_MIN + 0.1:.2f} m")
     camera, origine = lire_camera(args.lieu)
-    ros = Ros(avec_image=args.camera == "poitrine", armer=args.armer)
+    ros = Ros(avec_image=args.camera == "poitrine", armer=args.armer, tete=args.camera == "tete")
     source = ouvrir_source(args.camera, camera, ros)
     oeil = Oeil(source, camera, args)
     dire(f"image : {source.description} ; position de la caméra : {origine} ; carrés de {args.cote:.0f} mm"
@@ -603,6 +716,102 @@ def commande_aller(args):
             ros.fermer()
 
 
+class Vigie:
+    """Regarde la mire en continu (fil à part) : la dernière situation vue et son heure."""
+
+    def __init__(self, oeil):
+        self.oeil = oeil
+        self._verrou = threading.Lock()
+        self._derniere = (None, "pas encore d'image", 0.0)
+        self._fin = threading.Event()
+        self._fil = threading.Thread(target=self._regarder, daemon=True)
+        self._fil.start()
+
+    def _regarder(self):
+        while not self._fin.is_set():
+            try:
+                s, info = self.oeil.une(delai=1.0)
+            except Erreur as e:
+                s, info = None, str(e)
+            with self._verrou:
+                if s is not None:
+                    self._derniere = (s, info, time.monotonic())
+                else:
+                    self._derniere = (self._derniere[0], info, self._derniere[2])
+
+    def lire(self, fraicheur=SUIVI_PERDUE_S):
+        """(situation ou None si trop vieille, raison)."""
+        with self._verrou:
+            s, info, t = self._derniere
+        if s is None or time.monotonic() - t > fraicheur:
+            return None, info if isinstance(info, str) else "mire perdue"
+        return s, info
+
+    def fermer(self):
+        self._fin.set()
+        self._fil.join(timeout=2)
+
+
+def commande_suivre(args):
+    if args.distance_min < 0.6:
+        raise Erreur("--distance-min : 0,6 m au moins (le robot ne doit pas toucher la personne)")
+    if args.distance < args.distance_min + 0.2:
+        raise Erreur(f"--distance {args.distance} : au moins --distance-min + 0,2 m")
+    camera, origine = lire_camera(args.lieu)
+    ros = Ros(avec_image=args.camera == "poitrine", armer=args.armer, tete=args.camera == "tete")
+    source = ouvrir_source(args.camera, camera, ros)
+    oeil = Oeil(source, camera, args)
+    dire(f"image : {source.description} ; carrés de {args.cote:.0f} mm ; distance gardée {args.distance:.1f} m "
+         f"(jamais moins de {args.distance_min:.1f} m) ; recul {'permis' if args.reculer else 'interdit'}"
+         + ("" if args.armer else " ; ESSAI À BLANC (ajoutez --armer pour que le robot bouge)"))
+    vitesse_lin = VITESSE_LIN
+    if args.armer:
+        pont = None
+        for _ in range(30):
+            pont = ros.etat_pont()
+            if pont:
+                break
+            time.sleep(0.1)
+        if pont is None:
+            raise Erreur("le pont ne répond pas sur /pont/etat : lancez-le (voir g1-mire --help), "
+                         "et source ~/robot-g1/setup/robot.sh dans ce terminal")
+        vitesse_lin = max(vitesse_lin, float((pont.get("minimums") or {}).get("vitesse_min_lin") or 0.0))
+    vigie = Vigie(oeil)
+    etat = {"tourne": False, "marche": 0}
+    recule = 0.0
+    dernier_texte, t_texte = None, 0.0
+    debut = time.monotonic()
+    try:
+        while time.monotonic() - debut < args.duree:
+            s, info = vigie.lire()
+            vx, wz, etat, texte = consigne_suivi(s, etat, args.distance, args.distance_min, args.reculer,
+                                                 recule, vitesse_lin)
+            if s is None:
+                texte = f"{texte} ({info})"
+            if args.armer:
+                pont = ros.etat_pont()
+                if pont is None or pont.get("etat") not in ETATS_PONT_OK or pont.get("verrou"):
+                    etat_pont = "absent" if pont is None else pont.get("etat")
+                    detail = f" : {pont.get('message', '')}" if pont else ""
+                    raise Erreur(f"le pont n'est pas prêt ({etat_pont}{detail}) : le suivi s'arrête")
+                ros.envoyer(vx, 0.0, wz)
+                if vx < 0:
+                    recule += abs(vx) * 0.1 * (ATTEINTE_LIN / VITESSE_LIN)
+            if texte != dernier_texte and time.monotonic() - t_texte > 0.5 or time.monotonic() - t_texte > 3.0:
+                dire(texte)
+                dernier_texte, t_texte = texte, time.monotonic()
+            time.sleep(0.1)
+        dire(f"fin du suivi ({args.duree:.0f} s)")
+        return 0
+    finally:
+        if ros:
+            ros.arreter()
+        vigie.fermer()
+        source.fermer()
+        if ros:
+            ros.fermer()
+
+
 def page_mire(cote_mm, dpi=300.0):
     """La feuille A4 paysage de la mire (image en niveaux de gris, dpi points par pouce)."""
     cv2 = _cv2()
@@ -658,14 +867,16 @@ et l'image de la caméra de poitrine (g1-jetson demarrer --veille, See3CAM branc
 ou --camera tete.""")
     sous = p.add_subparsers(dest="commande", required=True)
     for nom, aide in (("voir", "voir la mire et la position du robot (rien ne bouge)"),
-                      ("aller", "se placer devant la mire (essai à blanc sans --armer)")):
+                      ("aller", "se placer devant la mire (essai à blanc sans --armer)"),
+                      ("suivre", "suivre une mire tenue à la main (essai à blanc sans --armer)")):
         s = sous.add_parser(nom, help=aide)
-        s.add_argument("--camera", default="poitrine", help="poitrine (défaut), tete, N, /dev/…, image.png")
+        s.add_argument("--camera", default="tete", help="tete (défaut), poitrine, N, /dev/…, image.png")
         s.add_argument("--cote", type=float, default=COTE_DEFAUT_MM, help="côté d'un carré noir, en mm (mesuré)")
         s.add_argument("--lieu", default=None, help="lieu dont camera.yaml donne la position de la caméra")
         s.add_argument("--calibration", default=None, help="étalonnage de la caméra (.npz : K, dist, image_size)")
         s.add_argument("--champ", type=float, default=None, help="champ de vision horizontal (°) sans étalonnage")
-        s.add_argument("--distance", type=float, default=1.0, help="distance voulue à la mire, en m (défaut 1)")
+        s.add_argument("--distance", type=float, default=SUIVI_DISTANCE if nom == "suivre" else 1.0,
+                       help="distance voulue à la mire, en m (défaut 1, et 1,2 pour suivre)")
         s.add_argument("--sol", action="store_true", help="mire posée au sol")
         s.add_argument("--camera-z", type=float, default=None,
                        help="hauteur de la caméra (m), à la place de camera.yaml")
@@ -673,6 +884,13 @@ ou --camera tete.""")
                        help="inclinaison de la caméra (°, > 0 = vers le bas), à la place de camera.yaml")
         if nom == "voir":
             s.add_argument("--duree", type=float, default=30.0, help="durée de l'affichage, en s")
+        elif nom == "suivre":
+            s.add_argument("--armer", action="store_true", help="le robot bouge vraiment")
+            s.add_argument("--distance-min", type=float, default=SUIVI_DISTANCE_MIN,
+                           help="jamais plus près que cela, en m (défaut 0,8)")
+            s.add_argument("--reculer", action="store_true",
+                           help="reculer si la mire s'approche trop (1 m au plus) ; sinon il s'arrête")
+            s.add_argument("--duree", type=float, default=SUIVI_DUREE_S, help="durée du suivi, en s (défaut 300)")
         else:
             s.add_argument("--armer", action="store_true", help="le robot bouge vraiment")
             s.add_argument("--tolerance", type=float, default=TOLERANCE_POS * 100, help="cm (défaut 12)")
@@ -691,6 +909,8 @@ def main(argv=None):
             return commande_imprimer(args)
         if args.commande == "voir":
             return commande_voir(args)
+        if args.commande == "suivre":
+            return commande_suivre(args)
         return commande_aller(args)
     except Erreur as e:
         dire(f"erreur : {e}")

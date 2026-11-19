@@ -265,3 +265,71 @@ def test_position_de_la_camera_et_corrections():
     assert p["z"] == pytest.approx(1.0) and p["tangage"] == pytest.approx(math.radians(-10))
     A.camera, A.camera_z, A.camera_tangage = "tete", None, None
     assert M.position_camera(camera, A())["tangage"] > 0       # la tête regarde vers le bas
+
+
+# ---------------------------------------------------------------- suivre une mire tenue à la main
+
+def _vue_suivi(d, angle_deg):
+    a = math.radians(angle_deg)
+    return {"mire_x": d * math.cos(a), "mire_y": d * math.sin(a), "distance_mire": d,
+            "cible_x": 0.0, "cible_y": 0.0, "cible_angle": 0.0}
+
+
+REPOS = {"tourne": False, "marche": 0}
+
+
+def test_suivi_mire_perdue_arret():
+    vx, wz, etat, texte = M.consigne_suivi(None, {"tourne": True, "marche": 1})
+    assert (vx, wz) == (0.0, 0.0) and etat == REPOS and "perdue" in texte
+
+
+def test_suivi_avance_vers_une_mire_loin_et_s_arrete_avant():
+    vx, wz, etat, _ = M.consigne_suivi(_vue_suivi(2.0, 0), REPOS)
+    assert vx == pytest.approx(M.SUIVI_VITESSE_LOIN) and wz == 0 and etat["marche"] == 1
+    vx, _, etat, _ = M.consigne_suivi(_vue_suivi(1.35, 0), etat)          # 15 cm de trop : continue
+    assert vx == pytest.approx(M.VITESSE_LIN)
+    vx, _, etat, _ = M.consigne_suivi(_vue_suivi(1.25, 0), etat)          # 5 cm : s'arrête
+    assert vx == 0 and etat["marche"] == 0
+    vx, _, etat, _ = M.consigne_suivi(_vue_suivi(1.35, 0), etat)          # à l'arrêt, 15 cm : reste
+    assert vx == 0
+
+
+def test_suivi_tourne_avec_hysteresis():
+    _, wz, etat, texte = M.consigne_suivi(_vue_suivi(1.2, 15), REPOS)
+    assert wz == pytest.approx(M.VITESSE_ROT) and etat["tourne"] and "gauche" in texte
+    _, wz, etat, _ = M.consigne_suivi(_vue_suivi(1.2, 6), etat)
+    assert wz > 0                                                           # continue jusqu'à 4°
+    _, wz, etat, _ = M.consigne_suivi(_vue_suivi(1.2, 3), etat)
+    assert wz == 0 and not etat["tourne"]
+    _, wz, _, _ = M.consigne_suivi(_vue_suivi(1.2, -12), etat)
+    assert wz < 0
+
+
+def test_suivi_tourne_sur_place_si_la_mire_est_trop_sur_le_cote():
+    vx, wz, _, _ = M.consigne_suivi(_vue_suivi(2.0, 40), REPOS)
+    assert vx == 0 and wz > 0
+    vx, wz, _, _ = M.consigne_suivi(_vue_suivi(2.0, 20), REPOS)
+    assert vx > 0 and wz > 0                                                # avance en tournant
+
+
+def test_suivi_jamais_trop_pres():
+    vx, _, _, texte = M.consigne_suivi(_vue_suivi(0.7, 0), {"tourne": False, "marche": 1})
+    assert vx == 0 and "trop près" in texte
+    vx, _, _, _ = M.consigne_suivi(_vue_suivi(0.7, 0), REPOS, reculer=True)
+    assert vx == pytest.approx(-M.SUIVI_RECUL)
+    vx, _, _, _ = M.consigne_suivi(_vue_suivi(0.7, 0), REPOS, reculer=True, recule_m=M.SUIVI_RECUL_MAX)
+    assert vx == 0
+
+
+def test_suivi_recule_seulement_si_permis():
+    vx, _, _, _ = M.consigne_suivi(_vue_suivi(0.95, 0), REPOS)              # 25 cm trop près
+    assert vx == 0
+    vx, _, etat, _ = M.consigne_suivi(_vue_suivi(0.95, 0), REPOS, reculer=True)
+    assert vx < 0 and etat["marche"] == -1
+
+
+def test_suivi_vitesses_au_dessus_des_seuils():
+    for d, a in ((2.0, 0), (1.4, 0), (1.2, 20), (0.95, 0)):
+        vx, wz, _, _ = M.consigne_suivi(_vue_suivi(d, a), REPOS, reculer=True)
+        assert vx == 0 or abs(vx) >= 0.12
+        assert wz == 0 or abs(wz) >= 0.2
