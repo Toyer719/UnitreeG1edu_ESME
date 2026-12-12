@@ -78,8 +78,13 @@ le robot** (le diagnostic) et son menu Avancé a **Terminer la séance** et **Ra
   son texte dès 1700 px (corrections de la vague 6, plan 13.14). En Réel sans séance ouverte (après « Terminer la
   séance »), « Nouvelle séance » (`[data-role=nouvelle-seance]`) en ouvre une.
 - **Échap et les fenêtres des modules** : une fenêtre ou une incrustation qu'Échap ferme porte `data-ferme-echap`
-  (fenêtre du diagnostic, adresse de la borne en grand) ; la coque la compte comme un menu (`echapServi`) : Échap la
-  ferme sans ARRÊT tant que le robot ne bouge pas.
+  (fenêtre du diagnostic, adresse de la borne en grand, fenêtres du recalage et des réglages du robot) ; la coque la
+  compte comme un menu (`echapServi`) : Échap la ferme sans ARRÊT tant que le robot ne bouge pas.
+- **Vague 7** (section 14.7 du plan) : **Placer** a le groupe **Mires** (Mire ArUco, Imprimer les mires) ; **Simuler**
+  et **Naviguer** ont **Recaler maintenant** (groupe guide) et, dans ⚙ Avancé, **Réglages du robot**. Le panneau d'un
+  point a son bloc « Mire ArUco » ; la vue 3D a le calque **Mires ArUco** (menu Calques) et l'outil `mire` ; le Plan 2D
+  montre les mires ; l'arbre met « Mire n° N » sous chaque point qui en a une ; la barre d'état montre le dernier
+  recalage (« Recalé à 4 cm (Salle B204) »), et un clic ouvre la fenêtre du recalage.
 
 ## Fichiers
 
@@ -110,6 +115,10 @@ le robot** (le diagnostic) et son menu Avancé a **Terminer la séance** et **Ra
 | `js/ecrans/demo.js`, `css/demo.css` | vague 6 (13.4) : l'écran Démo : état (`[data-role=demo-etat]`, mascotte), Lancer et Arrêter, Pause, Reprendre, Ramener, statistiques (`[data-role=demo-statistiques]`), plan avec les salles et le robot, adresse de la borne en grand avec son code QR (`[data-role=adresse-borne]`), réglages de `demo.yaml` et salles cachées de la borne |
 | `js/voix/reglages_voix.js` | vague 6 (13.6, monté par l'écran Démo dans ses réglages) : la voix du robot : sortie, voix, volume, vitesse, « Démarrer la voix », « Arrêter la voix », « Essayer » et l'écoute sur le PC (`[data-role=voix-reglages]`, `voix-etat`, `voix-demarrer`, `voix-arreter`, `voix-essai`, `voix-essayer`, `voix-ecouter`) |
 | `borne.html`, `js/borne/`, `css/borne.css` | vague 6 (13.5) : la page de la borne visiteur (`/borne`), pour une tablette ou un téléphone : `borne.js` (les écrans : hors service, salles, confirmation, suivez-moi, arrivée, retour, occupé, pause ; mode opérateur), `textes.js` (français, anglais), `dessins.js` (mascotte, pictogrammes), `liaison.js` (`/ws/borne`, repli sur `GET`, anti-rebond), `son.js` (le son de la sortie borne), `qr.js` (code QR, aussi pour l'écran Démo) ; elle ne charge que `theme.css`, `borne.css` et `js/borne/` (la garde du serveur ne laisse rien d'autre à une tablette) ; `window.erreursBorne` |
+| `js/mires/mires.js`, `css/mires.css` | vague 7 (14.2, 14.7) : les mires ArUco des points côté interface : les mêmes fonctions qu'`atelier.lieu.mires` (numéros, `mireParDefaut`, `poseArretLiee`, `poseArriveeLiee`, `appliquerArretLie`, `posesDeLaMire`, `changerMontage`, `refusMire`, motif des 50 marqueurs ; `test_mires_js.py` les compare au Python), les commandes `mire` et `imprimer-mires` de l'écran Salles (`commandeMire` ; « Imprimer » enregistre d'abord), le bloc « Mire ArUco » du panneau d'un point (`panneauMire` : numéro, côté, montage, x, y, orientation, hauteur au mur, « Où s'arrête le robot ? », Placer, Imprimer sa mire, Recaler maintenant, Retirer ; un point lié a sa pose en lecture seule), `iconeMire2D` (le marqueur du Plan 2D) |
+| `js/carte3d/mires3d.js` | vague 7 (14.7) : les mires dans la carte 3D (calque `mires`) : la feuille A4 à sa taille avec le marqueur et un liseré (`--repere-mire`), au sol avec sa flèche ou debout au mur à `hauteur_m`, l'étiquette « n° N », le trait pointillé vers le point et le fantôme de l'arrêt lié ; `carte3d.js` a l'outil `outil('mire', {id})` (clic : le centre ; glissé : la flèche ; poignée : tourner ; Échap annule ; le point lié suit) et `etat().mires` |
+| `js/coque/recalage.js`, `css/recalage.css` | vague 7 (14.4, 14.7) : le recalage : petit état de la barre d'état (`monterRecalage` dans `[data-role=zone-recalage]`, `resumeRecalage` : « Recalé à 4 cm (Salle B204) », « Recalage en cours… », le problème en clair), fenêtre du recalage (`ouvrirRecalage` : état, dernier recalage, « Recaler maintenant », « Annuler »), commande `recaler` (`executer`) |
+| `js/coque/reglages_robot.js`, `css/reglages_robot.css` | vague 7 (14.6, 14.7) : la fenêtre « Réglages du robot » (`ouvrirReglagesRobot`, commande `reglages-robot`) : Marche (« Naviguer aussi en mode course », le mode du robot en direct), Caméra de la tête (hauteur, inclinaison, avance, champ, et le calcul de l'inclinaison par une mire à 1 m), Recalage (automatique, tolérance, écart maximal) ; valeurs vérifiées avant `PUT /api/lieux/{id}/reglages-robot` |
 | `js/ecrans/scan.js`, `js/nuage3d.js`, `css/scan.css` | l'écran de scan : plein écran sombre pendant le scan (nuage en direct, trajet, compteurs, gros boutons Scan et Fin), progression, « Utiliser cette carte » |
 | `js/panneaux/`, `js/pilotage/`, `js/equipe/` | panneaux de la vague 4 (passants, guide), vue du robot et joysticks du pilotage, éditeurs de l'équipe |
 | `js/api.js`, `contexte.js`, `direct.js` | appels à l'API (`ErreurApi`), lieu et étage choisis, WebSocket `/ws/etat` (reconnexion automatique) |
@@ -167,6 +176,23 @@ Vague 6 (13.7 et 13.13) : `[data-role=zone-diagnostic-accueil|zone-diagnostic|zo
 `[data-role=reverifier]` ; `[data-role=seance]` (`data-etat`), `[data-role=menu-seance]`, `[data-role=rapport-seance]` ;
 `[data-ecran=demo]`, `[data-role=demo-etat|demo-statistiques|demo-reglages|adresse-borne]`, `[data-role=voix-reglages]` ;
 borne : `[data-role=borne]` (`data-ecran`), `[data-salle=<id>]`, `[data-role=confirmer-salle|borne-son|borne-operateur]`.
+Vague 7 (14.7) : `[data-role=panneau-mire]`, `[data-role=ajouter-mire|placer-mire|imprimer-mire|recaler-mire|retirer-mire]`,
+`[data-champ=mire-numero|mire-arret|…]`, `[data-role=mire-refus|mire-resume|mire-vue|mire-dernier-recalage]` ;
+`[data-noeud=mire:<salle>]` (arbre) ; `[data-mire=<salle>]` (Plan 2D, étiquettes 3D) ; `[data-calque=mires]` ;
+`[data-role=zone-recalage]`, `[data-role=recalage-etat]` (`data-etat`), `[data-role=recalage]`, `[data-role=recaler]`,
+`[data-role=annuler-recalage]` ; `[data-role=reglages-robot]`, `[data-role=reglage-course]`,
+`[data-reglage=camera-z|camera-tangage|camera-x|camera-champ|automatique|tolerance|ecart-max]`,
+`[data-role=calculer-inclinaison|enregistrer-reglages|mode-robot-actuel]`.
+
+## Routes de la vague 7 (section 14.8 du plan)
+
+- Mires : `GET /api/lieux/{id}/mires` (la liste, les poses, `visible` depuis le point), `GET …/mires.pdf` (toutes) et
+  `GET …/mires/{salle}.pdf` (une page), servis en `inline` ; 404 sans mire, 422 `salles.yaml` invalide.
+- Recalage : `GET /api/recalage/etat`, `POST /api/recalage/recaler {salle?}`, `POST /api/recalage/annuler`,
+  `POST /api/recalage/demarrer|arreter` (d'habitude, le nœud part avec la navigation quand l'étage a une mire).
+- Réglages du robot : `GET|PUT /api/lieux/{id}/reglages-robot` (`robot.course`, `robot.camera_tete`, `recalage`).
+- Caméra de la tête : `GET /api/camera/image?source=tete`, `GET /api/camera/flux?source=tete`.
+- `/ws/etat` reçoit `recalage` (le dernier `/recalage/etat`, avec `age_recu_s`).
 
 ## Routes de la vague 6 (section 13.8 du plan)
 
@@ -209,6 +235,9 @@ DISPLAY=:1 E2E_DOMAINE=101 tests_e2e/tout.sh 32 35                           # c
 DISPLAY=:1 .venv-projet/bin/python -m pytest -q atelier/tests/test_diagnostic_navigateur.py atelier/tests/test_seance_navigateur.py \
   atelier/tests/test_borne_navigateur.py atelier/tests/test_demo_navigateur.py atelier/tests/test_assemblage_vague6.py   # vague 6
 E2E_DOMAINE=101 tests_e2e/tout.sh 37 38 39 40 41 42                          # vague 6 : diagnostic, boîte noire, borne, voix, démo
+DISPLAY=:1 .venv-projet/bin/python -m pytest -q atelier/tests/test_mires_js.py atelier/tests/test_mires_navigateur.py \
+  atelier/tests/test_recalage_navigateur.py atelier/tests/test_course_navigateur.py                  # vague 7
+DISPLAY=:1 E2E_DOMAINE=101 tests_e2e/tout.sh 43 44 45 46 47 48                # vague 7 : mires, PDF, recalage, course, caméra de la tête
 ```
 
 - La carte 3D a besoin de WebGL : Firefox sans fenêtre n'en a qu'avec l'affichage X de la session

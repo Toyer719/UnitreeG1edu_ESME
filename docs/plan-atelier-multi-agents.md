@@ -2954,3 +2954,43 @@ Fichiers que personne ne touche dans cette vague (tous s'en servent ; un besoin 
 | Tous | l'ARRÊT, le verrou, le guide, le pont, le repérage | vagues 3 à 6 | 10.3 à 10.7, 11.4, 12.4, 12.15 (inchangés, sauf le retour automatique qui attend la fin d'un recalage) | — |
 
 **Ce qui part en assemblage** : compiler `g1_sim`, `g1_nav`, `g1_bridge`, `g1_jumeau`, `g1_pilotage` et `g1_equipe` dans `ws/install` ; refaire les images du Jetson (`docker/`, `atelier/lieu`, le pont, le faux G1, la capture de la tête) ; vérifier ensemble le recalage, la caméra de Gazebo et les mires (critères 43 à 48) et relancer 31, 32, 36 ; README, tutoriel et fiches de la séance 3 (mires à imprimer et à poser, recalage, mode course), journal.
+
+### 14.13 Précisions de l'assemblage (vague 7)
+
+Écarts signalés par les quatre agents et acceptés à l'assemblage (12/12/2026), comme 10.12, 11.12, 12.13 et 13.13. Ils complètent 14.2 à 14.9 ; en cas de doute, ce paragraphe fait foi. Rien de la règle de sécurité ne change : aucune levée d'un empêchement ne relance un mouvement, le recalage ne bouge le robot qu'à l'arrivée, à petits pas, et une mire pas vue ne fait rien bouger.
+
+**Ce que l'assemblage a changé entre les modules** :
+- **thème et coque** : jeton `--repere-mire` (#3ccb85, vert lisible sur le fond toujours sombre de la vue 3D ; `--succes` du thème clair est trop sombre) dans `theme.css` ; le calque `mires` est dans les calques par défaut (visible) et dans les deux listes du menu Calques de `coque.js` (« Mires ArUco ») ;
+- **le pont** : `EXEMPLE_ETAT_PONT` et `EXEMPLE_ETAT_PONT_V5` (`atelier/lieu/robot.py`) suivent les défauts de la vague 7 (`modes_marche` [500, 501, 801, 802], champ `course` de `mode_robot`) ; le schéma `etat_pont` décrit `course` ; le test du paquet qui compare l'état du pont à l'exemple prend les réglages par défaut ;
+- **Gazebo** : `simulation.launch.py` lit `camera_tete` avec le défaut `auto` aussi dans `_lancer` (un appel direct sans cet argument, comme le test du faux G1, reste valable) ;
+- **« Vérifier le robot »** : `routes/diagnostic.py` et la séance passent `lieu=` (le dossier de la navigation qui tourne) à `diagnostiquer` : en répétition, la caméra de la tête compte exactement quand ce lieu a une mire ;
+- **la boîte noire** : genre d'action nouveau `recalage` (`GENRES_ACTION`, schéma `action_seance`) : « Recaler maintenant : Salle B204 », « Recaler maintenant (le point le plus proche) », « Annuler le recalage », « Lancer le recalage », « Arrêter le recalage » ; `PUT …/reglages-robot` : « Réglages du robot enregistrés » ; la chronologie du rapport montre chaque recalage (`/recalage/etat` du bag) : « Recalage : début (Salle B204, à l'arrivée) », puis sa fin telle que le nœud la dit (« Recalé : le robot est à 4 cm de sa place. » ; échec, refus et annulation « à regarder ») ; le premier message, d'avant la séance, ne compte pas s'il dit une fin. La séance copie déjà la fin du journal du rôle `recalage` (tous les rôles du gestionnaire).
+
+**Les mires et le PDF** (14.2, 14.3, agent ArUco) :
+- marge blanche autour du marqueur : une cellule entière jusqu'à 150 mm ; au-delà, ce que la page A4 permet (au moins 13 mm à 180 mm) : une cellule de marge à 180 mm demanderait 240 mm de large. `COTE_MAX_MM` reste 180 ;
+- `etat().mires` de la carte 3D donne en plus `hauteur`, `arret`, `trait` et `fantome` ; le nœud « Mire n° N » de l'arbre envoie `{genre: 'salle', id}` et demande l'ouverture du bloc de la mire (`demanderBlocMire`) : `coque.js` n'a pas de genre `mire` ;
+- sur la page d'une mire au sol, la phrase « Sens du robot : … » est à côté de la flèche, sur deux lignes ;
+- un point lié à sa mire a sa pose en lecture seule (panneau, épingle 3D et 2D non glissables, avec un message).
+
+**Le recalage** (14.4, agent Recalage) :
+- le nœud n'est lancé avec la navigation que si l'étage a au moins une mire (les lieux sans mire, dont le demo et les critères 1 à 42, ne changent pas) ; `POST /api/recalage/demarrer` le lance à la main ;
+- un pas qui laisserait plus de 0,8 fois l'écart n'est jamais fait (il ferait osciller le vrai robot, 11 à 22 cm de glissement mesurés le 10/11) : on finit en `fini` avec la précision réelle et « Recalé au mieux : … cm » ; la vitesse atteinte et le glissement s'apprennent pas à pas par l'odométrie (paramètre ROS `modele` : `robot` avec le vrai robot, `simulation` sinon) ;
+- la vitesse nulle trois fois (fin, annulation, Ctrl+C, SIGTERM) n'est publiée que si ce recalage a fait bouger le robot (le nœud ne publie jamais `/cmd_vel` hors d'un recalage) ;
+- les refus d'avant le départ prennent l'état de `FIN_DU_PROBLEME` (un verrou : `annule`) ; « Annuler » (`/recalage/demande annuler`) donne le problème `arret` avec « Recalage annulé à la demande » ;
+- ajouts permis par le schéma : `cmd_vel {publies, non_nuls, age_s}` de `/recalage/etat` (le témoin des critères 45 et 46), `numero`, `declencheur` et `pas` dans `dernier` ; `GET /api/recalage/etat` donne en plus `tourne`, `points`, `lieu`, `etage` ;
+- **cap à l'arrivée** : Nav2 arrive avec jusqu'à 0,4 rad d'écart de cap (`yaw_goal_tolerance`) ; à b204, 22° ont mis la mire au bord de l'image, encore vue. Décision : accepté tel quel ; pas de rotation de recherche dans le recalage (B3 : mire pas vue, rien ne bouge). Marge : avec la mire à 0,8 m devant le point, le marqueur reste dans le champ de 55° tant que l'écart de cap est sous 23° environ ; la vraie D435i a un champ plus large (environ 69°). À regarder à la séance 3 ; si la mire sort de l'image, le remède sera une rotation finale du guide aux points qui ont une mire (comme au point principal), pas un mouvement du recalage.
+
+**La caméra de la tête** (14.5, agent Caméra de la tête) :
+- Gazebo ne publie pas `/camera_tete/etat` (l'énumération `source` d'`etat_camera` n'a pas de valeur pour la simulation) : en répétition, « Vérifier le robot » juge sur la cadence des images ;
+- les mires sont posées dans le monde même avec `camera_tete:=false` ; la face imprimée d'une mire murale est à 5 mm devant sa pose, le long de sa normale ;
+- sur le robot, `g1-jetson demarrer` arrête le conteneur de `g1-camera-tete` s'il tient la RealSense (sinon la caméra serait occupée) ;
+- une RealSense absente est un PROBLÈME dans `g1-jetson verifier`, une Attention dans « Vérifier le robot » ;
+- ajouts : `G1_JETSON_IMAGE` (avec `--local`), `G1_CAMERA_TETE_FICHIER` (source fichier, `--local`), `E2E_IMAGE_JETSON` (critère 48), champ `repere` de `/camera_tete/etat`, champ `noeud_tete` de `GET /api/camera/etat` ; le conteneur du critère 48 tourne en `--veille`.
+
+**Le mode course** (14.6, agent Mode course) :
+- `g1-guide navigation --course oui|non|auto` passe par la variable `G1_COURSE`, que `navigation.launch.py` prend comme défaut de `course:=` ;
+- le pont refuse de démarrer si `modes_marche` contient 0, 1 ou 3 (durcissement) ; ses messages disent « en marche normale » ou « en mode course » ;
+- la posture « Démarrer » (7101 500) reste permise en course depuis Piloter (geste explicite, déjà là avant) : à essayer à la séance 3 ;
+- l'écran Piloter ne grise pas encore les danses en course : le refus (409, `MESSAGE_DANSE_EN_COURSE`) s'affiche au clic ; `GET /api/pilotage/config` donne `modes_course` et `message_danse_en_course` pour le faire plus tard.
+
+**Le build et les images** : `ws/install` compilé normalement (`colcon build --symlink-install`, 9 paquets ; exécutable `camera_tete` de `g1_sim` installé par copie : à recompiler après un changement de `scripts/camera_tete.py`) ; plus aucun dossier `ws/build_v7_*`, `ws/install_v7_*`, `ws/log_v7_*`. Les images du Jetson sont refaites (le pont, le faux G1, la capture de la tête, `demarrer.sh`, `presence.py`, le guide qui attend la fin du recalage, `atelier/lieu`) : **à envoyer au Jetson avant la séance 3** (`g1-jetson envoyer`), sinon le guide du conteneur n'attend pas la fin du recalage (le retour automatique l'annulerait : cas sûr, annulé « guide ») et l'ancien pont refuserait la course.

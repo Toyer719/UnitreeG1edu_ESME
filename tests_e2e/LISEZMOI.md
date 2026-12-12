@@ -113,6 +113,12 @@ part avec `E2E_OVERLAY=~/robot-g1/ws/install_v7_<agent>`, dans son domaine :
 `outils_mires_e2e.py`, `outils_recalage_e2e.py`, `outils_course_e2e.py`, `outils_camera_tete_e2e.py`. Les critères 43
 et 48 détectent les marqueurs avec OpenCV (`.venv-projet`) ; le 44 a besoin de WebGL (`DISPLAY=:1`, comme le 32) ; les
 45, 46 et 48 font tourner la caméra de la tête de Gazebo (rendu sans fenêtre). Rien n'est envoyé au vrai robot.
+Options de la vague 7 :
+- `E2E_CAMERA_TETE=fabriquee` (critères 45 et 46) : si la caméra de la tête de Gazebo manque, une caméra fabriquée
+  par l'outil du test (la vue des mires calculée par projection) la remplace, au lieu de répondre « en attente » ;
+- `E2E_IMAGE_JETSON=<image locale>` (critère 48) : une autre image du Jetson que `g1-jetson:amd64` (une image
+  d'essai) ; sans elle, l'image amd64 doit avoir été refaite (`g1-jetson construire --arch amd64`, ou le critère 16
+  avant le 48 dans `tout.sh`), sinon « en attente ».
 
 Codes de sortie : 0 réussi, 1 échoué, 77 pas encore possible (une commande, une route ou un module manque).
 
