@@ -95,3 +95,66 @@ def test_commande_jumeau_refuse_les_options_incompatibles(capsys):
 def test_commande_jumeau_lieu_inconnu(capsys, tmp_path):
     assert principal_slam(["faux-service", "--jumeau", "--lieu", str(tmp_path / "nulle_part")]) == 1
     assert "Erreur dans le lieu" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- vague 7 : le décalage d'essai (section 14.4 du plan)
+
+def test_lire_le_decalage_d_essai():
+    from atelier.scan.faux_slam import lire_decalage
+    assert lire_decalage('{"x": 0.3, "y": -0.2, "theta": 0.087}') == (0.3, -0.2, 0.087)
+    assert lire_decalage("{}") == (0.0, 0.0, 0.0) and lire_decalage('{"y": 1}') == (0.0, 1.0, 0.0)
+    for faux in ("pas du json", "[1, 2]", '{"x": "a"}', '{"z": 1}', '{"x": 9.0}', '{"theta": 4}', '{"x": true}'):
+        with pytest.raises(ValueError):
+            lire_decalage(faux)
+
+
+def test_decalage_de_la_relocalisation_puis_remis_a_zero_par_1804():
+    """Le frontal ROS 2 ajoute le décalage à la relocalisation publiée ; un 1804 réussi (pose annoncée à la vérité)
+    le remet à zéro ; un 1804 trop loin de la vérité est toujours refusé."""
+    pytest.importorskip("rclpy")
+    pytest.importorskip("unitree_api.msg")
+    from builtin_interfaces.msg import Time
+    from std_msgs.msg import String
+    from unitree_api.msg import Request
+    from atelier.lieu import quaternion_vers_cap, unitree_vers_carte
+    from atelier.scan.faux_slam import FrontalRos
+    faux = _faux()
+    frontal = FrontalRos(faux, bavard=False)
+    publies = []
+    frontal._mettre_en_file = lambda publieur, msg: publies.append((publieur, msg))
+    try:
+        verite = (21.0, 13.0, 1.5708)
+        faux.deplacement.noter(1.0, verite)
+        frontal._verites.append((1.0, verite, Time(sec=1)))
+
+        def requete_1804(pose_carte):
+            r = Request()
+            r.header.identity.id, r.header.identity.api_id = 7, sc.API_RELOCALISER
+            u = carte_vers_unitree(pose_carte, REPERE)
+            r.parameter = json.dumps(sc.parametres_relocaliser(u[0], u[1], u[2], "repetition.pcd"))
+            frontal._sur_requete(r)
+
+        def derniere_pose():
+            publies.clear()
+            frontal._publier()
+            odom = next(m for p, m in publies if p is frontal._pub_reloc)
+            p = odom.pose.pose
+            return unitree_vers_carte((p.position.x, p.position.y, quaternion_vers_cap(p.orientation)), REPERE)
+
+        requete_1804(verite)
+        assert faux.mode == "relocalise"
+        assert derniere_pose() == pytest.approx(verite, abs=1e-6)
+        frontal._sur_decalage(String(data='{"x": 0.3, "y": -0.2, "theta": 0.087}'))
+        assert derniere_pose() == pytest.approx((21.3, 12.8, 1.5708 + 0.087), abs=1e-6)
+        frontal._sur_decalage(String(data="n'importe quoi"))                  # refusé : le décalage reste
+        assert frontal.decalage == (0.3, -0.2, 0.087)
+        requete_1804((22.6, 13.0, 1.5708))                                    # 1,6 m de la vérité : refusé
+        assert faux.mode == "repos" and frontal.decalage == (0.3, -0.2, 0.087)
+        requete_1804((21.02, 12.99, 1.56))                                    # près de la vérité : relocalisé
+        assert faux.mode == "relocalise" and frontal.decalage == (0.0, 0.0, 0.0)
+        assert derniere_pose() == pytest.approx(verite, abs=1e-6)
+        frontal._sur_decalage(String(data='{"x": 1.5}'))
+        frontal._sur_decalage(String(data="{}"))
+        assert derniere_pose() == pytest.approx(verite, abs=1e-6)
+    finally:
+        frontal.fermer()

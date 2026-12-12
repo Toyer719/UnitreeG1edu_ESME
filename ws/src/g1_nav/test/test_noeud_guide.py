@@ -249,6 +249,38 @@ def test_evenements_et_retour_au_principal(dossier):
     assert 'Traceback' not in erreurs
 
 
+def test_le_retour_attend_la_fin_du_recalage(dossier):
+    """
+    Vague 7 (section 14.4) : /recalage/etat retient le retour automatique.
+
+    « placement » (moins de 2 s) le retient ; un état fini le laisse partir 1 s après.
+    """
+    from atelier.lieu.recalage import EXEMPLE_ETAT_FINI, EXEMPLE_ETAT_RECALAGE
+    guide = lancer_guide(dossier, delai_avant_retour_s=1.0)
+    ecoute = Ecoute()
+    pub = ecoute.noeud.create_publisher(String, '/recalage/etat', 10)
+    try:
+        assert ecoute.attendre(lambda: ecoute.etats and ecoute.pub_aller.get_subscription_count()
+                               and pub.get_subscription_count(), 20.0), 'pas de /guide/etat'
+        ecoute.pub_aller.publish(String(data='b204'))
+        assert ecoute.attendre(lambda: ecoute.etats[-1]['etat'] == 'arrive', 20.0)
+        fin = time.monotonic() + 4.0
+        while time.monotonic() < fin:       # recalage de 4 s : le retour (prévu à 1 s) attend
+            pub.publish(String(data=json.dumps(EXEMPLE_ETAT_RECALAGE)))
+            ecoute.attendre(lambda: False, 0.3)
+            assert ecoute.etats[-1]['etat'] == 'arrive', ecoute.etats[-1]
+        pub.publish(String(data=json.dumps(EXEMPLE_ETAT_FINI)))
+        t = time.monotonic()
+        assert ecoute.attendre(lambda: ecoute.etats[-1]['etat'] == 'retour', 5.0)
+        assert time.monotonic() - t >= 0.8
+    finally:
+        ecoute.fermer()
+        os.killpg(guide.pid, signal.SIGINT)
+        sortie, erreurs = guide.communicate(timeout=10)
+    assert guide.returncode == 0, erreurs
+    assert 'Traceback' not in erreurs
+
+
 def test_verrou_du_pilotage(dossier):
     """/mouvement/maitre pilotage (transient_local) : /guide/aller refusé, événement pilotage."""
     from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy

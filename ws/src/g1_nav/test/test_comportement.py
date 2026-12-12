@@ -93,12 +93,14 @@ class Banc:
         self.pilote = 'guide'
         self.perdu = None              # raison si le repérage est perdu
         self.sans_position = False     # True : plus de TF map → base_link
+        self.recalage_en_cours = False  # vague 7 : un recalage sur la mire est en cours
         self.guide = Guide(self.routeur, self.moteur, position=self._position,
                            horloge=self.horloge,
                            journal=self.messages.append, au_changement=self.changements.append,
                            suspension=lambda: self.perdu, reglages=reglages, principal=principal,
                            personnes=self._personnes, au_evenement=self.evenements.append,
-                           limiter_vitesse=self.limites.append, maitre=lambda: self.pilote)
+                           limiter_vitesse=self.limites.append, maitre=lambda: self.pilote,
+                           recalage=lambda: self.recalage_en_cours)
         # /pont/etat (section 12.15) : comme le vrai pont, le dernier état reçu est republié 2 fois
         # par seconde pendant tourner(), sauf si le pont est mort (pont_mort)
         self.pont_dernier = None
@@ -195,6 +197,67 @@ def test_retour_automatique_apres_l_arrivee(dossier):
     # Plus rien ne bouge ensuite
     banc.tourner(30.0, jusqu_a=())
     assert banc.guide.etat()['etat'] == 'attente' and not banc.moteur.etat()['en_cours']
+
+
+def test_retour_automatique_attend_la_fin_du_recalage(dossier):
+    """
+    Vague 7 (section 14.4) : le retour automatique attend la fin d'un recalage.
+
+    Un recalage sur la mire en cours le repousse jusqu'à sa fin plus ATTENTE_APRES_RECALAGE_S ;
+    /guide/etat reste arrive pendant le recalage.
+    """
+    from g1_nav.guide import ATTENTE_APRES_RECALAGE_S
+    banc = Banc(dossier, delai_avant_retour_s=5.0)
+    assert banc.guide.aller('b204')
+    assert banc.tourner(80.0)['etat'] == 'arrive'
+    banc.recalage_en_cours = True
+    banc.tourner(12.0, jusqu_a=('retour',))
+    etat = banc.guide.etat()
+    assert etat['etat'] == 'arrive' and etat['actif']          # il attend ; Échap = ARRÊT
+    assert any('attend la fin du recalage' in m for m in banc.messages)
+    banc.recalage_en_cours = False
+    fin = banc.horloge.t
+    banc.tourner(ATTENTE_APRES_RECALAGE_S - 0.3, jusqu_a=('retour',))
+    assert banc.guide.etat()['etat'] == 'arrive'                    # pas avant la fin plus 1 s
+    banc.tourner(1.0, jusqu_a=('retour',))
+    assert banc.guide.etat()['etat'] == 'retour'
+    assert ATTENTE_APRES_RECALAGE_S <= banc.horloge.t - fin <= ATTENTE_APRES_RECALAGE_S + 0.5
+    assert banc.codes()[-1] == 'retour'
+    banc.conformes()
+
+
+def test_recalage_fini_avant_l_heure_du_retour_ne_le_retarde_pas(dossier):
+    banc = Banc(dossier, delai_avant_retour_s=5.0)
+    banc.guide.aller('b204')
+    banc.tourner(80.0)
+    arrivee = banc.horloge.t
+    banc.recalage_en_cours = True
+    banc.tourner(2.0, jusqu_a=())
+    banc.recalage_en_cours = False
+    banc.tourner(5.0, jusqu_a=('retour',))
+    assert banc.guide.etat()['etat'] == 'retour'
+    assert banc.horloge.t - arrivee == pytest.approx(5.0, abs=0.3)
+
+
+def test_recalage_et_stop_ou_pilotage_rien_ne_repart(dossier):
+    """Un ARRÊT ou le pilotage pendant le recalage annulent le retour : rien ne repart seul."""
+    banc = Banc(dossier, delai_avant_retour_s=2.0)
+    banc.guide.aller('b204')
+    banc.tourner(80.0)
+    banc.recalage_en_cours = True
+    banc.guide.stop()
+    banc.recalage_en_cours = False
+    banc.tourner(10.0, jusqu_a=('retour', 'en_route'))
+    assert banc.guide.etat()['etat'] == 'attente' and banc.guide.retour_prevu is None
+    banc.guide.aller('cdi')
+    banc.tourner(80.0)
+    banc.recalage_en_cours = True
+    banc.pilote = 'pilotage'
+    banc.tourner(5.0, jusqu_a=())
+    banc.recalage_en_cours = False
+    banc.pilote = 'guide'
+    banc.tourner(10.0, jusqu_a=('retour',))
+    assert banc.guide.etat()['etat'] != 'retour' and banc.guide.retour_prevu is None
 
 
 def test_ramener_au_principal_sans_suivez_moi(dossier):
