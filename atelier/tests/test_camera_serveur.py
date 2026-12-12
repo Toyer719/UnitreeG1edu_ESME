@@ -193,6 +193,35 @@ def test_image_recue(client, pont_actif):
     assert client.get("/api/camera/etat").json()["visiteurs"]["nombre"] == 1
 
 
+def test_camera_de_la_tete(client, pont_actif):
+    """Vague 7 (section 14.5) : la source « tete » (capture du conteneur ou caméra de Gazebo) : image, flux, état,
+    messages au nom de la caméra de la tête (sans jargon ; le détail technique dans « sortie »)."""
+    from atelier.lieu.diagnostic import SUJET_ETAT_CAMERA_TETE
+    r = client.get("/api/camera/image?source=tete")
+    assert r.status_code == 503 and "caméra de la tête n'envoie rien" in r.json()["detail"]
+    assert "Lancez la navigation" in r.json()["detail"] and "camera_tete" not in r.json()["detail"]
+    assert "g1-jetson demarrer" in r.json()["sortie"] and "mire" in r.json()["sortie"]
+    pont_actif.images["/camera_tete/image/compressed"].ajouter(jpeg(640, 480), temps=5.0)
+    r = client.get("/api/camera/image?source=tete")
+    assert r.status_code == 200 and r.content == jpeg(640, 480)
+    assert (r.headers["x-image-largeur"], r.headers["x-image-hauteur"]) == ("640", "480")
+    r = client.get("/api/camera/flux?source=tete&images=1")
+    (entetes, corps), = lire_parties(r.content)
+    assert r.status_code == 200 and corps == jpeg(640, 480)
+    e = client.get("/api/camera/etat").json()
+    assert e["sources"]["tete"]["recue"] and e["messages"]["tete"] is None and e["noeud_tete"] is None
+    pont_actif.images["/camera_tete/image/compressed"].ajouter(jpeg(), instant=time.monotonic() - 6.0)
+    _erreur(client.get("/api/camera/image?source=tete"), 503, "Pas d'image depuis 6 s", "caméra de la tête")
+    etat_noeud = {"version": 1, "source": "v4l2", "peripherique": "/dev/g1_camera_tete", "ouverte": False,
+                  "largeur": 0, "hauteur": 0, "images": 0, "publiees": 0,
+                  "erreur": "caméra absente : /dev/g1_camera_tete n'existe pas"}
+    pont_actif._recepteur_json(SUJET_ETAT_CAMERA_TETE)(Message(etat_noeud))
+    _erreur(client.get("/api/camera/image?source=tete"), 503, "caméra absente : /dev/g1_camera_tete")
+    e = client.get("/api/camera/etat").json()
+    assert e["noeud_tete"]["erreur"].startswith("caméra absente") and e["noeud"] is None
+    assert "/camera_tete/etat" in e["details"]["tete"]
+
+
 def test_flux_mjpeg(client, pont_actif):
     images = pont_actif.images[SUJET_IMAGE_POITRINE]
     images.ajouter(jpeg(couleur=(0, 0, 0)))          # la dernière image (récente) part d'abord

@@ -22,7 +22,8 @@ ros2 run g1_equipe camera_usb [--ros-args -p lieu:=demo] [-p peripherique:=/dev/
 Paramètres de `camera_usb` (0 ou vide : `camera.yaml` du lieu, sinon le défaut) : `source`, `peripherique`
 (défaut : `camera.yaml`, sinon `/dev/g1_camera` dans le conteneur, sinon la première See3CAM branchée),
 `lieu`, `largeur`, `hauteur`, `ips`, `frequence_hz`, `largeur_publiee`, `qualite_jpeg`, `exposition`
-(`auto` ou `manuelle`), `exposition_100us`, `gain`, `fichier`. Caméra absente, débranchée ou occupée :
+(`auto` ou `manuelle`), `exposition_100us`, `gain`, `fichier`, `repere` (vague 7 : le frame_id des images,
+par défaut le nom du nœud). Caméra absente, débranchée ou occupée :
 nouvel essai toutes les 2 s, « erreur » en français dans l'état. La logique sans ROS est dans
 `g1_equipe/image_jpeg.py` (YUYV → JPEG, mire, cadence, lecture du flux de v4l2-ctl, exposition) et
 `g1_equipe/peripherique.py` ; la détection des visiteurs sur le PC, dans `outils/visiteurs.py`
@@ -53,3 +54,15 @@ Dans le conteneur du Jetson : le paquet et `atelier/equipe/` sont dans l'image (
 vague 4) ; `camera_usb` y est lancé par `docker/demarrer.sh` quand la See3CAM est passée au
 conteneur (`docs/jetson.md`, « La caméra de poitrine ») ; les autres nœuds ne sont pas lancés
 d'office.
+
+Vague 7 (section 14.5 du plan) : le même `camera_usb` lit aussi la **caméra de la tête** (RealSense du
+Jetson). `docker/demarrer.sh` (et `g1-camera-tete demarrer`) le lance sous le nom `camera_tete` :
+
+```bash
+camera_usb --ros-args -r __node:=camera_tete -r /camera_poitrine/image/compressed:=/camera_tete/image/compressed \
+  -r /camera_poitrine/etat:=/camera_tete/etat -p peripherique:=/dev/g1_camera_tete -p largeur:=640 -p hauteur:=480 \
+  -p ips:=30 -p largeur_publiee:=640 -p frequence_hz:=10
+```
+
+Le frame_id des images suit le nom du nœud (`camera_tete`), le journal dit « caméra de la tête », et `etat` a un
+champ `repere` en plus. Test : `test_camera_de_la_tete` de `test/test_camera_usb.py` (sur la mire).

@@ -34,11 +34,12 @@ from atelier.lieu import diagnostic as G
 from atelier.lieu import valider_donnees
 from atelier.lieu.diagnostic import VERIFICATIONS, VERIFICATIONS_REPETITION
 
-from .test_diagnostic_communs import (EMPREINTE, GRAPHE_FAUX_G1, GRAPHE_ROBOT, FauxPont, ecrire_faux, faux_systeme,
-                                      lire_journal, par_id, script_jetson)
+from .test_diagnostic_communs import (EMPREINTE, ETAT_CAMERA_TETE, GRAPHE_FAUX_G1, GRAPHE_ROBOT, IMAGES_TETE,
+                                      SANS_IMAGE_TETE, FauxPont, ecrire_faux, faux_systeme, lire_journal, par_id,
+                                      script_jetson)
 
 SUJETS_ROS_A_L_ECRAN = ("/api/", "/lf/", "/state_estimator", "/unitree", "/pont/", "/camera_poitrine", "rt/",
-                        "robot_state 100", "1003", "1001")
+                        "robot_state 100", "1003", "1001", "/camera_tete")
 
 
 @pytest.fixture
@@ -162,6 +163,11 @@ def test_outils_de_lecture():
 
 # ---------------------------------------------------------------- verdicts (fonctions pures)
 
+# Vague 7 : la caméra de la tête en bonne santé (capture du conteneur : état frais et images à 10 Hz)
+CAMERA_TETE_BONNE = {"etat": ETAT_CAMERA_TETE, "images": IMAGES_TETE, "publieurs": 1}
+CAMERA_TETE_MUETTE = {"etat": None, "images": dict(SANS_IMAGE_TETE), "publieurs": 0}
+
+
 def faits_robot(**changements):
     """Les faits d'un vrai robot en bonne santé, puis les changements demandés (une sonde à la fois)."""
     faits = {
@@ -179,11 +185,13 @@ def faits_robot(**changements):
                                              {"name": "unitree_slam", "status": 0, "protect": False}]},
         "mode": {"fsm": 501, "source": "7001"},
         "batterie": {"soc": 87},
+        "camera_tete": dict(CAMERA_TETE_BONNE),
         "camera": {"etat": None},
         "ssh": {"code": 0, "erreur": "", "complet": True, "t0": 100.0, "t1": 100.4, "cameras": [
             {"by_id": "/dev/v4l/by-id/usb-See3CAM", "chemin": "/dev/video0", "usb_mbps": 5000}],
                 "champs": {"docker_ok": "oui", "image": EMPREINTE, "place_ko": "40000000",
-                           "place_docker_ko": "40000000", "heure": "100.2", "fin": "oui"}},
+                           "place_docker_ko": "40000000", "heure": "100.2", "conteneur": "running",
+                           "realsense": "video4,video6", "fin": "oui"}},
         "image_pc": {"code": 0, "empreinte": EMPREINTE},
     }
     for nom, valeur in changements.items():
@@ -319,7 +327,7 @@ def test_services():
 
 
 def test_mode_du_robot():
-    attendus = {501: "ok", 500: "ok", 801: "ok", 802: "attention", 0: "attention", 1: "attention", 3: "attention",
+    attendus = {501: "ok", 500: "ok", 801: "ok", 802: "ok", 0: "attention", 1: "attention", 3: "attention",
                 550604: "attention", 706: "attention"}
     for fsm, etat in attendus.items():
         v = par_id(juger(faits_robot(mode={"fsm": fsm, "source": "pont"})))["mode"]
@@ -414,7 +422,7 @@ def test_une_sonde_qui_n_a_pas_repondu():
 def test_diagnostic_complet_tout_va_bien(faux):
     pont = FauxPont()
     d = conforme(diagnostiquer("reel", pont=pont, contexte=FauxContexte.depuis_fichier(faux)))
-    assert d["etat"] == "ok" and d["faux"] is True and d["source"] == "atelier" and len(d["verifications"]) == 17
+    assert d["etat"] == "ok" and d["faux"] is True and d["source"] == "atelier" and len(d["verifications"]) == 18
     assert d["mode"] == "reel" and d["duree_s"] < 5
     # le diagnostic ne demande au robot que la liste des services et le mode : jamais 1001
     assert {(s, a) for s, a, _ in pont.appels} == {("robot_state", 1003), ("sport", 7001)}
@@ -669,3 +677,115 @@ def test_noms_des_services_en_francais():
     pont = FauxPont(arretes=("lidar_driver",), delai_demarrage_s=60.0)
     r = A.demarrer_services(pont, delai=0.3)
     assert r["ok"] is False and r["message"].startswith("Le LiDAR (lidar_driver) n'est pas encore actif après "), r
+
+
+# ---------------------------------------------------------------- vague 7 : caméra de la tête et mode course
+
+def test_camera_de_la_tete_sur_le_vrai_robot():
+    """Réel (section 14.5) : ok si l'état est frais et ouvert, ou si les images arrivent à 5 Hz ; sinon attention,
+    avec le conseil qui va (relancer la navigation, redémarrer le robot sans RealSense, brancher le câble)."""
+    v = par_id(juger(faits_robot()))["camera_tete"]
+    assert v["etat"] == "ok" and v["groupe"] == "robot" and v["titre"] == "Caméra de la tête"
+    assert "10 images par seconde" in v["detail"] and "/camera_tete/etat" in v["technique"]
+    sans_etat = {"etat": None, "images": dict(IMAGES_TETE), "publieurs": 1}         # Gazebo : images seules
+    assert par_id(juger(faits_robot(camera_tete=sans_etat)))["camera_tete"]["etat"] == "ok"
+    lente = {"etat": None, "images": dict(IMAGES_TETE, ips=3.0), "publieurs": 1}
+    assert par_id(juger(faits_robot(camera_tete=lente)))["camera_tete"]["etat"] == "attention"
+    vieux = {"etat": dict(ETAT_CAMERA_TETE, age_recu_s=8.0), "images": dict(IMAGES_TETE, age_s=8.0, ips=0.0),
+             "publieurs": 1}
+    v = par_id(juger(faits_robot(camera_tete=vieux)))["camera_tete"]
+    assert v["etat"] == "attention" and v["detail"] == "La caméra de la tête n'envoie pas d'image."
+    assert v["conseil"] == V.typographie(G.CONSEIL_CAMERA_TETE) and "g1-camera-tete demarrer" in v["conseil"]
+    fermee = {"etat": dict(ETAT_CAMERA_TETE, ouverte=False, erreur="caméra absente : /dev/g1_camera_tete"),
+              "images": dict(SANS_IMAGE_TETE), "publieurs": 1}
+    v = par_id(juger(faits_robot(camera_tete=fermee)))["camera_tete"]
+    assert v["etat"] == "attention" and v["detail"] == "La caméra de la tête ne donne pas d'image."
+    assert "caméra absente" in v["technique"]
+    # le Jetson ne voit pas la RealSense ; la navigation ne tourne pas ; le câble est débranché
+    ssh = faits_robot()["ssh"]
+    sans_realsense = dict(ssh, champs={k: v for k, v in ssh["champs"].items() if k != "realsense"})
+    v = par_id(juger(faits_robot(camera_tete=CAMERA_TETE_MUETTE, ssh=sans_realsense)))["camera_tete"]
+    assert v["detail"] == "Le Jetson ne voit pas la caméra de la tête." and "Redémarrez le robot" in v["conseil"]
+    arretee = dict(ssh, champs=dict(ssh["champs"], conteneur=""))
+    v = par_id(juger(faits_robot(camera_tete=CAMERA_TETE_MUETTE, ssh=arretee)))["camera_tete"]
+    assert v["conseil"].startswith("Lancez la navigation")
+    v = par_id(juger(faits_robot(camera_tete=CAMERA_TETE_MUETTE, cable={"carrier": "0", "operstate": "down"})))
+    assert v["camera_tete"]["conseil"] == V.typographie(V.CABLE)
+    v = par_id(juger(faits_robot(camera_tete={"sans_ros": True})))["camera_tete"]
+    assert v["etat"] == "inconnu"
+
+
+def test_camera_de_la_tete_en_repetition():
+    """Répétition : la caméra de Gazebo compte seulement si le lieu a une mire ; lieu inconnu : si elle a donné signe
+    de vie (image, état ou publieur) ; sinon elle est ignorée, « le lieu n'a pas de mire »."""
+    def repetition(camera, mires):
+        faits = {k: v for k, v in faits_robot(camera_tete=camera).items()
+                 if k in ("ros", "sujets", "services", "mode", "batterie", "camera_tete")}
+        faits.update(_interface="eno2", _mires=mires, sujets={"vus": dict(GRAPHE_FAUX_G1)})
+        return juger(faits, mode="repetition")
+    for camera, mires in ((CAMERA_TETE_BONNE, False), (CAMERA_TETE_MUETTE, False), (CAMERA_TETE_MUETTE, None)):
+        d = repetition(camera, mires)
+        assert "camera_tete" not in par_id(d), (camera, mires)
+        assert {x["id"]: x["raison"] for x in d["ignorees"]}["camera_tete"] == "le lieu n'a pas de mire"
+    assert par_id(repetition(CAMERA_TETE_BONNE, None))["camera_tete"]["etat"] == "ok"
+    assert par_id(repetition(CAMERA_TETE_BONNE, True))["camera_tete"]["etat"] == "ok"
+    v = par_id(repetition(CAMERA_TETE_MUETTE, True))["camera_tete"]
+    assert v["etat"] == "attention" and "Relancez la répétition" in v["conseil"]
+    arretee = {"etat": None, "images": dict(IMAGES_TETE, age_s=12.0, ips=0.0), "publieurs": 0}   # l'image a cessé
+    v = par_id(repetition(arretee, None))["camera_tete"]
+    assert v["etat"] == "attention" and v["conseil"]
+
+
+def test_mode_course_accepte_ou_refuse():
+    """Section 14.6 : en course (802), ok quand la course est acceptée (défaut, ou modes du pont avec 802) ;
+    attention quand le lieu la refuse (modes du pont sans 802, ou pont « pas_en_marche »)."""
+    def mode(**fait):
+        return par_id(juger(faits_robot(mode=dict({"fsm": 802, "source": "pont"}, **fait))))["mode"]
+    assert mode()["etat"] == "ok" and "course" in mode()["detail"] and "danses" in mode()["detail"]
+    assert mode(modes_marche=[500, 501, 801, 802], etat_pont="pret")["etat"] == "ok"
+    v = mode(modes_marche=[500, 501, 801], etat_pont="pas_en_marche")
+    assert v["etat"] == "attention" and "refuse" in v["detail"] and "Réglages du robot" in v["conseil"]
+    assert mode(etat_pont="pas_en_marche")["etat"] == "attention"
+    assert "modes acceptés [500, 501, 801]" in v["technique"]
+
+
+def test_sondes_de_la_camera_de_la_tete(tmp_path):
+    """La sonde lit l'état, la cadence des images et les publieurs ; lieu_a_des_mires lit salles.yaml."""
+    from atelier.diagnostic.sondes import lieu_a_des_mires, sonde_camera_tete, sonde_mode
+    from atelier import lieu as L
+    fait = sonde_camera_tete(FauxPont())
+    assert fait["etat"]["ouverte"] and fait["images"]["ips"] == 10.0 and fait["publieurs"] == 1
+    fait = sonde_camera_tete(FauxPont(camera_tete=None, images_tete=None))
+    assert fait["etat"] is None and fait["images"]["recue"] is False and fait["publieurs"] == 0
+    assert sonde_camera_tete(FauxPont(actif=False)) == {"sans_ros": True}
+    etat = {"mode_robot": {"fsm": 802, "age_s": 0.2, "modes_marche": [500, 501, 801]}, "etat": "pas_en_marche"}
+    assert sonde_mode(FauxPont(etat_pont=etat)) == {"fsm": 802, "source": "pont", "age_s": 0.2,
+                                                    "etat_pont": "pas_en_marche", "modes_marche": [500, 501, 801]}
+    dossier = tmp_path / "essai"
+    shutil.copytree(atelier.RACINE / "lieux" / "demo", dossier, ignore=shutil.ignore_patterns("scans", "*.pcd"))
+    assert lieu_a_des_mires(dossier) is False and lieu_a_des_mires(None) is None
+    assert lieu_a_des_mires(tmp_path / "rien") is False                  # pas de salles.yaml : aucune mire
+    salles = L.charger_salles(dossier)
+    salles[0].mire = {"numero": 0, "cote_mm": 150.0, "montage": "sol", "pose": {"x": 3.3, "y": 10.0, "theta": 0.0}}
+    L.enregistrer_salles(dossier, salles)
+    assert lieu_a_des_mires(dossier) is True
+    (dossier / "salles.yaml").write_text("- {id: x}\n", encoding="utf-8")
+    assert lieu_a_des_mires(dossier) is None                              # illisible : on ne sait pas
+    champs, _ = S.lire_champs_jetson("realsense=video4\nrealsense=video6\nfin=oui\n")
+    assert champs["realsense"] == "video4,video6" and "RealSense" in S.SCRIPT_JETSON
+
+
+def test_diagnostic_en_repetition_avec_le_lieu(faux, tmp_path):
+    """diagnostiquer(lieu=…) : un lieu sans mire ignore la caméra de la tête, même muette ; avec une mire, elle
+    compte."""
+    dossier = tmp_path / "essai"
+    shutil.copytree(atelier.RACINE / "lieux" / "demo", dossier, ignore=shutil.ignore_patterns("scans", "*.pcd"))
+    pont = FauxPont(graphe=GRAPHE_FAUX_G1, camera_tete=None, images_tete=None)
+    d = conforme(diagnostiquer("repetition", pont=pont, contexte=FauxContexte.depuis_fichier(faux), lieu=dossier))
+    assert "camera_tete" in {x["id"] for x in d["ignorees"]}
+    from atelier import lieu as L
+    salles = L.charger_salles(dossier)
+    salles[0].mire = {"numero": 0, "cote_mm": 150.0, "montage": "sol", "pose": {"x": 3.3, "y": 10.0, "theta": 0.0}}
+    L.enregistrer_salles(dossier, salles)
+    d = conforme(diagnostiquer("repetition", pont=pont, contexte=FauxContexte.depuis_fichier(faux), lieu=dossier))
+    assert par_id(d)["camera_tete"]["etat"] == "attention"

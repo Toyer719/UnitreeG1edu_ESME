@@ -3,8 +3,10 @@
 
   presence.py
       nœud g1_jetson : publie /g1_jetson/etat (std_msgs/String, JSON) à 1 Hz :
-      {version, image, arch, domaine, interfaces, lancement, lieu, etage, depuis_s, camera}
-      (camera, vague 5 : le périphérique de la caméra de poitrine dans le conteneur, ou null)
+      {version, image, arch, domaine, interfaces, lancement, lieu, etage, depuis_s, camera, camera_tete}
+      (camera, vague 5 : le périphérique de la caméra de poitrine dans le conteneur, ou null ;
+      camera_tete, vague 7 : celui de la caméra de la tête, « mire » ou « fichier » pour une source
+      d'essai, ou null)
       et recopie le dernier état dans /tmp/g1_jetson_etat.json.
   presence.py --lire [--delai 5]
       attend un /g1_jetson/etat et l'affiche (JSON) ; code 1 si rien n'arrive
@@ -72,6 +74,7 @@ def etat_presence(environ, champs_version, maintenant, arch=None):
         'etage': (environ.get('G1_ETAGE') or None) if navigation else None,
         'depuis_s': round(depuis, 1),
         'camera': camera_presente(environ),
+        'camera_tete': camera_tete_presente(environ),
     }
 
 
@@ -80,6 +83,20 @@ def camera_presente(environ, existe=os.path.exists):
     sinon None (pas de caméra, G1_CAMERA=0, ou caméra débranchée avant le démarrage)."""
     chemin = (environ.get('G1_CAMERA') or '').strip()
     if not chemin or chemin == '0' or environ.get('G1_LANCEMENT') == 'commande':
+        return None
+    return chemin if existe(chemin) else None
+
+
+def camera_tete_presente(environ, existe=os.path.exists):
+    """Vague 7 : la caméra de la tête du conteneur : « mire » ou « fichier » (G1_CAMERA_TETE_SOURCE, essais),
+    le périphérique G1_CAMERA_TETE (/dev/g1_camera_tete) s'il est là, sinon None."""
+    if environ.get('G1_LANCEMENT') == 'commande':
+        return None
+    source = (environ.get('G1_CAMERA_TETE_SOURCE') or '').strip()
+    if source in ('mire', 'fichier'):
+        return source
+    chemin = (environ.get('G1_CAMERA_TETE') or '').strip()
+    if not chemin or chemin == '0':
         return None
     return chemin if existe(chemin) else None
 

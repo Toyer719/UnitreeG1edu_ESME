@@ -15,7 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import atelier
-from atelier.lieu.diagnostic import verifier_appel_unitree
+from atelier.lieu.diagnostic import SUJET_ETAT_CAMERA_TETE, SUJET_IMAGE_CAMERA_TETE, verifier_appel_unitree
 from atelier.lieu.equipe import SUJET_ETAT_CAMERA
 
 JUMEAU = atelier.RACINE / "ws" / "src" / "g1_jumeau"
@@ -39,11 +39,23 @@ URI_ROBOT = ('<CycloneDDS><Domain><General><Interfaces><NetworkInterface name="e
              'multicast="default"/></Interfaces></General></Domain></CycloneDDS>')
 
 
+# Vague 7 : la caméra de la tête en bonne santé (capture du conteneur : état frais et images à 10 Hz)
+ETAT_CAMERA_TETE = {"version": 1, "source": "v4l2", "peripherique": "/dev/g1_camera_tete", "ouverte": True,
+                    "largeur": 640, "hauteur": 480, "images": 900, "publiees": 300, "ips_mesuree": 30.0,
+                    "erreur": None, "age_recu_s": 0.4}
+IMAGES_TETE = {"recue": True, "numero": 300, "age_s": 0.08, "largeur": 640, "hauteur": 480, "octets": 41000,
+               "ips": 10.0}
+SANS_IMAGE_TETE = {"recue": False, "numero": 0, "age_s": None, "largeur": None, "hauteur": None, "octets": None,
+                   "ips": 0.0}
+
+
 class FauxPont:
-    """Faux PontRos du diagnostic (sans ROS) : robot_state par FauxRobotState, 7001, batterie, graphe."""
+    """Faux PontRos du diagnostic (sans ROS) : robot_state par FauxRobotState, 7001, batterie, graphe ; vague 7 : la
+    caméra de la tête (camera_tete : dernier /camera_tete/etat ; images_tete : cadence des images reçues)."""
 
     def __init__(self, actif=True, graphe=None, arretes=(), fsm=501, soc=87, etat_pont=None, camera=None,
-                 muet=False, latence=0.0, delai_demarrage_s=0.3, nom_noeud="atelier_pont"):
+                 muet=False, latence=0.0, delai_demarrage_s=0.3, nom_noeud="atelier_pont", camera_tete=ETAT_CAMERA_TETE,
+                 images_tete=IMAGES_TETE):
         self.actif = actif
         self.erreur = None if actif else "ROS 2 est introuvable (essai)"
         self.nom_noeud = nom_noeud
@@ -53,6 +65,8 @@ class FauxPont:
         self.soc = soc
         self._etat_pont = etat_pont
         self.camera = camera
+        self.camera_tete = camera_tete
+        self.images_tete = images_tete
         self.muet = muet
         self.latence = latence
         self.appels = []              # [(service, api_id, parametre)] : tout ce qui est « envoyé au robot »
@@ -62,6 +76,9 @@ class FauxPont:
     def infos_sujet(self, sujet):
         if not self.actif:
             return None
+        if sujet == SUJET_IMAGE_CAMERA_TETE and sujet not in self.graphe:
+            return {"publieurs": ["camera_tete"] if self.images_tete and self.images_tete.get("recue") else [],
+                    "abonnes": [self.nom_noeud]}
         infos = self.graphe.get(sujet, {})
         return {"publieurs": list(infos.get("publieurs", [])), "abonnes": list(infos.get("abonnes", []))}
 
@@ -96,7 +113,12 @@ class FauxPont:
         return self._etat_pont
 
     def dernier(self, sujet):
+        if sujet == SUJET_ETAT_CAMERA_TETE:
+            return self.camera_tete
         return self.camera if sujet == SUJET_ETAT_CAMERA else None
+
+    def etat_images(self):
+        return {SUJET_IMAGE_CAMERA_TETE: dict(self.images_tete or SANS_IMAGE_TETE)}
 
     def switchs(self):
         """Les 1001 « reçus » par le robot : [{name, switch}]."""
@@ -122,13 +144,16 @@ class FauxPont:
         return None
 
 
-def script_jetson(docker="oui", image=EMPREINTE, place_ko=40_000_000, ecart_s=0.0, camera=True, usb=5000):
+def script_jetson(docker="oui", image=EMPREINTE, place_ko=40_000_000, ecart_s=0.0, camera=True, usb=5000,
+                  realsense=True):
     """La sortie de SCRIPT_JETSON pour un Jetson donné (heure : maintenant + ecart_s)."""
     lignes = [f"docker_ok={docker}", f"image={image or ''}", f"place_ko={place_ko}", f"place_docker_ko={place_ko}",
               "conteneur="]
     if camera:
         lignes.append(f"camera=/dev/v4l/by-id/usb-e-con_Systems_See3CAM_11CUG_1A15C950-video-index0|/dev/video0|"
                       f"{usb}")
+    if realsense:                     # vague 7 : les nœuds vidéo de la RealSense (caméra de la tête)
+        lignes += ["realsense=video4", "realsense=video6"]
     # « {maintenant} » : l'heure du PC au moment du ssh (faux contexte) ; avec un écart, une heure fixe
     lignes += ["heure={maintenant}" if not ecart_s else f"heure={time.time() + ecart_s:.6f}", "fin=oui"]
     return "\n".join(lignes) + "\n"

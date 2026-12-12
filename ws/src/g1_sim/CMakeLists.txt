@@ -15,6 +15,12 @@ install(PROGRAMS scripts/pietons.py
   DESTINATION lib/${PROJECT_NAME}
   RENAME pietons)
 
+# Vague 7 (section 14.5 du plan) : le nœud camera_tete, qui compresse en JPEG l'image de la caméra de la tête
+# du robot proxy (/camera_tete/image/compressed)
+install(PROGRAMS scripts/camera_tete.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME camera_tete)
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # Pas d'en-tête de copyright ni de code C++ dans ce paquet
@@ -28,6 +34,9 @@ if(BUILD_TESTING)
   ament_add_pytest_test(g1_sim_simulation test/test_simulation.py TIMEOUT 300)
   ament_add_pytest_test(g1_sim_pietons test/test_pietons.py TIMEOUT 300)
   ament_add_pytest_test(g1_sim_demo test/test_demo.py TIMEOUT 300)
+  # Vague 7 (section 14.5) : caméra de la tête et mires (sans Gazebo, puis avec)
+  ament_add_pytest_test(g1_sim_camera_tete_fichiers test/test_camera_tete_fichiers.py TIMEOUT 120)
+  ament_add_pytest_test(g1_sim_camera_tete_gazebo test/test_camera_tete_gazebo.py TIMEOUT 300)
 endif()
 
 ament_package()

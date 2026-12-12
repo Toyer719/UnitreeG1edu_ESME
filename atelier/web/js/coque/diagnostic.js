@@ -50,9 +50,9 @@ export const ACTIONS_DIAGNOSTIC = {
   },
 };
 export const MODES_DIAGNOSTIC = { reel: 'Vrai robot', repetition: 'Répétition sans robot (faux G1)' };
-const TEXTE_ATTENTE = 'Je regarde le câble, le réseau, les services, la batterie et le Jetson…';
-const TEXTE_INVITATION = 'Un contrôle complet en quelques secondes : câble, réseau, services, mode, batterie et '
-  + 'Jetson, avec un conseil pour chaque problème.';
+const TEXTE_ATTENTE = 'Je regarde le câble, le réseau, les services, la batterie, les caméras et le Jetson…';
+const TEXTE_INVITATION = 'Un contrôle complet en quelques secondes : câble, réseau, services, mode, batterie, '
+  + 'caméras et Jetson, avec un conseil pour chaque problème.';
 
 // État du module : derniers résultats (par mode), diagnostics en cours, abonnés, fenêtre ouverte
 const memoire = { derniers: { reel: null, repetition: null }, enCours: {}, abonnes: [], fenetre: null };
@@ -321,6 +321,7 @@ export const TITRES_IGNOREES = {
   cable: 'Câble du robot', adresse: 'Adresse du PC sur le câble', profil: 'Connexion « robot-g1 »',
   ros: 'Réglages ROS de l\'Atelier', pc1: 'Ordinateur de marche (PC1)', jetson: 'Jetson', lidar: 'LiDAR',
   sujets: 'Le robot parle au PC', services: 'Services de cartographie', mode: 'Mode du robot', batterie: 'Batterie',
+  camera_tete: 'Caméra de la tête',
   jetson_ssh: 'Clé SSH du Jetson', jetson_docker: 'Docker sur le Jetson', jetson_image: 'Image du conteneur',
   jetson_place: 'Place libre sur le Jetson', jetson_horloge: 'Heure du Jetson', camera: 'Caméra de poitrine',
 };

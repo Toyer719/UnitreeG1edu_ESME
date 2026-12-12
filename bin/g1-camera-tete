@@ -7,13 +7,31 @@
 #   g1-camera-tete etat       la capture tourne-t-elle, et à quelle fréquence arrive l'image ?
 #   g1-camera-tete arreter    arrête la capture (rien d'autre n'est touché sur le Jetson)
 # Le robot ne bouge pas : on lit seulement l'image. Câble branché, après source ~/robot-g1/setup/robot.sh.
+# Vague 7 (section 14.5 du plan) : « g1-jetson demarrer » (navigation ou veille) lance déjà cette capture
+# dans son conteneur ; cette commande reste pour essayer la caméra sans la navigation : demarrer ne lance
+# rien en double, etat montre l'une ou l'autre capture, arreter n'arrête que la capture seule.
 # Pas de set -u : les scripts de ROS 2 ne le supportent pas.
 JETSON="${G1_JETSON:-unitree@192.168.123.164}"
 NOM=g1-camera-tete
+NAVIGATION=g1-jetson
 SUJET=/camera_tete/image/compressed
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=5 "$JETSON")
 
 dire() { echo "g1-camera-tete : $*"; }
+
+refuser_si_essai() {
+  # Jamais rien vers le Jetson pendant les essais sans robot (comme g1-jetson)
+  if [ "$G1_SLAM_FAUX" = 1 ]; then
+    dire "G1_SLAM_FAUX=1 (essais sans robot) : rien n'est envoyé au Jetson" >&2
+    exit 1
+  fi
+}
+
+capture_navigation() {
+  # Vrai si le conteneur de la navigation (g1-jetson) tourne avec la caméra de la tête
+  "${SSH[@]}" "docker inspect -f '{{.State.Status}} {{range .Config.Env}}{{.}} {{end}}' $NAVIGATION 2>/dev/null" \
+    | grep -Eq '^running .*(G1_CAMERA_TETE=/dev/|G1_CAMERA_TETE_SOURCE=)'
+}
 
 trouver_couleur() {
   # Le nœud vidéo couleur de la RealSense : celui qui donne du YUYV (VIDIOC_ENUM_FMT, sans outil)
@@ -48,10 +66,15 @@ EOF
 
 case "$1" in
   demarrer)
+    refuser_si_essai
+    if capture_navigation; then
+      dire "la capture tourne déjà dans le conteneur de la navigation ($NAVIGATION) : rien à démarrer. Pour voir : g1-camera-tete voir"
+      exit 0
+    fi
     dev=$(trouver_couleur) || { dire "erreur : pas de caméra RealSense couleur trouvée sur le Jetson (câble ? Jetson allumé ?)"; exit 1; }
     "${SSH[@]}" "docker rm -f $NOM >/dev/null 2>&1; docker run -d --rm --name $NOM --network host --init \
       --user \"\$(id -u):\$(id -g)\" --device $dev:/dev/g1_camera -e ROS_DOMAIN_ID=0 -e G1_INTERFACES=auto \
-      -e G1_LANCEMENT=commande g1-jetson:arm64 ros2 run g1_equipe camera_usb --ros-args \
+      -e G1_LANCEMENT=commande g1-jetson:arm64 ros2 run g1_equipe camera_usb --ros-args -r __node:=camera_tete \
       -p peripherique:=/dev/g1_camera -p largeur:=640 -p hauteur:=480 -p ips:=30 -p largeur_publiee:=640 \
       -p frequence_hz:=10 -r /camera_poitrine/image/compressed:=$SUJET \
       -r /camera_poitrine/etat:=/camera_tete/etat >/dev/null" \
@@ -63,15 +86,26 @@ case "$1" in
     exec ros2 run rqt_image_view rqt_image_view "$SUJET"
     ;;
   etat)
-    "${SSH[@]}" "docker ps --filter name=$NOM --format '{{.Names}} : {{.Status}}'" | grep . || dire "la capture ne tourne pas"
+    refuser_si_essai
+    tourne=0
+    "${SSH[@]}" "docker ps --filter name=^$NOM\$ --format '{{.Names}} : {{.Status}}'" | grep . && tourne=1
+    if capture_navigation; then
+      dire "capture de la navigation : conteneur $NAVIGATION (lancée par g1-jetson demarrer)"
+      tourne=1
+    fi
+    [ "$tourne" = 1 ] || dire "la capture ne tourne pas (ni $NOM, ni la navigation)"
     source "$HOME/robot-g1/setup/env.sh"
     timeout 6 ros2 topic hz "$SUJET" 2>/dev/null | head -2
     ;;
   arreter)
-    "${SSH[@]}" "docker rm -f $NOM >/dev/null 2>&1" && dire "capture arrêtée"
+    refuser_si_essai
+    "${SSH[@]}" "docker rm -f $NOM >/dev/null 2>&1" && dire "capture seule arrêtée"
+    if capture_navigation; then
+      dire "la capture de la navigation continue : g1-jetson arreter l'arrête avec la navigation"
+    fi
     ;;
   *)
-    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

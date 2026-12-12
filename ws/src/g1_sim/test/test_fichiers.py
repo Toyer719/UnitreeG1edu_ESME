@@ -209,7 +209,8 @@ def test_arguments_du_contrat(lancement):
     from launch.actions import DeclareLaunchArgument
     arguments = {a.name: a for a in lancement.generate_launch_description().entities
                  if isinstance(a, DeclareLaunchArgument)}
-    assert set(arguments) == {'lieu', 'etage', 'sans_fenetre', 'monde', 'jumeau', 'pietons'}
+    assert set(arguments) == {'lieu', 'etage', 'sans_fenetre', 'monde', 'jumeau', 'pietons',
+                              'camera_tete'}
     assert arguments['lieu'].default_value is None
     assert arguments['etage'].default_value is None
     assert arguments['sans_fenetre'].default_value[0].text == 'false'
@@ -217,6 +218,9 @@ def test_arguments_du_contrat(lancement):
     assert arguments['jumeau'].default_value[0].text == 'false'
     assert arguments['pietons'].default_value[0].text == 'corps'
     assert arguments['pietons'].choices == ['corps', 'acteurs']
+    # vague 7 (section 14.5) : la caméra de la tête, seulement si l'étage a une mire (auto)
+    assert arguments['camera_tete'].default_value[0].text == 'auto'
+    assert arguments['camera_tete'].choices == ['auto', 'true', 'false']
 
 
 # ---------------------------------------------------------------- piétons crédibles (vague 4)

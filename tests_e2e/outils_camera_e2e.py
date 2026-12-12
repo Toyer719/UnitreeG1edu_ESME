@@ -361,6 +361,7 @@ def navigateur(args):
 
 def _jetson(env_plus, *arguments):
     env = {k: v for k, v in os.environ.items() if not k.startswith("G1_CAMERA") and k != "G1_VITESSE_MAX"}
+    env["G1_CAMERA_TETE"] = "0"      # vague 7 : la caméra de la tête a son critère (48) ; ici, seulement la See3CAM
     env.update(env_plus)
     return subprocess.run([str(RACINE / "bin" / "g1-jetson"), *arguments], capture_output=True, text=True,
                           env=env, timeout=120)

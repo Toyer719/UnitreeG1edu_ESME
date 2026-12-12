@@ -44,12 +44,15 @@ def faux(tmp_path):
     journal = tmp_path / 'appels.txt'
     env = {k: v for k, v in os.environ.items()
            if k not in ('G1_SIMU', 'G1_INTERFACES', 'G1_CYCLONEDDS_URI', 'G1_JETSON', 'G1_JETSON_NOM',
-                        'G1_CAMERA', 'G1_CAMERA_SYS', 'G1_VITESSE_MAX')}
-    # vague 5 : jamais la vraie caméra du PC dans ces tests (dossier by-id vide par défaut)
+                        'G1_CAMERA', 'G1_CAMERA_SYS', 'G1_VITESSE_MAX', 'G1_CAMERA_TETE', 'G1_CAMERA_TETE_SOURCE',
+                        'G1_CAMERA_TETE_FICHIER', 'G1_SYSFS_VIDEO', 'G1_JETSON_IMAGE')}
+    # vague 5 : jamais la vraie caméra du PC dans ces tests (dossier by-id vide par défaut) ; vague 7 : ni la
+    # vraie RealSense (faux dossier video4linux vide par défaut)
     (tmp_path / 'by-id-vide').mkdir()
+    (tmp_path / 'video4linux-vide').mkdir()
     env.update(PATH=f'{bin_}:/usr/bin:/bin', JOURNAL_APPELS=str(journal), ATELIER_LIEUX=str(lieux),
                ROS_DOMAIN_ID='61', G1_SLAM_FAUX='1', G1_PILOTAGE_JETON_FICHIER=str(tmp_path / 'jeton_pilotage'),
-               G1_CAMERA_BY_ID=str(tmp_path / 'by-id-vide'))
+               G1_CAMERA_BY_ID=str(tmp_path / 'by-id-vide'), G1_SYSFS_VIDEO=str(tmp_path / 'video4linux-vide'))
     for cle in ('G1_PILOTAGE', 'G1_PILOTAGE_PORT', 'G1_PILOTAGE_JETON'):
         env.pop(cle, None)
 
@@ -291,7 +294,7 @@ def test_etat_de_presence():
                                   1012.34, arch='aarch64')
     assert etat == {'version': 'd c', 'image': 'g1-jetson:arm64', 'arch': 'aarch64', 'domaine': 0,
                     'interfaces': ['eth0', 'wlan0'], 'lancement': 'navigation', 'lieu': 'demo',
-                    'etage': 'rdc', 'depuis_s': 12.3, 'camera': None}
+                    'etage': 'rdc', 'depuis_s': 12.3, 'camera': None, 'camera_tete': None}
     veille = presence.etat_presence({'G1_LANCEMENT': 'veille', 'G1_LIEU': 'demo'}, {}, 5.0)
     assert veille['lieu'] is None and veille['interfaces'] == [] and veille['version'] == 'inconnue'
     # vague 5 : la caméra du conteneur, si elle y est
@@ -300,6 +303,15 @@ def test_etat_de_presence():
     assert presence.camera_presente({'G1_CAMERA': '0'}, existe=lambda c: True) is None
     assert presence.camera_presente({'G1_CAMERA': '/dev/g1_camera', 'G1_LANCEMENT': 'commande'},
                                     existe=lambda c: True) is None
+    # vague 7 : la caméra de la tête (périphérique, ou source d'essai)
+    tete = presence.camera_tete_presente
+    assert tete({'G1_CAMERA_TETE': '/dev/g1_camera_tete'}, existe=lambda c: True) == '/dev/g1_camera_tete'
+    assert tete({'G1_CAMERA_TETE': '/dev/g1_camera_tete'}, existe=lambda c: False) is None
+    assert tete({'G1_CAMERA_TETE': '0'}, existe=lambda c: True) is None and tete({}) is None
+    assert tete({'G1_CAMERA_TETE_SOURCE': 'mire'}) == 'mire' and tete({'G1_CAMERA_TETE_SOURCE': 'fichier'}) == 'fichier'
+    assert tete({'G1_CAMERA_TETE_SOURCE': 'mire', 'G1_LANCEMENT': 'commande'}) is None
+    etat = presence.etat_presence(dict(env, G1_CAMERA_TETE_SOURCE='mire'), {}, 1001.0)
+    assert etat['camera_tete'] == 'mire'
 
 
 # --- La ligne de commande, avec de faux programmes -----------------------------------------
@@ -600,6 +612,8 @@ heure=1000.20
 image=
 conteneur=
 internet=non
+camera_tete=/dev/video4|44|Z16|Intel(R) RealSense(TM) Depth Ca
+camera_tete=/dev/video6|44|YUYV|Intel(R) RealSense(TM) Depth Ca
 ---ip
 2: eth0    inet 192.168.123.164/24 brd 192.168.123.255 scope global eth0\\       valid_lft forever
 5: docker0    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0\\       valid_lft forever
@@ -615,6 +629,18 @@ def test_bilan_de_verification():
     assert 'eth0 (192.168.123.164)' in textes and 'Docker 24.0.7' in textes
     assert 'image g1-jetson:arm64 : absente' in textes and '+0.20 s' in textes
     assert ('info', 'caméra See3CAM : non branchée (le conteneur démarrera sans caméra)') in lignes
+    # vague 7 : la RealSense de la tête, son nœud couleur (OK) ; absente ou sans YUYV : PROBLÈME
+    assert champs['cameras_tete'][1] == {'chemin': '/dev/video6', 'gid': 44, 'formats': ['YUYV'],
+                                         'nom': 'Intel(R) RealSense(TM) Depth Ca', 'yuyv': True}
+    assert 'camera_tete' not in champs
+    assert any(n == 'ok' and 'caméra de la tête : RealSense /dev/video6 (couleur YUYV' in t for n, t in lignes)
+    for sortie, morceau in ((SORTIE_JETSON.replace('|YUYV|', '|Z16|'), 'aucun de ses nœuds'),
+                            ('\n'.join(x for x in SORTIE_JETSON.splitlines() if 'camera_tete' not in x),
+                             'RealSense introuvable')):
+        champs_tete, ip_tete = jetson.lire_verification(sortie)
+        problemes = [t for n, t in jetson.bilan_verification(champs_tete, ip_tete, 1000.0) if n == 'probleme']
+        assert len(problemes) == 1 and morceau in problemes[0] and 'recalage' in problemes[0], problemes
+    assert "python3 - <<'FIN_REALSENSE'" in jetson.SCRIPT_VERIFIER and 'VIDIOC_ENUM_FMT' in jetson.SCRIPT_VERIFIER
     # vague 5 : la See3CAM en USB 3 (OK), en USB 2 (PROBLÈME)
     avec = SORTIE_JETSON.replace('---ip', 'camera=/dev/v4l/by-id/usb-See3CAM-video-index0|/dev/video0|44|5000\n---ip')
     champs, ip = jetson.lire_verification(avec)
@@ -635,3 +661,202 @@ def test_bilan_de_verification():
     assert any('usermod -aG docker' in t for t in problemes)
     assert any('il en faut 4' in t for t in problemes)
     assert any('aucune interface en 192.168.123.x' in t for t in problemes)
+
+
+# --- Vague 7 : la caméra de la tête (RealSense du Jetson, section 14.5 du plan) ---------------------
+
+def fausse_realsense(dossier, couleur='YUYV'):
+    """Un faux dossier video4linux : la RealSense (profondeur video40, couleur video42, métadonnées video43) et
+    une webcam ; videoN/formats remplace VIDIOC_ENUM_FMT, videoN/gid le groupe (pas de /dev/video4x ici)."""
+    noeuds = {'video40': ('Intel(R) RealSense(TM) Depth Ca', 'Z16'),
+              'video41': ('Intel(R) RealSense(TM) Depth Ca', 'GREY Y8I'),
+              'video42': ('Intel(R) RealSense(TM) Depth Ca', couleur),
+              'video43': ('Intel(R) RealSense(TM) Depth Ca', ''),
+              'video44': ('USB2.0 HD UVC WebCam: USB2.0 HD', 'MJPG YUYV')}
+    for n, (nom, formats) in noeuds.items():
+        (dossier / n).mkdir(parents=True, exist_ok=True)
+        (dossier / n / 'name').write_text(nom + '\n')
+        (dossier / n / 'formats').write_text(formats + '\n')
+        (dossier / n / 'gid').write_text('44\n')
+    return {'G1_SYSFS_VIDEO': str(dossier)}
+
+
+def test_recherche_de_la_realsense(tmp_path, monkeypatch):
+    """SCRIPT_REALSENSE (le même sur le PC et sur le Jetson) : les nœuds RealSense et leurs formats ; le premier
+    qui donne du YUYV est le nœud couleur ; la webcam est ignorée ; un nœud imposé est lu même sans RealSense."""
+    monkeypatch.setenv('G1_SYSFS_VIDEO', fausse_realsense(tmp_path / 'v4l')['G1_SYSFS_VIDEO'])
+    noeuds = jetson.realsenses_locales()
+    assert [n['chemin'] for n in noeuds] == ['/dev/video40', '/dev/video41', '/dev/video42', '/dev/video43']
+    assert [n['yuyv'] for n in noeuds] == [False, False, True, False]
+    assert noeuds[2] == {'chemin': '/dev/video42', 'gid': 44, 'formats': ['YUYV'],
+                         'nom': 'Intel(R) RealSense(TM) Depth Ca', 'yuyv': True}
+    impose = jetson.realsenses_locales('/dev/video44')
+    assert len(impose) == 1 and impose[0]['nom'].startswith('USB2.0') and impose[0]['yuyv']
+    monkeypatch.setenv('G1_SYSFS_VIDEO', str(tmp_path / 'rien'))
+    assert jetson.realsenses_locales() == []
+    jetson.SCRIPT_REALSENSE.encode('ascii')               # envoyé tel quel au python3 du Jetson
+    # la lecture de la sortie : lignes mal formées ignorées, état de la capture seule
+    noeuds, seule = jetson.lire_realsenses('camera_tete=/dev/video6|44|YUYV,Z16|Intel RealSense\n'
+                                           'camera_tete=/dev/sda|44|YUYV|x\ncamera_tete=/dev/video7|x|YUYV|y\n'
+                                           'capture_seule=running\nautre=1\n')
+    assert [n['chemin'] for n in noeuds] == ['/dev/video6'] and noeuds[0]['formats'] == ['YUYV', 'Z16']
+    assert seule == 'running' and jetson.lire_realsenses('')[1] == ''
+    script = jetson.script_realsense_jetson()
+    assert script.startswith('python3 -c ') and 'capture_seule=' in script and 'g1-camera-tete' in script
+    assert "'/dev/video9'" in jetson.script_realsense_jetson('/dev/video9') or ' /dev/video9' in \
+        jetson.script_realsense_jetson('/dev/video9')
+
+
+class ExecuteurFaux(jetson.Executeur):
+    """Exécuteur qui répond par une sortie toute faite (le Jetson simulé), et note les commandes."""
+
+    def __init__(self, sortie, code=0):
+        super().__init__(a_blanc=False)
+        self.sortie, self.code, self.lancees = sortie, code, []
+
+    def lancer(self, cmd, capturer=True, entree=None, delai=None, toujours=False):
+        self.lancees.append(cmd)
+        return subprocess.CompletedProcess(cmd, self.code, self.sortie, '')
+
+
+def test_choisir_la_camera_de_la_tete(tmp_path, monkeypatch):
+    for cle in ('G1_CAMERA_TETE', 'G1_CAMERA_TETE_SOURCE', 'G1_CAMERA_TETE_FICHIER', 'G1_SLAM_FAUX'):
+        monkeypatch.delenv(cle, raising=False)
+    monkeypatch.setenv('G1_SYSFS_VIDEO', fausse_realsense(tmp_path / 'v4l')['G1_SYSFS_VIDEO'])
+    locale = jetson.Cible(local=True, executeur=jetson.Executeur())
+    tete = jetson.choisir_camera_tete(locale)
+    assert tete['options'] == ['--device', '/dev/video42:/dev/g1_camera_tete', '--group-add', '44']
+    assert tete['env'] == [('G1_CAMERA_TETE', '/dev/g1_camera_tete')] and not tete['capture_seule']
+    assert '/dev/video42 (couleur YUYV) → /dev/g1_camera_tete' in tete['message']
+    monkeypatch.setenv('G1_CAMERA_TETE', '0')
+    assert jetson.choisir_camera_tete(locale) == {'options': [], 'env': [], 'capture_seule': False,
+                                                  'message': 'caméra de la tête : non (G1_CAMERA_TETE=0)'}
+    monkeypatch.setenv('G1_CAMERA_TETE', '/dev/video44')                      # un nœud imposé
+    assert jetson.choisir_camera_tete(locale)['options'][1] == '/dev/video44:/dev/g1_camera_tete'
+    monkeypatch.setenv('G1_CAMERA_TETE', 'oui')
+    tete = jetson.choisir_camera_tete(locale)
+    assert tete['options'] == [] and 'ignoré' in tete['message']
+    monkeypatch.delenv('G1_CAMERA_TETE')
+    # RealSense sans nœud couleur, puis pas de RealSense : sans caméra de la tête, jamais d'échec
+    monkeypatch.setenv('G1_SYSFS_VIDEO', fausse_realsense(tmp_path / 'sans_couleur', couleur='UYVY')['G1_SYSFS_VIDEO'])
+    tete = jetson.choisir_camera_tete(locale)
+    assert tete['options'] == [] and 'aucun nœud de la RealSense ne donne du YUYV' in tete['message']
+    monkeypatch.setenv('G1_SYSFS_VIDEO', str(tmp_path / 'rien'))
+    tete = jetson.choisir_camera_tete(locale)
+    assert tete['options'] == [] and 'pas de RealSense sur le PC' in tete['message']
+    assert 'conteneur lancé sans caméra de la tête' in tete['message']
+    # sources d'essai : mire partout, fichier sur le PC seulement ; valeur inconnue refusée
+    monkeypatch.setenv('G1_CAMERA_TETE_SOURCE', 'mire')
+    tete = jetson.choisir_camera_tete(locale)
+    assert tete['options'] == [] and tete['env'] == [('G1_CAMERA_TETE_SOURCE', 'mire')]
+    monkeypatch.setenv('G1_CAMERA_TETE_SOURCE', 'fichier')
+    with pytest.raises(jetson.Erreur, match='G1_CAMERA_TETE_FICHIER'):
+        jetson.choisir_camera_tete(locale)
+    (tmp_path / 'tete.jpg').write_bytes(b'\xff\xd8')
+    monkeypatch.setenv('G1_CAMERA_TETE_FICHIER', str(tmp_path / 'tete.jpg'))
+    tete = jetson.choisir_camera_tete(locale)
+    assert tete['options'] == ['-v', f'{tmp_path / "tete.jpg"}:/camera_tete_essai:ro']
+    assert tete['env'] == [('G1_CAMERA_TETE_SOURCE', 'fichier'), ('G1_CAMERA_TETE_FICHIER', '/camera_tete_essai')]
+    with pytest.raises(jetson.Erreur, match='--local'):
+        jetson.choisir_camera_tete(jetson.Cible(local=False, executeur=jetson.Executeur(a_blanc=True)))
+    monkeypatch.setenv('G1_CAMERA_TETE_SOURCE', 'usb')
+    with pytest.raises(jetson.Erreur, match='mire ou fichier'):
+        jetson.choisir_camera_tete(locale)
+    monkeypatch.delenv('G1_CAMERA_TETE_SOURCE')
+    # robot, à blanc : on ne cherche pas, on montre la commande
+    a_blanc = jetson.Executeur(a_blanc=True)
+    tete = jetson.choisir_camera_tete(jetson.Cible(local=False, executeur=a_blanc))
+    assert tete['options'] == [] and 'la RealSense du Jetson n\'est pas cherchée' in tete['message']
+    assert 'VIDIOC_ENUM_FMT' in a_blanc.affichees[-1] and 'unitree@192.168.123.164' in a_blanc.affichees[-1]
+    # robot : la sortie du Jetson ; la capture seule de g1-camera-tete est signalée (à arrêter)
+    faux = ExecuteurFaux('camera_tete=/dev/video4|44|Z16|Intel RealSense\n'
+                         'camera_tete=/dev/video6|44|YUYV|Intel RealSense\ncapture_seule=running\n')
+    tete = jetson.choisir_camera_tete(jetson.Cible(local=False, executeur=faux))
+    assert tete['options'][:2] == ['--device', '/dev/video6:/dev/g1_camera_tete'] and tete['capture_seule']
+    assert faux.lancees[0][0] == 'ssh'
+    faux = ExecuteurFaux('capture_seule=running\n')                        # sans RealSense : on n'arrête rien
+    assert jetson.choisir_camera_tete(jetson.Cible(local=False, executeur=faux))['capture_seule'] is False
+
+
+def test_peripheriques_sans_groupe_double():
+    """La See3CAM et la RealSense dans le même groupe : un seul --group-add de ce groupe."""
+    see3cam = ['--device', '/dev/video2:/dev/g1_camera', '--group-add', '44']
+    tete = ['--device', '/dev/video6:/dev/g1_camera_tete', '--group-add', '44']
+    assert jetson.ajouter_peripheriques(see3cam, tete) == see3cam + tete[:2]
+    assert jetson.ajouter_peripheriques(see3cam, tete[:2] + ['--group-add', '45']) == see3cam + tete[:2] + [
+        '--group-add', '45']
+    assert jetson.ajouter_peripheriques([], tete) == tete
+    assert jetson.ajouter_peripheriques(see3cam, []) == see3cam
+
+
+def test_demarrer_a_blanc_avec_la_camera_de_la_tete(faux, tmp_path):
+    """Critère 48, à blanc : la fausse RealSense → --device, --group-add et G1_CAMERA_TETE ; avec la See3CAM en
+    plus : les deux ; sans RealSense : ni --device de la tête ni échec ; G1_CAMERA_TETE=0 : rien."""
+    realsense = fausse_realsense(tmp_path / 'v4l')
+
+    def ligne_run(r):
+        assert r.returncode == 0, r.stdout + r.stderr
+        return [x for x in r.stdout.splitlines() if 'docker run -d' in x][0]
+    r = faux.lancer('demarrer', '--local', '--lieu', 'essai', '--etage', 'rdc', '--dry-run', **realsense)
+    ligne = ligne_run(r)
+    assert '--memory 4g --device /dev/video42:/dev/g1_camera_tete --group-add 44 ' in ligne
+    assert '-e G1_CAMERA_TETE=/dev/g1_camera_tete' in ligne and 'caméra de la tête : ' in r.stdout
+    (tmp_path / 'cam').mkdir()
+    see3cam = fausse_camera(tmp_path / 'cam')
+    r = faux.lancer('demarrer', '--local', '--lieu', 'essai', '--etage', 'rdc', '--dry-run', **realsense, **see3cam)
+    ligne = ligne_run(r)
+    assert ':/dev/g1_camera ' in ligne and '--device /dev/video42:/dev/g1_camera_tete' in ligne
+    assert '-e G1_CAMERA=/dev/g1_camera' in ligne and '-e G1_CAMERA_TETE=/dev/g1_camera_tete' in ligne
+    ligne = ligne_run(faux.lancer('demarrer', '--local', '--lieu', 'essai', '--etage', 'rdc', '--dry-run'))
+    assert 'g1_camera_tete' not in ligne and 'G1_CAMERA_TETE' not in ligne
+    r = faux.lancer('demarrer', '--local', '--lieu', 'essai', '--etage', 'rdc', '--dry-run', G1_CAMERA_TETE='0',
+                    **realsense)
+    assert 'g1_camera_tete' not in ligne_run(r) and 'caméra de la tête : non (G1_CAMERA_TETE=0)' in r.stdout
+    r = faux.lancer('demarrer', '--local', '--veille', '--dry-run', G1_CAMERA_TETE_SOURCE='mire')     # en veille aussi
+    ligne = ligne_run(r)
+    assert '-e G1_CAMERA_TETE_SOURCE=mire' in ligne and '--device' not in ligne
+    r = faux.lancer('demarrer', '--lieu', 'essai', '--etage', 'rdc', '--dry-run', **realsense)        # robot, à blanc
+    assert r.returncode == 0 and 'la RealSense du Jetson n\'est pas cherchée' in r.stdout
+    assert faux.appels_robot() == []
+
+
+FAUX_SSH_JETSON = r"""#!/bin/bash
+# Faux ssh : le Jetson simulé (la RealSense, la capture seule de g1-camera-tete, l'image, le conteneur)
+echo "ssh $*" >> "$JOURNAL_APPELS"
+texte="$*"
+case "$texte" in
+  *VIDIOC_ENUM_FMT*)
+    echo 'camera_tete=/dev/video4|44|Z16|Intel RealSense'
+    echo 'camera_tete=/dev/video6|44|YUYV|Intel RealSense'
+    echo 'capture_seule=running' ;;
+  *"docker image inspect"*) echo "empreinte123" ;;
+  *"docker run -d"*) touch "$ETAT_FAUX_JETSON" ;;
+  *"docker inspect g1-jetson"*)
+    etat='{"State": {"Status": "running", "ExitCode": 0, "StartedAt": "t"}, '
+    [ -f "$ETAT_FAUX_JETSON" ] && echo "[$etat\"Config\": {\"Image\": \"g1-jetson:arm64\", \"Env\": []}}]" ;;
+  *"docker logs"*) echo "g1-jetson : domaine 0, interfaces eth0, caméra de la tête /dev/g1_camera_tete" ;;
+esac
+cat > /dev/null
+exit 0
+"""
+
+
+def test_demarrer_robot_avec_la_camera_de_la_tete(faux, tmp_path):
+    """Sur le robot (faux ssh, rien ne part) : la RealSense du Jetson passée au conteneur, et la capture seule de
+    g1-camera-tete arrêtée d'abord (elle tiendrait la caméra)."""
+    (faux.dossier / 'bin' / 'ssh').write_text(FAUX_SSH_JETSON)
+    retires = ('G1_SLAM_FAUX', 'G1_CAMERA_TETE', 'G1_CAMERA_TETE_SOURCE', 'G1_CAMERA')
+    env = {k: v for k, v in os.environ.items() if k not in retires}
+    env.update(PATH=f'{faux.dossier / "bin"}:/usr/bin:/bin', JOURNAL_APPELS=str(tmp_path / 'appels'),
+               ATELIER_LIEUX=str(faux.lieu.parent), G1_PILOTAGE='0', G1_CAMERA_BY_ID=str(tmp_path / 'rien'),
+               ETAT_FAUX_JETSON=str(tmp_path / 'conteneur_lance'))
+    r = subprocess.run([sys.executable, str(DOSSIER / 'jetson.py'), 'demarrer', '--lieu', 'essai', '--etage', 'rdc'],
+                       capture_output=True, text=True, timeout=120, env=env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    appels = (tmp_path / 'appels').read_text().splitlines()
+    arret = [i for i, a in enumerate(appels) if 'docker rm -f g1-camera-tete' in a]
+    lancement = [i for i, a in enumerate(appels) if 'docker run -d' in a]
+    assert arret and lancement and arret[0] < lancement[0], appels
+    assert '--device /dev/video6:/dev/g1_camera_tete --group-add 44' in appels[lancement[0]]
+    assert '-e G1_CAMERA_TETE=/dev/g1_camera_tete' in appels[lancement[0]]
+    assert 'la capture seule de g1-camera-tete (g1-camera-tete) est arrêtée' in r.stdout

@@ -3,7 +3,9 @@
 Ce guide sert le jour où le robot est là. Il installe sur le Jetson du G1 le **conteneur
 `g1-jetson`** : ROS 2 Humble, Nav2, le guide, le relais de position (`odom_vers_tf`), le pont
 vers la marche (`pont_g1`), et depuis la vague 5 la **caméra de poitrine** See3CAM (nœud
-`camera_usb`, section « La caméra de poitrine » plus bas). Le PC garde l'Atelier.
+`camera_usb`, section « La caméra de poitrine » plus bas) ; depuis la vague 7, la **caméra de la tête**
+(la RealSense du robot, pour le recalage sur les mires : section « La caméra de la tête »). Le PC garde
+l'Atelier.
 
 Tout se fait depuis le PC avec une seule commande, `g1-jetson`. Chaque sous-commande accepte
 `--help`, et `--dry-run` pour voir ce qui serait lancé sans rien lancer.
@@ -95,6 +97,7 @@ Chaque ligne dit `OK`, `PROBLÈME` ou `info` :
 | Internet depuis le Jetson | information : oui permet le plan B (construire sur le Jetson) |
 | image g1-jetson:arm64 | absente avant `envoyer`, c'est normal |
 | caméra See3CAM | `OK` : branchée, en USB 3 (5000 Mbit/s) ; `PROBLÈME` : en USB 2 (480), changez de port (un port bleu) ; `info` : pas branchée, le conteneur démarrera sans elle |
+| caméra de la tête | `OK` : la RealSense et son nœud couleur (`/dev/videoN`, YUYV) ; `PROBLÈME` : RealSense introuvable, ou sans image couleur : redémarrez le robot (sans elle, pas de recalage sur les mires) |
 
 Une fois l'image envoyée (étape 4), `verifier` lance aussi un conteneur jetable qui doit voir les
 sujets du robot `/state_estimator/odom_pelvis` et `/lf/sportmodestate` depuis ROS 2 Humble. C'est
@@ -255,6 +258,37 @@ Réglages :
 - **occupée** : un seul programme à la fois peut lire la caméra (« occupée par un autre programme »
   dans `/camera_poitrine/etat`).
 
+### 6 quater. La caméra de la tête (vague 7)
+
+La caméra de la tête est la RealSense D435i du robot, branchée sur le Jetson : rien à brancher. Elle sert au
+**recalage sur les mires ArUco** (le robot regarde la mire du point en arrivant : section 14.4 du plan).
+
+1. **Vérifier** : `g1-jetson verifier` montre la ligne « caméra de la tête » : `OK` avec son nœud couleur
+   (`/dev/videoN`, YUYV).
+2. **Démarrer** : `g1-jetson demarrer --lieu L --etage E` (ou `--veille`) la trouve et l'annonce
+   (« caméra de la tête : Intel(R) RealSense(TM) … /dev/videoN (couleur YUYV) → /dev/g1_camera_tete ») ; la
+   ligne de démarrage du conteneur dit « caméra de la tête /dev/g1_camera_tete ». Le conteneur lance la
+   capture : 640 × 480, 10 images par seconde sur `/camera_tete/image/compressed`. **Sans elle, le conteneur
+   démarre quand même** (pas de recalage). Si `g1-camera-tete demarrer` avait été lancé avant, sa capture est
+   arrêtée d'abord (« la capture seule de g1-camera-tete … est arrêtée : la navigation lance la sienne »).
+3. **Voir depuis le PC** :
+
+   ```bash
+   ros2 topic hz /camera_tete/image/compressed        # environ 10
+   ros2 topic echo --once /camera_tete/etat           # ouverte: true, erreur: null
+   g1-jetson etat                                     # « caméra de la tête /dev/g1_camera_tete »
+   g1-camera-tete etat                                # « capture de la navigation : conteneur g1-jetson »
+   g1-camera-tete voir                                # l'image (rqt_image_view)
+   ```
+
+   Dans l'Atelier : « Vérifier le robot » a la ligne « Caméra de la tête » ; `GET /api/camera/image?source=tete`
+   rend la dernière image.
+
+Réglages : `G1_CAMERA_TETE=0 g1-jetson demarrer …` démarre sans elle ; `G1_CAMERA_TETE=/dev/videoN` impose un
+nœud (si la recherche se trompe). Sa position (hauteur, inclinaison) se règle dans l'Atelier (Naviguer › ⚙ Avancé
+› Réglages du robot), elle sert au recalage et à la caméra de Gazebo. `g1-camera-tete demarrer` reste pour
+essayer la caméra sans la navigation (il ne lance rien si la navigation tourne déjà avec elle).
+
 ## Points incertains, à vérifier le jour du robot
 
 1. **Le nom de l'interface réseau interne du Jetson** (`eth0` ?). Le conteneur la trouve seul
@@ -291,6 +325,11 @@ Réglages :
     cœur). Essayé sur le PC : la même commande `docker run` (image amd64 d'essai avec la couche
     caméra), la See3CAM lue par l'utilisateur 1000 grâce à `--group-add`, 10 images par seconde
     reçues hors du conteneur, arrêt propre en 0,6 s.
+11. **La caméra de la tête** (vague 7) : la capture lancée par `g1-jetson demarrer` avec la See3CAM branchée en
+    même temps (deux caméras USB sur le Jetson), 10 images par seconde reçues sur le PC, le groupe du
+    périphérique (`video`, 44 ?), la charge du Jetson ; sa position réelle (hauteur au mètre ruban, inclinaison
+    avec une mire posée à 1 m) dans « Réglages du robot ». Essayé sur le PC : l'image d'essai avec la source
+    `mire` (critère 48) ; la recherche de la RealSense sur un faux dossier `video4linux` (tests).
 
 ## Plan B : si l'image ne passe pas
 
@@ -322,8 +361,8 @@ Réglages :
 | Base | `ros:humble-ros-base-jammy` (Ubuntu 22.04), désignée par l'empreinte de l'architecture |
 | Paquets apt | CycloneDDS, les composants de Nav2 (sans RViz : ni `nav2_rviz_plugins`, ni `nav2_waypoint_follower`), `pointcloud_to_laserscan`, numpy, PyYAML, iproute2 |
 | Paquets apt (vague 4) | `python3-tornado` (API HTTP et WebSocket du nœud pilotage) |
-| Paquets apt (vague 5) | `python3-pil` et `v4l-utils` (caméra de poitrine : JPEG et capture YUYV ; couche de 9 Mo, pas d'OpenCV) |
-| Compilés dans `/opt/g1/install` | `unitree_api`, `unitree_hg` (rt/arm_sdk, /lowstate), `g1_nav`, `g1_bridge`, `g1_pilotage`, `g1_equipe` (nœuds de l'équipe : `dialogue`, `fausse_camera`, `voix_journal`, non lancés d'office ; `camera_usb`, lancé quand la caméra est passée) |
+| Paquets apt (vague 5) | `python3-pil` et `v4l-utils` (caméras de poitrine et de la tête : JPEG et capture YUYV ; couche de 9 Mo, pas d'OpenCV) |
+| Compilés dans `/opt/g1/install` | `unitree_api`, `unitree_hg` (rt/arm_sdk, /lowstate), `g1_nav`, `g1_bridge`, `g1_pilotage`, `g1_equipe` (nœuds de l'équipe : `dialogue`, `fausse_camera`, `voix_journal`, non lancés d'office ; `camera_usb`, lancé quand une caméra est passée : la See3CAM, et la caméra de la tête sous le nom `camera_tete`) |
 | Python dans `/opt/g1/python` | `atelier/__init__.py`, `atelier/lieu/`, `atelier/scan/slam_client.py`, `atelier/equipe/` (chatbot d'exemple et relais) |
 | Version | `/opt/g1/VERSION` : date, commit, empreinte ; dans `/g1_jetson/etat` (1 Hz) |
 | Lancement | réseau de l'hôte, `--init`, aucun redémarrage automatique, utilisateur `unitree`, lieux en lecture seule, pas de `--privileged` ; la caméra seule par `--device` et `--group-add` |
@@ -332,7 +371,9 @@ Variables du conteneur (section 10.2 du plan) : `ROS_DOMAIN_ID` (0), `G1_INTERFA
 (`auto`, `defaut` ou des noms), `G1_WIFI`, `G1_PAIRS`, `G1_LANCEMENT` (`navigation`, `veille`
 ou `commande`), `G1_LIEU`, `G1_ETAGE`, `G1_LOCALISATION` (`unitree` ou `amcl`), `G1_SIMU`,
 `G1_VITESSE_MAX` (premiers essais, m/s, de 0,2 à 0,4), `G1_CYCLONEDDS_URI`, `G1_CAMERA`
-(`/dev/g1_camera` quand la caméra est passée ; vague 5). Détails techniques :
+(`/dev/g1_camera` quand la caméra est passée ; vague 5), `G1_CAMERA_TETE` (`/dev/g1_camera_tete` quand la
+RealSense est passée ; vague 7), `G1_CAMERA_TETE_SOURCE` et `G1_CAMERA_TETE_FICHIER` (essais sans caméra).
+Détails techniques :
 `docker/LISEZMOI.md`. Le déroulé complet de la première séance avec le robot (pont, repérage,
 conteneur, premier trajet) : `docs/seance-robot.md`.
 

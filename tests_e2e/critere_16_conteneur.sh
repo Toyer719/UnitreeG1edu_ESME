@@ -26,11 +26,14 @@
 # Vague 5 : l'image a la couche de la caméra de poitrine (Pillow, v4l2-ctl, camera_usb). Le PC du
 # projet a une See3CAM branchée : ce critère la laisse de côté (G1_CAMERA=0, ligne « caméra non »),
 # pour rester le même avec ou sans elle ; la caméra dans le conteneur est essayée par le critère 35
-# (à blanc) et par docker/tests (G1_TEST_CAMERA=/dev/v4l/by-id/…, la vraie).
+# (à blanc) et par docker/tests (G1_TEST_CAMERA=/dev/v4l/by-id/…, la vraie). Vague 7 : de même pour la caméra
+# de la tête (G1_CAMERA_TETE=0, ligne « caméra de la tête non » d'une image de la vague 7) ; elle a son critère (48).
 source "$(dirname "$0")/commun.sh"
 OUTILS16="$E2E/critere_16_outils.py"
 export G1_JETSON_NOM="g1-jetson-e2e-$ROS_DOMAIN_ID"
 export G1_CAMERA=0
+export G1_CAMERA_TETE=0
+unset G1_CAMERA_TETE_SOURCE G1_JETSON_IMAGE
 
 command -v docker > /dev/null || en_attente "Docker n'est pas installé"
 docker info > /dev/null 2>&1 || en_attente "Docker inutilisable sans sudo (groupe docker ?)"
@@ -101,6 +104,11 @@ duree_ms=$(( $(date +%s%3N) - debut ))
 dire "   rendu la main en $(( duree_ms / 1000 )),$(( duree_ms % 1000 / 100 )) s : $(grep 'g1-jetson : domaine' "$TRAVAIL/journaux/demarrer.log")"
 grep -q "caméra non" "$TRAVAIL/journaux/demarrer.log" \
   || echoue "G1_CAMERA=0 : la ligne de démarrage ne dit pas « caméra non » ($(grep 'g1-jetson : domaine' "$TRAVAIL/journaux/demarrer.log"))"
+ligne_demarrage=$(grep 'g1-jetson : domaine' "$TRAVAIL/journaux/demarrer.log")
+if grep -q "caméra de la tête" <<< "$ligne_demarrage"; then        # image de la vague 7
+  grep -q "caméra de la tête non" <<< "$ligne_demarrage" \
+    || echoue "G1_CAMERA_TETE=0 : la ligne de démarrage ne dit pas « caméra de la tête non » ($ligne_demarrage)"
+fi
 
 # --- 3. Ce que voit l'hôte -----------------------------------------------------------------
 dire "3. l'hôte (domaine $ROS_DOMAIN_ID, hors du conteneur) doit voir les nœuds et les états (90 s au plus)"

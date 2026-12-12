@@ -15,11 +15,15 @@
 #      l'onglet Pilotage, jeton G1_PILOTAGE_JETON) ;
 #      et, avec G1_CAMERA (vague 5, section 12.7 : la See3CAM passée par g1-jetson demarrer, en
 #      /dev/g1_camera), le nœud camera_usb de g1_equipe : /camera_poitrine/image/compressed (JPEG,
-#      10 Hz) et /camera_poitrine/etat ; caméra absente : le conteneur démarre sans
+#      10 Hz) et /camera_poitrine/etat ; caméra absente : le conteneur démarre sans ;
+#      et, avec G1_CAMERA_TETE (vague 7, section 14.5 : la RealSense de la tête passée par g1-jetson
+#      demarrer, en /dev/g1_camera_tete) ou G1_CAMERA_TETE_SOURCE=mire|fichier (essais sans caméra), le
+#      même nœud camera_usb sous le nom camera_tete : /camera_tete/image/compressed (JPEG 640 × 480,
+#      10 Hz) et /camera_tete/etat ; la See3CAM et la caméra de la tête tournent ensemble
 # docker stop (SIGTERM, relayé par --init) devient SIGINT pour ros2 launch, avec 15 s pour
 # s'arrêter proprement : le pont envoie un arrêt au robot en quittant. Le nœud pilotage s'arrête
-# d'abord (SIGINT, 5 s) : bras rendus au contrôleur d'Unitree en 1 s, StopMove, main au guide. Puis la
-# caméra (SIGINT, 3 s : v4l2-ctl arrêté).
+# d'abord (SIGINT, 5 s) : bras rendus au contrôleur d'Unitree en 1 s, StopMove, main au guide. Puis les
+# caméras (SIGINT, 3 s chacune : v4l2-ctl arrêté).
 # Codes de sortie : 0 arrêt demandé ; 1 réglage faux ou réseau du robot introuvable ;
 # sinon celui de ce qui a été lancé.
 # Pas de set -u : les scripts de ROS 2 ne le supportent pas.
@@ -89,6 +93,10 @@ case "$G1_PILOTAGE" in
   0|1) ;;
   *) refuser "G1_PILOTAGE=$G1_PILOTAGE : 1 (nœud pilotage lancé) ou 0" ;;
 esac
+case "${G1_CAMERA_TETE_SOURCE:-}" in
+  ""|mire|fichier) ;;
+  *) refuser "G1_CAMERA_TETE_SOURCE=$G1_CAMERA_TETE_SOURCE : mire ou fichier (essais sans la caméra de la tête)" ;;
+esac
 if [ "$G1_PILOTAGE" = 1 ]; then
   if ! [[ "$G1_PILOTAGE_PORT" =~ ^[0-9]{4,5}$ ]] || [ "$G1_PILOTAGE_PORT" -lt 1024 ] || [ "$G1_PILOTAGE_PORT" -gt 65535 ]; then
     refuser "G1_PILOTAGE_PORT=$G1_PILOTAGE_PORT : un port de 1024 à 65535 (8010 par défaut)"
@@ -135,11 +143,34 @@ elif [ -e "$G1_CAMERA" ]; then
 else
   TEXTE_CAMERA="absente ($G1_CAMERA introuvable)"
 fi
+# Caméra de la tête (vague 7) : G1_CAMERA_TETE est le nœud de la RealSense dans le conteneur
+# (/dev/g1_camera_tete) ; G1_CAMERA_TETE_SOURCE=mire|fichier : une source d'essai, sans caméra
+TETE_ARGS=()
+if [ "$G1_LANCEMENT" = commande ]; then
+  TEXTE_CAMERA_TETE="non"
+elif [ "$G1_CAMERA_TETE_SOURCE" = mire ]; then
+  TEXTE_CAMERA_TETE="image de test"
+  TETE_ARGS=(-p source:=mire)
+elif [ "$G1_CAMERA_TETE_SOURCE" = fichier ]; then
+  if [ -f "$G1_CAMERA_TETE_FICHIER" ]; then
+    TEXTE_CAMERA_TETE="fichier $G1_CAMERA_TETE_FICHIER"
+    TETE_ARGS=(-p source:=fichier -p "fichier:=$G1_CAMERA_TETE_FICHIER")
+  else
+    TEXTE_CAMERA_TETE="absente (fichier ${G1_CAMERA_TETE_FICHIER:-non donné} introuvable)"
+  fi
+elif [ -z "$G1_CAMERA_TETE" ] || [ "$G1_CAMERA_TETE" = 0 ]; then
+  TEXTE_CAMERA_TETE="non"
+elif [ -e "$G1_CAMERA_TETE" ]; then
+  TEXTE_CAMERA_TETE="$G1_CAMERA_TETE"
+  TETE_ARGS=(-p "peripherique:=$G1_CAMERA_TETE")
+else
+  TEXTE_CAMERA_TETE="absente ($G1_CAMERA_TETE introuvable)"
+fi
 dire "domaine $ROS_DOMAIN_ID, interfaces $TEXTE_INTERFACES," \
      "lieu ${G1_LIEU:-aucun}${G1_ETAGE:+ (étage $G1_ETAGE)}, lancement $G1_LANCEMENT" \
      "(localisation $G1_LOCALISATION, simu $G1_SIMU${G1_VITESSE_MAX:+, vitesse max $G1_VITESSE_MAX m/s})," \
      "pilotage $([ "$G1_PILOTAGE" = 1 ] && [ "$G1_LANCEMENT" != commande ] && echo "port $G1_PILOTAGE_PORT${G1_PILOTAGE_JETON:+ avec jeton}" || echo non)," \
-     "caméra $TEXTE_CAMERA, version ${VERSION:-inconnue}, $(uname -m)"
+     "caméra $TEXTE_CAMERA, caméra de la tête $TEXTE_CAMERA_TETE, version ${VERSION:-inconnue}, $(uname -m)"
 
 # Contrôle des tâches : sans lui, bash fait ignorer SIGINT aux programmes lancés en arrière-plan,
 # et ros2 launch ne recevrait jamais la demande d'arrêt.
@@ -172,6 +203,10 @@ arreter() {
   if [ -n "$PID_CAMERA" ]; then
     dire "arrêt du nœud de la caméra"
     arreter_processus "$PID_CAMERA" INT "$DELAI_ARRET_CAMERA_S" || kill -KILL "$PID_CAMERA" 2>/dev/null
+  fi
+  if [ -n "$PID_CAMERA_TETE" ]; then
+    dire "arrêt du nœud de la caméra de la tête"
+    arreter_processus "$PID_CAMERA_TETE" INT "$DELAI_ARRET_CAMERA_S" || kill -KILL "$PID_CAMERA_TETE" 2>/dev/null
   fi
   dire "arrêt demandé : SIGINT $A_PRINCIPAL ($DELAI_ARRET_S s au plus)"
   if ! arreter_processus "$PID_PRINCIPAL" INT "$DELAI_ARRET_S"; then
@@ -210,6 +245,20 @@ if [ -n "$G1_CAMERA" ] && [ "$G1_CAMERA" != 0 ] && [ "$G1_LANCEMENT" != commande
   fi
 fi
 
+# --- 4 quater. La caméra de la tête (vague 7, section 14.5) ---------------------------------
+# Le nœud camera_usb de g1_equipe, sous le nom camera_tete (frame_id camera_tete), sujets renommés ;
+# 640 × 480 lues à 30 images par seconde, publiées à 10 Hz (comme g1-camera-tete, essayé le 19/11)
+PID_CAMERA_TETE=""
+if [ ${#TETE_ARGS[@]} -gt 0 ]; then
+  "$(ros2 pkg prefix g1_equipe)/lib/g1_equipe/camera_usb" --ros-args -r __node:=camera_tete \
+    -r /camera_poitrine/image/compressed:=/camera_tete/image/compressed \
+    -r /camera_poitrine/etat:=/camera_tete/etat "${TETE_ARGS[@]}" -p largeur:=640 -p hauteur:=480 \
+    -p ips:=30 -p largeur_publiee:=640 -p frequence_hz:=10 &
+  PID_CAMERA_TETE=$!
+elif [ -n "$G1_CAMERA_TETE" ] && [ "$G1_CAMERA_TETE" != 0 ] && [ "$G1_LANCEMENT" != commande ]; then
+  dire "caméra de la tête $G1_CAMERA_TETE introuvable dans le conteneur : démarrage sans elle (pas de recalage sur les mires)"
+fi
+
 # --- 5. Ce que demande G1_LANCEMENT -------------------------------------------------------
 case "$G1_LANCEMENT" in
   navigation)
@@ -240,5 +289,6 @@ trap '' TERM INT
 dire "$NOM_PRINCIPAL s'est arrêté seul (code $CODE)"
 [ -n "$PID_PILOTAGE" ] && { arreter_processus "$PID_PILOTAGE" INT "$DELAI_ARRET_PILOTAGE_S" || kill -KILL "$PID_PILOTAGE" 2>/dev/null; }
 [ -n "$PID_CAMERA" ] && { arreter_processus "$PID_CAMERA" INT "$DELAI_ARRET_CAMERA_S" || kill -KILL "$PID_CAMERA" 2>/dev/null; }
+[ -n "$PID_CAMERA_TETE" ] && { arreter_processus "$PID_CAMERA_TETE" INT "$DELAI_ARRET_CAMERA_S" || kill -KILL "$PID_CAMERA_TETE" 2>/dev/null; }
 [ "$PID_PRESENCE" != "$PID_PRINCIPAL" ] && { arreter_processus "$PID_PRESENCE" INT 3 || kill -KILL "$PID_PRESENCE" 2>/dev/null; }
 exit "$CODE"

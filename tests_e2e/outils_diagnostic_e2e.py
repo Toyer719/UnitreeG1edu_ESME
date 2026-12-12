@@ -112,10 +112,18 @@ class Temoin:
         self.rclpy.shutdown(context=self.contexte)
 
 
+# Vague 7 : l'état de la capture de la caméra de la tête du robot (camera_usb dans le conteneur du Jetson)
+ETAT_CAMERA_TETE = {"version": 1, "source": "v4l2", "peripherique": "/dev/g1_camera_tete", "ouverte": True,
+                    "largeur": 640, "hauteur": 480, "frequence_hz": 10.0, "ips_mesuree": 30.0, "images": 0,
+                    "publiees": 0, "erreur": None, "repere": "camera_tete"}
+
+
 def complement_robot(_args):
-    """Le reste du graphe du vrai robot autour du faux G1 : /lf/sportmodestate publié, slam_operate écouté."""
+    """Le reste du graphe du vrai robot autour du faux G1 : /lf/sportmodestate publié, slam_operate écouté ; vague 7 :
+    /camera_tete/etat publié (la capture de la caméra de la tête, « ouverte »), 1 Hz."""
     import rclpy
     from rclpy.qos import QoSProfile, ReliabilityPolicy
+    from std_msgs.msg import String
     from unitree_api.msg import Request
     from unitree_go.msg import SportModeState
     rclpy.init()
@@ -124,9 +132,18 @@ def complement_robot(_args):
     noeud.create_subscription(Request, "/api/slam_operate/request", lambda m: None,
                               QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE))
     noeud.create_timer(0.5, lambda: pub.publish(SportModeState()))
+    pub_tete = noeud.create_publisher(String, "/camera_tete/etat", 10)
+    compte = {"images": 0}
+
+    def etat_tete():
+        compte["images"] += 30
+        pub_tete.publish(String(data=json.dumps(dict(ETAT_CAMERA_TETE, images=compte["images"],
+                                                     publiees=compte["images"] // 3))))
+    noeud.create_timer(1.0, etat_tete)
     fin = threading.Event()
     signal.signal(signal.SIGTERM, lambda *a: fin.set())
-    print("complément du robot prêt : /lf/sportmodestate publié, /api/slam_operate/request écouté", flush=True)
+    print("complément du robot prêt : /lf/sportmodestate et /camera_tete/etat publiés, /api/slam_operate/request "
+          "écouté", flush=True)
     try:
         while not fin.is_set() and rclpy.ok():
             rclpy.spin_once(noeud, timeout_sec=0.2)

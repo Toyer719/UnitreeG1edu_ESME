@@ -310,6 +310,49 @@ def test_v4l2_ctl_relance_garde_son_delai():
     assert faut_relancer(t, derniere=t - 6.0, lancement=t - 60.0)             # flux arrêté
 
 
+# Vague 7 (section 14.5) : la capture de la caméra de la tête, lancée comme par demarrer.sh
+ARGUMENTS_TETE = ['-r', '__node:=camera_tete',
+                  '-r', '/camera_poitrine/image/compressed:=/camera_tete/image/compressed',
+                  '-r', '/camera_poitrine/etat:=/camera_tete/etat', '-p', 'largeur:=640',
+                  '-p', 'hauteur:=480', '-p', 'ips:=30', '-p', 'largeur_publiee:=640',
+                  '-p', 'frequence_hz:=10']
+
+
+def test_camera_de_la_tete(lancer):
+    """
+    Le nœud lancé sous le nom camera_tete, sur la mire.
+
+    /camera_tete/image/compressed à 10 Hz, JPEG de 640 × 480, frame_id camera_tete ;
+    /camera_tete/etat conforme ; journal « caméra de la tête ».
+    """
+    from g1_equipe.camera_usb import nom_lisible
+    assert nom_lisible('camera_tete') == 'caméra de la tête'
+    assert nom_lisible('camera_poitrine') == 'caméra de poitrine'
+    if not rclpy.ok():
+        rclpy.init()
+    noeud = rclpy.create_node('ecoute_camera_tete')
+    recues, etats = [], []
+    noeud.create_subscription(CompressedImage, '/camera_tete/image/compressed',
+                              lambda m: recues.append((time.monotonic(), m)), QOS_IMAGES)
+    noeud.create_subscription(String, '/camera_tete/etat',
+                              lambda m: etats.append(json.loads(m.data)), 10)
+    n = lancer(*ARGUMENTS_TETE, '-p', 'source:=mire')
+    try:
+        fin = time.monotonic() + 15
+        while time.monotonic() < fin and (len(recues) < 25 or not etats):
+            rclpy.spin_once(noeud, timeout_sec=0.05)
+    finally:
+        noeud.destroy_node()
+    assert len(recues) >= 25, 'pas assez d\'images de la caméra de la tête\n' + n.texte()
+    frequence = (len(recues[5:]) - 1) / (recues[-1][0] - recues[5][0])
+    assert 8.0 <= frequence <= 12.0, frequence
+    msg = recues[-1][1]
+    assert msg.format == 'jpeg' and msg.header.frame_id == 'camera_tete'
+    assert Image.open(io.BytesIO(bytes(msg.data))).size == (640, 480)
+    verifier_etat(etats[-1], source='mire', repere='camera_tete')
+    assert 'caméra de la tête : mire (image de test)' in n.texte(), n.texte()
+
+
 def test_reglages_faux_refuses():
     for arguments, morceau in ((['-p', 'exposition:=nuit'], 'inconnue'),
                                (['-p', 'source:=usb'], 'inconnue'),

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Critère 37, « Vérifier le robot » (section 13.9 du plan, vague 6) : agent Diagnostic. Sans robot et sans fenêtre.
 # Montage : le faux G1 seul (ros2 run g1_jumeau jumeau, services_arretes:=lidar_driver,unitree_slam), le complément
-# du graphe du robot (/lf/sportmodestate publié, /api/slam_operate/request écouté : outils_diagnostic_e2e.py
-# complement-robot), l'Atelier, et les vérifications système simulées (ATELIER_DIAGNOSTIC_FAUX, un fichier par cas,
+# du graphe du robot (/lf/sportmodestate publié, /api/slam_operate/request écouté ; vague 7 : /camera_tete/etat, la
+# capture de la caméra de la tête : outils_diagnostic_e2e.py complement-robot), l'Atelier, et les vérifications système simulées (ATELIER_DIAGNOSTIC_FAUX, un fichier par cas,
 # copié avant chaque demande). On vérifie (outils : tests_e2e/outils_diagnostic_e2e.py critere-37) :
 #   - GET /api/robot/diagnostic?mode=repetition en moins de 15 s, conforme au schéma et à ses règles ; services en
 #     probleme avec l'action demarrer-services ; le faux G1 a reçu 1003 avec {} ; réseau et Jetson dans ignorees ;
