@@ -419,7 +419,8 @@ def test_modes_et_messages():
     assert "mode 706" in autre and "télécommande" in autre and "Démarrer" in autre
     v5 = R.EXEMPLE_ETAT_PONT_V5
     assert v5["message"] == D.message_pas_en_marche(3) and v5["mode_robot"]["nom"] == D.nom_mode(3)
-    assert v5["mode_robot"]["modes_marche"] == list(D.MODES_MARCHE)
+    # assemblage de la vague 7 (14.13) : l'exemple suit les défauts du pont, la course comprise
+    assert v5["mode_robot"]["modes_marche"] == list(D.MODES_MARCHE + D.MODES_COURSE)
 
 
 def _constante(chemin, nom):

@@ -108,12 +108,14 @@ DELAI_MODE_PERIME_S = 3.0       # un mode lu il y a plus longtemps est inconnu (
 
 # Le pont publie ces champs depuis la vague 5 : l'exemple complet les a aussi (le test du paquet
 # g1_bridge veut les mêmes champs que Pont().etat()). Robot en marche (501), lu il y a 0,4 s.
+# Vague 7 (section 14.6) : modes_marche par défaut [500, 501, 801, 802] (la course est acceptée pour
+# naviguer) et le champ course de mode_robot (vrai en 802).
 EXEMPLE_ETAT_PONT.update(
     demande={"vx": 0.3, "vy": 0.0, "wz": 0.1},
     minimums={"vitesse_min_lin": VITESSES_MIN_PONT["lin"], "vitesse_min_rot": VITESSES_MIN_PONT["rot"],
               "zone_morte_lin": ZONES_MORTES_PONT["lin"], "zone_morte_rot": ZONES_MORTES_PONT["rot"]},
-    mode_robot={"fsm": 501, "nom": "marche", "en_marche": True, "age_s": 0.4, "modes_marche": [500, 501, 801],
-                "lectures": 412})
+    mode_robot={"fsm": 501, "nom": "marche", "en_marche": True, "age_s": 0.4, "modes_marche": [500, 501, 801, 802],
+                "lectures": 412, "course": False})
 
 # /pont/etat de la vague 5 : les champs facultatifs demande, minimums et mode_robot, avec l'état
 # pas_en_marche
@@ -124,8 +126,8 @@ EXEMPLE_ETAT_PONT_V5 = dict(
     consigne={"vx": 0.0, "vy": 0.0, "wz": 0.0}, demande={"vx": 0.1, "vy": 0.0, "wz": 0.0},
     minimums={"vitesse_min_lin": VITESSES_MIN_PONT["lin"], "vitesse_min_rot": VITESSES_MIN_PONT["rot"],
               "zone_morte_lin": ZONES_MORTES_PONT["lin"], "zone_morte_rot": ZONES_MORTES_PONT["rot"]},
-    mode_robot={"fsm": 3, "nom": "assis", "en_marche": False, "age_s": 0.4, "modes_marche": [500, 501, 801],
-                "lectures": 37})
+    mode_robot={"fsm": 3, "nom": "assis", "en_marche": False, "age_s": 0.4, "modes_marche": [500, 501, 801, 802],
+                "lectures": 37, "course": False})
 
 
 def vitesse_effective(vx, vy, wz, plafonds=None, minimums=None, zones=None):

@@ -138,8 +138,9 @@ def test_exemple_v5_du_contrat_publie_par_le_pont():
     lieu = pytest.importorskip('atelier.lieu')
     from g1_bridge.logique import Pont
     temps = [10.0]
-    # l'exemple du contrat date de la vague 5 (modes_marche sans la course) : même réglage ici
-    pont = Pont(Reglages(modes_marche=list(logique.MODES_MARCHE)), horloge=lambda: temps[0])
+    # l'exemple du contrat suit les défauts de la vague 7 (modes_marche avec la course,
+    # champ course)
+    pont = Pont(Reglages(), horloge=lambda: temps[0])
     (arret,) = pont.demarrer()
     pont.sur_reponse(arret.identifiant, 0)
     pont.sur_reperage(True)
@@ -152,5 +153,5 @@ def test_exemple_v5_du_contrat_publie_par_le_pont():
     attendu = (v5['etat'], v5['message'], v5['demande'])
     assert (etat['etat'], etat['message'], etat['demande']) == attendu
     assert etat['minimums'] == v5['minimums']
-    assert {k: etat['mode_robot'][k] for k in ('fsm', 'nom', 'en_marche', 'modes_marche')} == \
-        {k: v5['mode_robot'][k] for k in ('fsm', 'nom', 'en_marche', 'modes_marche')}
+    cles = ('fsm', 'nom', 'en_marche', 'modes_marche', 'course')
+    assert {k: etat['mode_robot'][k] for k in cles} == {k: v5['mode_robot'][k] for k in cles}

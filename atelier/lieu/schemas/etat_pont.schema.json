@@ -51,7 +51,8 @@
         "en_marche": {"type": ["boolean", "null"]},
         "age_s": {"type": ["number", "null"], "minimum": 0},
         "modes_marche": {"description": "Facultatif : les modes acceptés pour marcher (paramètre modes_marche du pont).", "type": "array", "items": {"type": "integer", "minimum": 0}},
-        "lectures": {"description": "Facultatif : requêtes 7001 envoyées depuis le lancement.", "type": "integer", "minimum": 0}
+        "lectures": {"description": "Facultatif : requêtes 7001 envoyées depuis le lancement.", "type": "integer", "minimum": 0},
+        "course": {"description": "Facultatif (vague 7, section 14.6) : vrai si le robot est en mode course (802). Par défaut, modes_marche vaut [500, 501, 801, 802] : la course est acceptée pour naviguer, sauf si le lieu la refuse (robot.course faux).", "type": "boolean"}
       }
     }
   },
