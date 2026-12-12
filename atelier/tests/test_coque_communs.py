@@ -25,7 +25,10 @@ import time
 # les clique pas (leur bouton est mesuré avec le reste du ruban)
 ACTIONS = {"lancer", "arreter", "reperer", "bloquer", "debloquer", "main", "utiliser", "scan", "fin", "refaire",
            # vague 6 (section 13.7 du plan) : « Vérifier le robot » et la séance ouvrent une fenêtre, ce sont des actions
-           "verifier", "terminer", "rapport"}
+           "verifier", "terminer", "rapport",
+           # vague 7 (section 14.7 du plan) : « Recaler maintenant » envoie une demande au robot, « Imprimer les mires »
+           # ouvre un onglet, « Réglages du robot » ouvre une fenêtre : des actions
+           "recaler", "imprimer-mires", "reglages-robot"}
 
 ESPIONS = """
 if (!window.espionsCoque) {

@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import geometrie
+from .mires import PREFIXE_MODELE, regles_mires
 from .modeles import ETIQUETTE_PRINCIPAL
 
 DOSSIER_SCHEMAS = Path(__file__).resolve().parent / "schemas"
@@ -43,7 +44,9 @@ TYPES_FICHIERS = ("lieu", "monde", "salles", "itineraires", "zones", "carte", "s
                   # de la démo et de la voix
                   "diagnostic", "seance", "action_seance", "demo", "etat_borne", "requete_voix",
                   "etat_demo", "evenement_demo", "choix_accueil", "commande_accueil", "etat_voix", "son_voix",
-                  "commande_voix")
+                  "commande_voix",
+                  # vague 7 (section 14 du plan) : l'état du nœud recalage et ses demandes
+                  "etat_recalage", "demande_recalage")
 # Les messages ne sont pas des fichiers : ce sont les messages JSON (std_msgs/String) du pont, du
 # repérage (section 10 du plan) et des sujets de la vague 4 ; le nom affiché est celui du sujet ROS 2.
 NOMS_FICHIERS = {"lieu": "lieu.yaml", "monde": "monde.yaml", "salles": "salles.yaml",
@@ -63,13 +66,16 @@ NOMS_FICHIERS = {"lieu": "lieu.yaml", "monde": "monde.yaml", "salles": "salles.y
                  "demo": "demo.yaml", "etat_borne": "état de la borne", "requete_voix": "requête voice",
                  "etat_demo": "/accueil/etat", "evenement_demo": "/accueil/evenement", "choix_accueil": "/accueil/choix",
                  "commande_accueil": "/accueil/commande", "etat_voix": "/voix/etat", "son_voix": "/voix/son",
-                 "commande_voix": "/voix/commande"}
+                 "commande_voix": "/voix/commande",
+                 "etat_recalage": "/recalage/etat", "demande_recalage": "/recalage/demande"}
 TYPES_MESSAGES = ("etat_pont", "etat_reperage", "demande_reperage", "etat_guide", "evenement_guide",
                   "demande_guide", "pietons_etat", "pietons_consigne", "personnes", "maitre_mouvement",
                   "etat_pilotage", "robot_dire", "personnalite_active", "robot_geste", "etat_camera",
                   # vague 6 (section 13 du plan)
                   "etat_demo", "evenement_demo", "choix_accueil", "commande_accueil", "etat_voix", "son_voix",
-                  "commande_voix")
+                  "commande_voix",
+                  # vague 7 (section 14 du plan)
+                  "etat_recalage", "demande_recalage")
 # noms de modèles Gazebo déjà pris (carte_du_scan : la carte extrudée d'un étage scanné, vague 5)
 IDS_RESERVES = ("sol", "g1_proxy", "carte_du_scan")
 IDS_BOOLEENS = ("yes", "no", "on", "off", "y", "n", "true", "false")
@@ -499,6 +505,8 @@ def regles_salles(d, fichier="salles.yaml"):
     if len(principales) > 1:
         messages.append(f"{fichier} : {len(principales)} salles portent l'étiquette « {ETIQUETTE_PRINCIPAL} » "
                         f"({', '.join(principales)}) ; un lieu n'a qu'un point principal : retirez-la des autres")
+    # vague 7 (section 14.2) : mires ArUco des points (numéros uniques, réservés, arrêt devant un mur)
+    messages += regles_mires(d, fichier)
     return messages
 
 
@@ -548,6 +556,10 @@ def regles_monde(d, fichier="monde.yaml"):
         if e["id"] in IDS_RESERVES:
             messages.append(f"{fichier}, {mot} « {e['id']} » : l'id « {e['id']} » est réservé "
                             "(déjà pris dans le monde Gazebo) ; choisissez-en un autre")
+        elif re.fullmatch(re.escape(PREFIXE_MODELE) + r"\d+", e["id"]):
+            # vague 7 (section 14.5) : les mires des points deviennent les modèles Gazebo mire_<numero>
+            messages.append(f"{fichier}, {mot} « {e['id']} » : les id « {PREFIXE_MODELE}<numéro> » sont "
+                            "réservés aux mires ArUco des points (modèles de Gazebo) ; choisissez-en un autre")
 
     (xmin, ymin), (xmax, ymax) = d["emprise"]["min"], d["emprise"]["max"]
     emprise_ok = True
@@ -882,6 +894,24 @@ def regles_requete_voix(d, fichier="requête voice"):
     return []
 
 
+# ---------------------------------------------------------------- vague 7 (section 14 du plan)
+
+def regles_etat_recalage(d, fichier="/recalage/etat"):
+    """probleme seulement dans echec, refuse et annule, et toujours là ; precision dans fini ; salle pendant un
+    recalage en cours (= atelier.lieu.recalage : ETATS_FIN, ETATS_EN_COURS)."""
+    messages = []
+    fins_avec_probleme = ("echec", "refuse", "annule")
+    if d["etat"] in fins_avec_probleme and d["probleme"] is None:
+        messages.append(f"{fichier} : l'état « {d['etat']} » dit pourquoi (probleme)")
+    if d["etat"] not in fins_avec_probleme and d["probleme"] is not None:
+        messages.append(f"{fichier} : probleme ({d['probleme']}) ne s'emploie que dans echec, refuse ou annule")
+    if d["etat"] == "fini" and not d.get("precision"):
+        messages.append(f"{fichier} : un recalage fini dit sa précision (precision)")
+    if d["etat"] in ("observation", "correction", "placement", "verification") and not d["salle"]:
+        messages.append(f"{fichier} : l'état « {d['etat']} » suppose un point (salle)")
+    return messages
+
+
 def _sans_regle(d, fichier=""):
     return []
 
@@ -901,7 +931,8 @@ REGLES = {"lieu": regles_lieu_v4, "monde": regles_monde, "salles": regles_salles
           "diagnostic": regles_diagnostic, "seance": regles_seance, "action_seance": _sans_regle, "demo": _sans_regle,
           "etat_borne": _sans_regle, "requete_voix": regles_requete_voix, "etat_demo": regles_etat_demo,
           "evenement_demo": _sans_regle, "choix_accueil": _sans_regle, "commande_accueil": _sans_regle,
-          "etat_voix": _sans_regle, "son_voix": _sans_regle, "commande_voix": _sans_regle}
+          "etat_voix": _sans_regle, "son_voix": _sans_regle, "commande_voix": _sans_regle,
+          "etat_recalage": regles_etat_recalage, "demande_recalage": _sans_regle}
 
 
 def valider_donnees(type_fichier, donnees, fichier=None):
@@ -912,7 +943,7 @@ def valider_donnees(type_fichier, donnees, fichier=None):
     vague 4 (section 11) : personnalites, dialogues, camera, scene, choregraphie, et les messages de
     TYPES_MESSAGES ; vague 5 (section 12) : nuage (en-tête d'un nuage d'affichage), etat_camera ; vague 6
     (section 13) : diagnostic, seance, action_seance, demo, etat_borne, requete_voix et les messages de la démo et
-    de la voix.
+    de la voix ; vague 7 (section 14) : etat_recalage, demande_recalage.
     fichier : nom affiché au début de chaque message (par défaut : salles.yaml, monde.yaml...).
     Renvoie une liste vide si tout va bien.
     """

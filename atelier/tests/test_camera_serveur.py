@@ -135,13 +135,15 @@ def test_sans_ros(client):
     _erreur(client.get("/api/camera/flux"), 503, "ROS 2")
     e = client.get("/api/camera/etat").json()
     assert e["ros"]["actif"] is False and e["noeud"] is None and e["visiteurs"] is None
-    assert set(e["sources"]) == {"poitrine", "visiteurs"} and e["sources"]["poitrine"]["recue"] is False
+    # vague 7 (section 14.5 du plan) : la caméra de la tête est une source de plus
+    assert set(e["sources"]) == {"poitrine", "visiteurs", "tete"} and e["sources"]["poitrine"]["recue"] is False
     assert "ROS 2" in e["messages"]["poitrine"] and e["flux_ouverts"] == 0
 
 
 def test_refus(client):
-    _erreur(client.get("/api/camera/image?source=tete"), 400, "poitrine ou visiteurs")
-    _erreur(client.get("/api/camera/flux?source=tete"), 400)
+    # « tete » est une source depuis la vague 7 (section 14.5 du plan) : une source inconnue est « dos »
+    _erreur(client.get("/api/camera/image?source=dos"), 400, "poitrine ou visiteurs")
+    _erreur(client.get("/api/camera/flux?source=dos"), 400)
     _erreur(client.get("/api/camera/flux?ips=0"), 400, "ips=0")
     _erreur(client.get("/api/camera/flux?images=0"), 400, "images=0")
     _erreur(client.get("/api/camera/flux?ips=vite"), 422)

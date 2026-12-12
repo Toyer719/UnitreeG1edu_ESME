@@ -32,7 +32,8 @@ export const TITRES_GROUPES = { spectacle: 'Spectacle', demo: 'Démo' };
 // infobulle et dans la barre d'état), ecran (module de js/ecrans/ qui l'exécute) et commande (passée à
 // l'écran : options.commande à l'ouverture, ou instance.commande(nom, valeur) s'il est déjà ouvert).
 // avance : rangée dans le menu « Avancé » (⚙) de l'onglet. case : commande à cocher (vrai/faux), pas
-// un bouton. Vague 6 (section 13.7) : module (diagnostic, seance) : la commande n'ouvre pas d'écran, la coque la
+// un bouton. Vague 6 (section 13.7) : module (diagnostic, seance ; vague 7 : recalage, reglages_robot) : la commande
+// n'ouvre pas d'écran, la coque la
 // passe à executer(nom, valeur, outils) de js/coque/<module>.js (ecran vaut alors null). Ajouts de la coque : vue (vue centrale préférée : '3d' ou 'plan' ; sans : celle de l'écran),
 // menu (choix proposés sous le bouton ; la valeur choisie part avec la commande ; « dynamique » : les choix
 // viennent de l'écran, par ruban.menu(id, choix)).
@@ -78,6 +79,9 @@ export const COMMANDES = [
   c('itineraires.relier', SR, 'placer', 'itineraires', 'Relier', 'relier', 'Cliquez sur deux nœuds pour les relier par un couloir de 8 m au plus.', 'itineraires', 'relier', { vue: 'plan' }),
   c('zones.interdite', SR, 'placer', 'zones', 'Zone interdite', 'interdit', 'Cliquez les coins d\'une zone où le robot ne va jamais.', 'zones', 'interdite', { vue: 'plan' }),
   c('zones.lente', SR, 'placer', 'zones', 'Zone lente', 'lent', 'Cliquez les coins d\'une zone où le robot ralentit.', 'zones', 'lente', { vue: 'plan' }),
+  // vague 7 (section 14.7) : les mires ArUco des points (agent ArUco), dans l'écran Salles
+  c('salles.mire', SR, 'placer', 'mires', 'Mire ArUco', 'mire', 'Choisissez un point, puis posez sa mire au sol ou au mur ; glissez-la pour la déplacer, sa poignée pour la tourner.', 'salles', 'mire', { vue: '3d' }),
+  c('salles.imprimer-mires', SR, 'placer', 'mires', 'Imprimer les mires', 'imprimer', 'Ouvre le PDF des mires du lieu, une page par point, à imprimer à 100 % (taille réelle).', 'salles', 'imprimer-mires'),
 
   // Simulation › Simuler
   c('simulation.lancer', S, 'simuler', 'simulation', 'Lancer', 'lancer', 'Démarre Gazebo et le guide sur ce lieu.', 'simulation', 'lancer'),
@@ -89,6 +93,9 @@ export const COMMANDES = [
   c('simulation.passants', S, 'simuler', 'avance', 'Passants', 'pieton', 'Les piétons en direct, les scènes d\'essai et les derniers bancs.', 'simulation', 'passants', { avance: true }),
   c('simulation.reglages-guide', S, 'simuler', 'avance', 'Réglages du guide', 'reglages', 'Délais et distances du guide (retour, visiteur, passants).', 'simulation', 'reglages-guide', { avance: true }),
   c('scan.simule', S, 'simuler', 'avance', 'Scan simulé', 'scan', 'Scanner le monde de Gazebo avec le robot simulé (essais).', 'scan', 'simule', { avance: true }),
+  // vague 7 (section 14.7) : le recalage sur la mire du point (agent Recalage), les réglages du robot (agent Mode course)
+  c('simulation.recaler', S, 'simuler', 'guide', 'Recaler maintenant', 'recaler', 'Le robot regarde la mire du point où il est et se replace dessus, à petits pas.', null, 'recaler', { module: 'recalage' }),
+  c('simulation.reglages-robot', S, 'simuler', 'avance', 'Réglages du robot', 'reglages', 'Mode course, caméra de la tête et recalage sur les mires dans ce lieu.', null, 'reglages-robot', { avance: true, module: 'reglages_robot' }),
 
   // Réel › Scanner
   c('scan.scan', R, 'scanner', 'scan', 'Scan', 'scan', 'Commence le scan : promenez le robot lentement partout, à la télécommande.', 'scan', 'scan'),
@@ -100,9 +107,13 @@ export const COMMANDES = [
   c('navigation.lancer', R, 'naviguer', 'navigation', 'Lancer', 'lancer', 'Démarre la navigation sur le robot (ou la répétition sans robot).', 'simulation', 'lancer'),
   c('navigation.reperer', R, 'naviguer', 'navigation', 'Repérer', 'reperer', 'Posez le robot sur l\'accueil, tourné comme la flèche, puis cliquez.', 'simulation', 'reperer'),
   c('navigation.y-aller', R, 'naviguer', 'guide', 'Y aller', 'cible', 'Choisissez une salle : le robot y va.', 'simulation', 'y-aller', { menu: 'dynamique' }),
+  // vague 7 (section 14.7) : le recalage sur la mire du point où est le robot (agent Recalage)
+  c('navigation.recaler', R, 'naviguer', 'guide', 'Recaler maintenant', 'recaler', 'Le robot regarde la mire du point où il est et se replace dessus, à petits pas.', null, 'recaler', { module: 'recalage' }),
   c('navigation.bloquer', R, 'naviguer', 'securite', 'Bloquer', 'cadenas', 'Arrête le robot et annule le trajet en cours : il reste immobile jusqu\'à « Débloquer ».', 'simulation', 'bloquer'),
   c('navigation.debloquer', R, 'naviguer', 'securite', 'Débloquer', 'cadenas-ouvert', 'Le robot peut de nouveau marcher, au prochain « Y aller » (rien ne repart seul).', 'simulation', 'debloquer'),
   c('navigation.arreter', R, 'naviguer', 'navigation', 'Arrêter', 'stop', 'Arrête la navigation (et la répétition).', 'simulation', 'arreter'),
+  // vague 7 (section 14.7) : les réglages du robot dans le lieu (agent Mode course)
+  c('navigation.reglages-robot', R, 'naviguer', 'avance', 'Réglages du robot', 'reglages', 'Mode course, caméra de la tête et recalage sur les mires dans ce lieu.', null, 'reglages-robot', { avance: true, module: 'reglages_robot' }),
   c('navigation.position', R, 'naviguer', 'avance', 'Situer le robot', 'position', 'Le robot n\'est pas sur l\'accueil : cliquez sur la carte où il est, puis glissez vers son avant.', 'simulation', 'position', { avance: true, vue: 'plan' }),
   // vague 6 (section 13.3) : la boîte noire ; la séance s'ouvre seule en Réel, le badge de la barre d'outils la montre
   c('seance.terminer', R, 'naviguer', 'avance', 'Terminer la séance', 'seance', 'Arrête l\'enregistrement de la séance et écrit son rapport.', null, 'terminer', { avance: true, module: 'seance' }),

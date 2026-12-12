@@ -27,6 +27,8 @@
            attendre_message(sujet, type, delai) (un message typé : batterie /lf/bmsstate…), et
            appeler_unitree(service, api_id, parametre) : une requête unitree_api au robot, seulement parmi
            atelier.lieu.diagnostic.APPELS_UNITREE_PERMIS (robot_state 1003 et 1001, sport 7001 en lecture).
+  vague 7  /recalage/etat, /camera_tete/etat (écoutés) et /recalage/demande (publié) ; l'image de la caméra de
+  (14)     la tête est dans SUJETS_IMAGES (/camera_tete/image/compressed)
 
 Le nœud a son propre contexte rclpy : il n'installe pas de gestionnaire de Ctrl+C (c'est
 uvicorn qui s'en occupe) et ne gêne pas un autre nœud du même processus. Il respecte
@@ -65,6 +67,9 @@ SUJETS_JSON = {
     "/accueil/evenement": (50, "ecoute"),      # événements de la démo, réponses aux choix et commandes (13.4)
     "/voix/etat": (0, "ecoute"),               # état du nœud voix (13.6)
     "/voix/son": (20, "ecoute"),               # phrases prêtes pour la borne (13.6)
+    # vague 7 (section 14 du plan) : le recalage sur les mires et l'état de la caméra de la tête
+    "/recalage/etat": (0, "ecoute"),           # état du nœud recalage (14.4)
+    "/camera_tete/etat": (0, "ecoute"),        # état de la capture de la caméra de la tête (14.5)
 }
 # Publications possibles par les routes : sujet → (forme, QoS). « texte » : le texte brut ;
 # « json » : un dict, envoyé en JSON
@@ -76,6 +81,8 @@ PUBLICATIONS_JSON = {
     "/accueil/choix": ("json", "defaut"),
     "/accueil/commande": ("json", "defaut"),
     "/voix/commande": ("json", "defaut"),
+    # vague 7 (section 14.4) : « Recaler maintenant » et annuler
+    "/recalage/demande": ("json", "defaut"),
 }
 # Vague 6 (section 13.2) : requêtes unitree_api du diagnostic (le robot ne les reçoit que de cette liste)
 DELAI_ABONNE_UNITREE_S = 2.0      # attente d'un abonné à /api/<service>/request avant d'envoyer

@@ -182,6 +182,21 @@ Modules de contrat (from atelier.lieu import diagnostic, seance, accueil, voix) 
                    schémas etat_voix, son_voix, commande_voix et requete_voix
     equipe.py      source accueil et priorité securite de /robot/dire (champ id facultatif)
 
+Vague 7 (section 14 du plan) : mires ArUco des points, recalage, caméra de la tête, mode course
+-----------------------------------------------------------------------------------------------
+Modules de contrat (from atelier.lieu import mires, recalage) :
+    mires.py       champ facultatif mire d'une salle (numero, cote_mm, montage sol|mur, pose, hauteur_m, arret
+                   libre|lie, distance_m, sens face|dos) ; NUMEROS_RESERVES (13 à 18), prochain_numero,
+                   mire_par_defaut ; motif des marqueurs (BITS_DICT_4X4_50, cellules_marqueur, image_marqueur) ;
+                   poses liées (pose_arret_liee, pose_arrivee_liee, pose_cible, appliquer_arret_lie) ; repère de la
+                   mire (transformation_mire, coins_mire_local) ; caméra de la tête (CAMERA_TETE_DEFAUT, camera_tete,
+                   projeter_mire, voit_mire, pose_robot_depuis_mire) ; regles_mires, verifier_mires
+    recalage.py    sections robot (course, camera_tete) et recalage de lieu.yaml : reglages_robot, reglages_recalage,
+                   modes_navigation, ecrire_reglages ; nœud recalage : SUJETS_RECALAGE, ETATS_RECALAGE,
+                   PROBLEMES_RECALAGE, MESSAGES_RECALAGE, recalage_en_cours ; schémas etat_recalage et
+                   demande_recalage
+    Champs ajoutés : Salle.mire, Lieu.robot, Lieu.recalage.
+
 Sessions de scan intégré (scans.py, sections 9 et 12.5 du plan) : LIEU/scans/<session>/
 ------------------------------------------------------------------------------------------
 Identifiant de session : AAAA-MM-JJ_HHhMM (suffixe -2, -3... si la minute est prise). Fichiers :
@@ -258,6 +273,8 @@ from .pilotage import MODES_COURSE, MODES_MARCHE, NOMS_MODES, message_pas_en_mar
 from .robot import (EXEMPLE_ETAT_PONT_V5, EXEMPLES_VITESSE_MIN, PRIORITE_ETATS_PONT, VITESSE_MAX_MIN,
                     VITESSES_MIN_PONT, ZONES_MORTES_PONT, vitesse_effective)
 from . import nuage
+# vague 7 (section 14 du plan) : mires ArUco des points, recalage, réglages du robot dans le lieu
+from . import mires, recalage
 
 __all__ = ["bornes_carte", "cap_vers_quaternion", "centres_pixels", "dans_image",
            "carte_vers_unitree", "composer_poses", "inverser_pose", "unitree_vers_carte",
@@ -306,4 +323,6 @@ __all__ = ["bornes_carte", "cap_vers_quaternion", "centres_pixels", "dans_image"
            "fichiers_nuage", "lire_entete_nuage", "lire_nuage", "valider_entete_nuage", "nuage",
            "MODES_COURSE", "MODES_MARCHE", "NOMS_MODES", "message_pas_en_marche", "nom_mode",
            "EXEMPLE_ETAT_PONT_V5", "EXEMPLES_VITESSE_MIN", "PRIORITE_ETATS_PONT", "VITESSE_MAX_MIN",
-           "VITESSES_MIN_PONT", "ZONES_MORTES_PONT", "vitesse_effective"]
+           "VITESSES_MIN_PONT", "ZONES_MORTES_PONT", "vitesse_effective",
+           # vague 7 (section 14 du plan)
+           "mires", "recalage"]

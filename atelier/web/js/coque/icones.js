@@ -98,6 +98,10 @@ export const DESSINS = {
   rapport: '<path d="M6 3h9l3 3v15H6z"/><path d="M15 3v3h3"/><path d="M9 11h6M9 14h6M9 17h4"/>',
   demo: '<circle cx="8" cy="6" r="2.5"/><path d="M4 20v-5a4 4 0 0 1 8 0v5"/><path d="M14 12h7M18 9l3 3-3 3"/>',
   borne: '<rect x="6" y="3" width="12" height="12" rx="1.5"/><path d="M12 15v5M8 21h8"/><path d="M9.5 8h5M9.5 11h3"/>',
+  // ---------------------------------------------------------------- vague 7 (section 14.7) : mires et recalage
+  mire: '<rect x="4" y="4" width="16" height="16" rx="1"/><rect x="7" y="7" width="4" height="4" fill="currentColor"/><rect x="13" y="13" width="4" height="4" fill="currentColor"/><path d="M13 7h4v3M7 13v4h3"/>',
+  imprimer: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="1.5"/><path d="M7 14.5h10V21H7z"/><path d="M17 11.8h.01" stroke-width="2.4"/>',
+  recaler: '<rect x="8.5" y="8.5" width="7" height="7" rx=".5"/><path d="M12 2.5v3.5M12 18v3.5M2.5 12H6M18 12h3.5"/><path d="m9.5 4.5 2.5-2 2.5 2M9.5 19.5l2.5 2 2.5-2"/>',
 };
 
 // Élément <svg> d'une icône (classe « icone » et « icone-<nom> ») ; une icône inconnue donne un carré

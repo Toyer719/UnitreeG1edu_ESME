@@ -87,7 +87,13 @@ FSM_GESTES = (500, 501, 801)                # gestes d'Unitree permis dans ces m
 # que dans un mode de marche. Copies exactes dans g1_bridge (logique.py) et g1_jumeau (robot.py),
 # comparées par atelier/tests/test_contrats_vague5.py.
 MODES_MARCHE = (500, 501, 801)
-MODES_COURSE = (802,)                       # la navigation le refuse (paramètre modes_marche du pont)
+MODES_COURSE = (802,)                       # vague 7 : accepté par défaut pour naviguer (section 14.6)
+# Vague 7 (section 14.6 du plan) : modes où la navigation marche par défaut (paramètre modes_marche du pont ; le
+# lieu peut refuser la course : robot.course de lieu.yaml, atelier.lieu.recalage.modes_navigation). Les danses et
+# les chorégraphies restent jouées depuis la marche normale (MODES_MARCHE) : en course, refusées avec ce message.
+MODES_NAVIGATION_DEFAUT = MODES_MARCHE + MODES_COURSE
+MESSAGE_DANSE_EN_COURSE = ("Le robot est en mode course : les danses et les chorégraphies se jouent depuis la marche "
+                           "normale. Passez en marche normale à la télécommande, puis recommencez.")
 # Fin d'une danse : le robot revient seul à un de ces modes (501 ou 801 ; 500 n'est qu'un passage)
 MODES_FIN_DANSE = (501, 801)
 NOMS_MODES = {0: "pas démarré", 1: "amorti", 2: "accroupi", 3: "assis", 4: "debout, verrouillé",

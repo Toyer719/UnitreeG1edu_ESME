@@ -11,6 +11,9 @@
 // le robot y démarre en simulation, on l'y pose au démarrage (« Repérer »), et il y revient après chaque
 // visite. « Faire de cette salle l'accueil » déplace l'étiquette ; l'accueil ne se supprime pas sans en
 // avoir choisi un autre.
+//
+// Vague 7 (section 14 du plan) : les commandes « mire » et « imprimer-mires » vont à js/mires/mires.js (agent ArUco),
+// qui ajoute aussi le bloc « Mire ArUco » au panneau d'un point.
 
 import { api, urlLieu } from '../api.js';
 import { sallesDansLOrdre } from '../carte3d/geometrie3d.js';
@@ -21,6 +24,7 @@ import * as G from '../geometrie.js';
 import { Historique } from '../historique.js';
 import { afficherErreur, afficherMessage, afficherRapport } from '../messages.js';
 import { creerPlan, iconeOrientee, ll, suivrePointeur } from '../plan.js';
+import { commandeMire } from '../mires/mires.js';
 
 const L = window.L;
 const PAS = 0.05;      // m : les salles s'accrochent aux 5 cm
@@ -592,6 +596,9 @@ export function ouvrir(racine, options) {
         return;
       }
       choisirOutil(etat.outil === nom ? 'choisir' : nom);
+    } else if (nom === 'mire' || nom === 'imprimer-mires') {
+      // vague 7 (section 14.7) : la mire ArUco du point choisi, et le PDF des mires du lieu (agent ArUco)
+      commandeMire(nom, { lieu: lieu, choisi: etat.choisi, coque: coque, carte3d: carte3d, salles: etat.salles });
     }
   }
 

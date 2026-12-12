@@ -141,4 +141,6 @@ class EtatServeur:
             "seance": self.seance_direct(),
             "demo": self.pont.dernier("/accueil/etat"),
             "voix": self.pont.dernier("/voix/etat"),
+            # vague 7 (section 14.4) : le recalage sur les mires (dernier /recalage/etat, avec age_recu_s)
+            "recalage": self.pont.dernier("/recalage/etat"),
         }

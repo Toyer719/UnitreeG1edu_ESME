@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "/recalage/demande",
+  "description": "Demande au nœud recalage, en JSON (std_msgs/String) sur /recalage/demande (vague 7, section 14.4 du plan) : recaler (« Recaler maintenant » : le point donné, sinon celui dont la pose d'arrivée est la plus proche du robot, à 1,5 m au plus) ou annuler. Publiée par l'Atelier (POST /api/recalage/recaler et /annuler) ou un test.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "id",
+    "action"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "id": {
+      "description": "Identifiant de la demande (repris dans les journaux).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.:-]{1,80}$"
+    },
+    "action": {
+      "enum": [
+        "recaler",
+        "annuler"
+      ]
+    },
+    "salle": {
+      "description": "Le point à recaler (id de salles.yaml) ; absent : le plus proche du robot.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+    },
+    "source": {
+      "description": "Qui demande.",
+      "enum": [
+        "atelier",
+        "commande",
+        "test"
+      ]
+    }
+  }
+}

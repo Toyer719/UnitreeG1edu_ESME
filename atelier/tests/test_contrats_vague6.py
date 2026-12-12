@@ -689,8 +689,10 @@ def test_registre_et_points_d_accroche():
     assert commandes["seance.terminer"]["avance"] and commandes["demo.reglages"]["avance"]
     assert not commandes["robot.verifier"]["avance"] and commandes["robot.verifier"]["groupe"] == "robot"
     coque = WEB / "js" / "coque" / "coque.js"
-    assert _table(coque, "MODULES_COQUE") == {"diagnostic": {"fichier": "diagnostic.js", "titre": "Vérifier le robot"},
-                                              "seance": {"fichier": "seance.js", "titre": "Séance"}}
+    modules = _table(coque, "MODULES_COQUE")      # la vague 7 en ajoute (test_contrats_vague7.py)
+    assert {k: modules[k] for k in ("diagnostic", "seance")} == {
+        "diagnostic": {"fichier": "diagnostic.js", "titre": "Vérifier le robot"},
+        "seance": {"fichier": "seance.js", "titre": "Séance"}}
     assert _table(coque, "ECRANS")["demo"]["vues"] == ["3d", "plan", "camera"]
     texte = coque.read_text(encoding="utf-8")
     for repere in ("'zone-diagnostic'", "'zone-seance'", "seanceSurEspace(outilsCoque())", "monterDiagnosticBarre",
@@ -790,7 +792,9 @@ def _section_13():
     plan = PLAN.read_text(encoding="utf-8")
     titre = "## 13. Diagnostic, boîte noire et démo d'accueil (vague 6)"
     assert titre in plan
-    return plan, plan[plan.index(titre):]
+    s13 = plan[plan.index(titre):]
+    fin = s13.find("\n## 14.")                # vague 7 : la section 14 suit (test_contrats_vague7.py)
+    return plan, s13 if fin < 0 else s13[:fin]
 
 
 def test_plan_section_13():
@@ -829,8 +833,9 @@ def test_exemples_du_plan_conformes():
 
 def test_tout_sh_compte_42_criteres():
     tout = TOUT.read_text(encoding="utf-8")
-    assert re.search(r"^TOUS=\(" + " ".join(str(n) for n in range(1, 43)) + r"\)$", tout, re.M)
-    assert "N / 42" in tout
+    # les 42 premiers critères restent (la vague 7 en ajoute six : test_contrats_vague7.py)
+    assert re.search(r"^TOUS=\(" + " ".join(str(n) for n in range(1, 43)) + r"( \d+)*\)$", tout, re.M)
+    assert re.search(r"N / (42|4[3-9]|[5-9][0-9])", tout)
     for n in range(37, 43):
         assert re.search(rf"\[{n}\]=\d+", tout), f"délai du critère {n}"
     lisez = (RACINE / "tests_e2e" / "LISEZMOI.md").read_text(encoding="utf-8")

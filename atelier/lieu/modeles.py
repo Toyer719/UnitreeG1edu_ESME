@@ -67,6 +67,16 @@ def _liste(p):
     return [_nombre(v) for v in p]
 
 
+def _nombres(v):
+    """Copie d'un dict ou d'une liste où chaque nombre est un nombre Python simple (sections libres : mire d'une
+    salle, robot et recalage de lieu.yaml)."""
+    if isinstance(v, dict):
+        return {k: _nombres(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_nombres(x) for x in v]
+    return _nombre(v)
+
+
 def _ajouter_facultatifs(d, element, champs):
     """Ajoute à d les champs facultatifs de element qui ne valent pas None (dans cet ordre)."""
     for champ in champs:
@@ -146,6 +156,8 @@ class Salle:
 
     etiquettes (vague 4, section 11.2 du plan) : liste d'identifiants, absente du fichier quand elle
     est vide. ETIQUETTE_PRINCIPAL (« principal ») désigne le point principal du lieu.
+    mire (vague 7, section 14.2 du plan) : la mire ArUco du point (dict du schéma salles, champ mire), absente du
+    fichier quand elle vaut None ; fonctions : atelier.lieu.mires.
     """
     id: str
     nom: str
@@ -154,6 +166,7 @@ class Salle:
     alias: List[str] = field(default_factory=list)
     phrase_arrivee: str = ""     # vide : le guide annonce le nom de la salle
     etiquettes: List[str] = field(default_factory=list)
+    mire: Optional[dict] = None
 
     @property
     def principale(self):
@@ -165,12 +178,16 @@ class Salle:
              "pose": self.pose.vers_dict(), "phrase_arrivee": self.phrase_arrivee}
         if self.etiquettes:
             d["etiquettes"] = list(self.etiquettes)
+        if self.mire is not None:
+            d["mire"] = _nombres(self.mire)
         return d
 
     @classmethod
     def depuis_dict(cls, d):
+        mire = d.get("mire")
         return cls(d["id"], d["nom"], d["etage"], Pose.depuis_dict(d["pose"]),
-                   list(d.get("alias", [])), d.get("phrase_arrivee", ""), list(d.get("etiquettes", [])))
+                   list(d.get("alias", [])), d.get("phrase_arrivee", ""), list(d.get("etiquettes", [])),
+                   None if mire is None else _nombres(mire))
 
 
 # ---------------------------------------------------------------- itineraires.yaml
@@ -588,8 +605,8 @@ class InfoCarte:
 class Lieu:
     """Un paquet de lieu chargé en mémoire.
 
-    Les champs nom, etages, accueil, langue, carte_unitree, version et guide (facultatif, vague 4)
-    sont ceux de lieu.yaml ;
+    Les champs nom, etages, accueil, langue, carte_unitree, version, guide (facultatif, vague 4), robot et
+    recalage (facultatifs, vague 7 : atelier.lieu.recalage) sont ceux de lieu.yaml ;
     vers_dict() et depuis_dict() ne concernent que ce fichier. Les autres fichiers sont dans
     salles, itineraires, zones et mondes (par id d'étage, seulement ceux qui existent).
     dossier : dossier du lieu ; son nom est l'identifiant du lieu.
@@ -606,6 +623,8 @@ class Lieu:
     mondes: Dict[str, Monde] = field(default_factory=dict)
     dossier: Optional[Path] = None
     guide: Optional[dict] = None      # section guide de lieu.yaml (vague 4, 11.4), absente si None
+    robot: Optional[dict] = None      # section robot de lieu.yaml (vague 7, 14.5 et 14.6), absente si None
+    recalage: Optional[dict] = None   # section recalage de lieu.yaml (vague 7, 14.4), absente si None
 
     @property
     def id(self):
@@ -626,12 +645,18 @@ class Lieu:
              "accueil": self.accueil.vers_dict(), "carte_unitree": self.carte_unitree}
         if self.guide is not None:
             d["guide"] = {k: _nombre(v) for k, v in self.guide.items()}
+        if self.robot is not None:
+            d["robot"] = _nombres(self.robot)
+        if self.recalage is not None:
+            d["recalage"] = _nombres(self.recalage)
         return d
 
     @classmethod
     def depuis_dict(cls, d, dossier=None):
-        guide = d.get("guide")
+        guide, robot, recalage = d.get("guide"), d.get("robot"), d.get("recalage")
         return cls(d["nom"], [Etage.depuis_dict(e) for e in d["etages"]],
                    PoseEtage.depuis_dict(d["accueil"]), d["langue"], d.get("carte_unitree"),
                    d.get("version", VERSION), dossier=Path(dossier) if dossier else None,
-                   guide=None if guide is None else dict(guide))
+                   guide=None if guide is None else dict(guide),
+                   robot=None if robot is None else _nombres(robot),
+                   recalage=None if recalage is None else _nombres(recalage))

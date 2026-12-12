@@ -12,6 +12,11 @@
 // (robot.verifier, seance.*) vont à executer(nom, valeur, outils) de js/coque/diagnostic.js ou seance.js ; la barre
 // d'outils a deux zones pour ces modules ([data-role=zone-diagnostic], [data-role=zone-seance]) ; à chaque
 // ouverture de l'espace, seance.js reçoit surEspace(outils) (la séance s'ouvre seule en Réel).
+//
+// Vague 7 (section 14.7 du plan) : deux modules de plus pour les commandes du ruban qui ont un « module » :
+// recalage (simulation.recaler, navigation.recaler : js/coque/recalage.js) et reglages_robot (Réglages du robot :
+// js/coque/reglages_robot.js) ; la barre d'état a une zone pour le petit état du recalage
+// ([data-role=zone-recalage], monterRecalage).
 
 import { api, urlEtage, urlLieu } from '../api.js';
 import { choisirEtage, choisirLieu, contexte, ecouter } from '../contexte.js';
@@ -32,6 +37,9 @@ import { construireVue } from './vue.js';
 // vague 6 (section 13.7) : modules du diagnostic (agent Diagnostic) et de la boîte noire (agent Boîte noire)
 import { executer as executerDiagnostic, monterDiagnosticBarre } from './diagnostic.js';
 import { executer as executerSeance, monterSeanceBarre, surEspace as seanceSurEspace } from './seance.js';
+// vague 7 (section 14.7) : le recalage sur les mires et les réglages du robot
+import { executer as executerRecalage, monterRecalage } from './recalage.js';
+import { executer as executerReglagesRobot } from './reglages_robot.js';
 
 export const MODES = ['simu', 'reel', 'repetition'];
 
@@ -77,8 +85,12 @@ const ECRANS = {
 const MODULES_COQUE = {
   diagnostic: { fichier: 'diagnostic.js', titre: 'Vérifier le robot' },
   seance: { fichier: 'seance.js', titre: 'Séance' },
+  // vague 7 (section 14.7)
+  recalage: { fichier: 'recalage.js', titre: 'Recalage' },
+  reglages_robot: { fichier: 'reglages_robot.js', titre: 'Réglages du robot' },
 };
-const EXECUTANTS = { diagnostic: executerDiagnostic, seance: executerSeance };
+const EXECUTANTS = { diagnostic: executerDiagnostic, seance: executerSeance, recalage: executerRecalage,
+  reglages_robot: executerReglagesRobot };
 // Écran ouvert par chaque onglet du ruban, quand on clique sur l'onglet lui-même
 const ECRAN_DE_L_ONGLET = {
   dessiner: { ecran: 'monde', commande: 'choisir' }, placer: { ecran: 'salles' }, simuler: { ecran: 'simulation' },
@@ -87,7 +99,7 @@ const ECRAN_DE_L_ONGLET = {
 };
 // Commandes qui sont des actions ponctuelles (pas un outil qui reste enfoncé)
 const ACTIONS = ['lancer', 'arreter', 'y-aller', 'reperer', 'bloquer', 'debloquer', 'main', 'postures', 'gestes',
-  'utiliser', 'scan', 'fin', 'refaire'];
+  'utiliser', 'scan', 'fin', 'refaire', 'imprimer-mires'];
 const NOMS_MODES = { simu: 'SIMULATION', reel: 'RÉEL', repetition: 'RÉPÉTITION' };
 const PERIODE_BARRE_MS = 400;
 const PERIODE_BATTERIE_MS = 5000;
@@ -483,6 +495,11 @@ function construireEspace() {
     defaire: defaire, refaire: refaire, enregistrer: enregistrer, panneau: panneau, corps: corps, arbre: contenuArbre,
     reglages: reglages, pastilleMode: pastilleMode };
   etat.barreEtat = construireBarreEtat(barreEtat);
+  // vague 7 (section 14.7) : le petit état du recalage, dans la barre d'état (js/coque/recalage.js)
+  const zoneRecalage = el('span', 'zone-barre zone-recalage');
+  zoneRecalage.setAttribute('data-role', 'zone-recalage');
+  const coordonnees = barreEtat.querySelector('[data-role=etat-coordonnees]');
+  barreEtat.insertBefore(zoneRecalage, coordonnees || null);
   brancherMessages((texte, genre, details, sortie) => etat.barreEtat.message(texte, genre, details, sortie));
   etat.arret = monterArret(zoneArret, { mode: modeCourant(), message: (t, g, d) => etat.barreEtat.message(t, g, d) });
   etat.vue = construireVue(vue, {
@@ -551,7 +568,7 @@ function construireEspace() {
     lireBatterie();
     etat.minuteries.push(setInterval(lireBatterie, PERIODE_BATTERIE_MS));
   }
-  monterModulesBarre(zoneSeance, zoneDiagnostic);
+  monterModulesBarre(zoneSeance, zoneDiagnostic, zoneRecalage);
 }
 
 // ---------------------------------------------------------------- vague 6 : modules de la coque (section 13.7)
@@ -568,8 +585,10 @@ export function outilsCoque() {
   };
 }
 
-function monterModulesBarre(zoneSeance, zoneDiagnostic) {
-  [[monterSeanceBarre, zoneSeance], [monterDiagnosticBarre, zoneDiagnostic]].forEach((d) => {
+function monterModulesBarre(zoneSeance, zoneDiagnostic, zoneRecalage) {
+  const modules = [[monterSeanceBarre, zoneSeance], [monterDiagnosticBarre, zoneDiagnostic],
+    [monterRecalage, zoneRecalage]];
+  modules.forEach((d) => {
     try {
       const module = d[0](d[1], outilsCoque());
       if (module) etat.modulesBarre.push(module);

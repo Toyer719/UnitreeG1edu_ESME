@@ -104,7 +104,9 @@ dialogues, caméra). Depuis la vague 5 (section 12) : cette interface, la carte 
 la vitesse minimale du pont et la caméra de poitrine. Depuis la vague 6 (section 13) : **Vérifier le
 robot** (le diagnostic en un clic), la **boîte noire** de chaque séance avec le robot (badge
 « ● Enregistrement » et rapport de séance) et la **démo d'accueil** (borne visiteur sur une tablette,
-voix du robot). Chacun a sa section ci-dessous.
+voix du robot). En cours, vague 7 (section 14, contrats du 12/12/2026) : les **mires ArUco** des points (posées
+au sol ou au mur à côté d'un point, PDF à imprimer), le **recalage** du robot sur ces mires à chaque arrivée et
+le **mode course** pour naviguer. Chacun a sa section ci-dessous.
 
 ### Les mêmes étapes en ligne de commande
 
@@ -503,11 +505,13 @@ cd ~/robot-g1 && .venv-projet/bin/python -m pytest atelier/tests -q --ignore=ate
 cd ~/robot-g1 && ROS_LOCALHOST_ONLY=0 .venv-projet/bin/python -m pytest atelier/tests/test_robot_reperage_ros.py -q   # ce fichier à part (ses programmes l'imposent)
 cd ~/robot-g1 && .venv-projet/bin/python -m pytest docker/tests -q    # conteneur du Jetson : 1 min
 cd ~/robot-g1/ws && colcon test --executor sequential --packages-select g1_sim g1_nav g1_bridge g1_jumeau g1_pilotage g1_equipe g1_accueil && colcon test-result --all   # paquets ROS 2
-~/robot-g1/tests_e2e/tout.sh            # les 42 critères de recette, sans fenêtre : « N / 42 »
+~/robot-g1/tests_e2e/tout.sh            # les 48 critères de recette, sans fenêtre : « N / 48 »
 ~/robot-g1/tests_e2e/tout.sh 1 2 3 4    # seulement certains (11 à 15 : le scan ; 16 à 20 : le vrai robot en répétition ;
                                         # 21 à 30 : point principal, passants, guide, pilotage, équipe ;
                                         # 31 à 36 : coque, carte 3D, scan corrigé, pont, caméra, ARRÊT ;
-                                        # 37 à 42 : diagnostic, boîte noire, borne, voix, démo, sécurité de la démo)
+                                        # 37 à 42 : diagnostic, boîte noire, borne, voix, démo, sécurité de la démo ;
+                                        # 43 à 48 : mires et PDF, mires dans l'interface, recalage, sécurité du
+                                        # recalage, mode course, caméra de la tête : vague 7, en cours)
 ```
 
 Tous les tests tournent sans robot et sans écran, sur des copies de `lieux/demo` dans des

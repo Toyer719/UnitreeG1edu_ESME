@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Le recalage du robot sur les mires ArUco des points (vague 7, section 14.4 du plan) : le nœud ROS 2 « recalage »,
+# qui regarde la mire du point avec la caméra de la tête en arrivant, corrige le repérage et place le robot à petits
+# pas. L'Atelier le lance avec la navigation ; à la main :
+#   g1-recalage --lieu L [--etage E] [-- --ros-args -p suivre_pont:=false …]
+# Python du projet (.venv-projet : OpenCV ArUco) avec ROS 2 chargé, sur le PC. Commande de l'agent Recalage.
+# Pas de set -u : les scripts de ROS 2 ne le supportent pas.
+RACINE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+source "$HOME/robot-g1/setup/env.sh"
+PY="$RACINE/.venv-projet/bin/python"
+[ -x "$PY" ] || PY="$HOME/robot-g1/.venv-projet/bin/python"
+export PYTHONPATH="$RACINE${PYTHONPATH:+:$PYTHONPATH}"
+exec "$PY" -m atelier.recalage "$@"

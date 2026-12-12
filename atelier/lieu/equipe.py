@@ -63,6 +63,10 @@ SUJETS_EQUIPE = {
     "/voix/commande": ("std_msgs/String", "commande_voix", "Atelier : taire, volume, sortie, voix"),
     "/voix/etat": ("std_msgs/String", "etat_voix", "nœud voix (g1-voix), 1 Hz"),
     "/voix/son": ("std_msgs/String", "son_voix", "nœud voix : phrase prête pour la borne (WAV)"),
+    # vague 7 (sections 14.4 et 14.5 du plan) : le recalage sur les mires et l'état de la caméra de la tête
+    "/recalage/etat": ("std_msgs/String", "etat_recalage", "nœud recalage (g1-recalage, sur le PC), 2 Hz"),
+    "/recalage/demande": ("std_msgs/String", "demande_recalage", "Atelier : « Recaler maintenant », annuler"),
+    "/camera_tete/etat": ("std_msgs/String", "etat_camera", "capture de la caméra de la tête (camera_usb), 1 Hz"),
 }
 
 # Vague 5 (section 12.7 du plan) : sujets d'images (sensor_msgs/CompressedImage, JPEG), à part de
@@ -72,6 +76,10 @@ SUJETS_IMAGES = {
                                           "nœud camera_usb (g1_equipe) : la See3CAM, 10 Hz, JPEG de 640 pixels de large"),
     "/visiteurs/image/compressed": ("sensor_msgs/CompressedImage",
                                     "g1-visiteurs --image (PC) : la même image avec les cadres dessinés, 2 à 5 Hz"),
+    # vague 7 (section 14.5 du plan) : la caméra de la tête (RealSense du Jetson, capture du conteneur ; Gazebo)
+    "/camera_tete/image/compressed": ("sensor_msgs/CompressedImage",
+                                      "capture de la caméra de la tête (conteneur du Jetson, ou Gazebo) : 640 × 480, "
+                                      "10 Hz"),
 }
 SUJET_IMAGE_POITRINE = "/camera_poitrine/image/compressed"
 SUJET_ETAT_CAMERA = "/camera_poitrine/etat"
