@@ -98,7 +98,7 @@ CHEMINS_IGNORES = ("/api/simulation/teleop",)   # flèches du robot simulé : 10
 LIMITE_CORPS_OCTETS = 4096                      # corps de la demande et de la réponse gardés, au plus
 GENRES_ACTION = ("arret", "bloquer", "debloquer", "y_aller", "stop", "reperer", "lancer", "arreter", "scan",
                  "pilotage", "choregraphie", "diagnostic", "seance", "demo", "borne", "voix", "lieu", "equipe",
-                 "autre")
+                 "recalage", "autre")      # recalage : vague 7 (section 14.8, routes /api/recalage/*)
 
 
 def dossier_seances():
