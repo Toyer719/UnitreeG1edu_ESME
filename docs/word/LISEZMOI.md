@@ -87,3 +87,12 @@ et `~/robot-g1-donnees/vague6/captures/`) :
 ~/robot-g1-donnees/venv-docx/bin/python ~/robot-g1-donnees/vague5/documents/logiciel/generer.py --images
 ~/robot-g1-donnees/vague5/documents/fiches/rendu/rendre.sh
 ```
+
+## Rapport technique (12/12/2026)
+
+`Atelier_G1_rapport_technique.docx` : rapport technique du logiciel pour le rapport de projet (49 pages,
+49 figures) : technologies, services d'Unitree, scan 3D, placement des points, Gazebo, Nav2, pont et
+sécurité, mires ArUco et recalage, accueil, outils de séance, validation. Sources dans
+`sources/rapport_technique/` ; dossier de travail et PDF de contrôle : `~/robot-g1-donnees/rapport_technique/`.
+Regénérer : `~/robot-g1/.venv-projet/bin/python figures.py` puis
+`~/robot-g1-donnees/venv-docx/bin/python generer.py` depuis `~/robot-g1-donnees/rapport_technique/`.

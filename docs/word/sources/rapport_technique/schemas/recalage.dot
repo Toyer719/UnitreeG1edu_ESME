@@ -1,0 +1,22 @@
+// Le recalage sur la mire d'un point
+digraph recalage {
+  graph [fontname="DejaVu Sans", fontsize=10.5, rankdir=TB, nodesep=0.45, ranksep=0.28, splines=ortho];
+  node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#E3ECF7", color="#2F5597", margin="0.12,0.06", width=3.3];
+  edge  [fontname="DejaVu Sans", fontsize=9, color="#4A4A4A", arrowsize=0.7];
+  arrive [label="Le robot arrive à un point qui a une mire\n(fin de « Y aller », retour à l'accueil,\nou bouton « Recaler maintenant »)", fillcolor="#FFF6D5", color="#BF9000"];
+  immobile [label="1. Attendre : robot arrêté depuis 0,5 s,\nguide sans trajet, pont prêt"];
+  observer [label="2. Observer : la caméra de la tête voit la mire\n(médiane d'au moins 5 vues sur 1 s)"];
+  ecart [label="3. Comparer : où le repérage croit être le robot\net où la mire dit qu'il est"];
+  corriger [label="4. Corriger la carte : relancer le repérage\nd'Unitree (ordre 1804) depuis la pose vue", fillcolor="#FDEBD9", color="#C55A11"];
+  placer [label="5. Se placer : petits pas, un axe à la fois,\nrobot arrêté et mire revue entre deux pas"];
+  aveugle [label="6. Arrêt « sur la mire » : fin à l'aveugle,\navec l'odométrie des jambes"];
+  fini [label="Fini : « Recalé à 4 cm »\n(état publié, noté dans la boîte noire)", fillcolor="#E2F0D9", color="#548235"];
+  rien [label="Rien ne bouge, et la visite continue :\nmire pas vue, caméra muette,\nécart de plus de 1 m ou 30°", fillcolor="#F2F2F2", color="#7F7F7F", width=2.6];
+  annule [label="Annulé tout de suite :\nARRÊT, Bloquer, mode hors marche,\nnouveau « Y aller », pilotage", fillcolor="#FBE3E1", color="#C0392B", width=2.6];
+  arrive -> immobile -> observer -> ecart -> corriger -> placer -> aveugle -> fini;
+  observer -> rien [constraint=false];
+  ecart -> rien [constraint=false];
+  placer -> annule [constraint=false];
+  {rank=same; observer; rien}
+  {rank=same; placer; annule}
+}
