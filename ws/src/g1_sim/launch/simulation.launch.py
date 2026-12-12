@@ -660,7 +660,9 @@ def _lancer(context):
     monde = LaunchConfiguration('monde').perform(context)
     jumeau = LaunchConfiguration('jumeau').perform(context) == 'true'
     mode_pietons = LaunchConfiguration('pietons').perform(context)
-    camera_tete = LaunchConfiguration('camera_tete').perform(context)
+    # défaut aussi ici : un appel direct de _lancer (tests d'autres paquets) sans cet argument
+    # reste valable
+    camera_tete = LaunchConfiguration('camera_tete', default='auto').perform(context)
 
     partage = dossier_partage()
     modele = partage / 'models' / NOM_ROBOT / 'model.sdf'

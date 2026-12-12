@@ -147,6 +147,7 @@ def refus_danse_en_course(fsm):
         return None
     return MESSAGE_DANSE_EN_COURSE if fsm in MODES_COURSE else None
 
+
 # Danses du robot : 7101 {"data": DANSE_PREFIXE + n}
 DANSE_PREFIXE = 550000
 DANSE_LISTE = {"fsm_id": 550, "api_id": 1}  # paramètre de 7100 qui rend la liste
