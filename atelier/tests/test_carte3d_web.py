@@ -106,9 +106,6 @@ def _jetons_theme():
     return dict(re.findall(r"(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{3,6})\b", texte))
 
 
-JETONS_EN_ATTENTE = {"--repere-mire": "#3ccb85"}
-
-
 def test_couleurs_du_theme_et_replis_identiques():
     css = (WEB / "css" / "carte3d.css").read_text(encoding="utf-8")
     sans_commentaires = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
@@ -118,11 +115,6 @@ def test_couleurs_du_theme_et_replis_identiques():
     replis = re.findall(r"\[\s*'(--[a-z0-9-]+)',\s*'(#[0-9a-fA-F]{6})'\s*\]", texte)
     assert len(replis) >= 12
     for jeton, valeur in replis:
-        # vague 7 : --repere-mire (les mires ArUco) attend d'entrer dans theme.css (fichier de l'assemblage) ; d'ici là
-        # le module prend son repli
-        if jeton in JETONS_EN_ATTENTE and jeton not in jetons:
-            assert valeur.lower() == JETONS_EN_ATTENTE[jeton]
-            continue
         assert jeton in jetons, f"{jeton} n'est pas dans theme.css"
         assert jetons[jeton].lower() == valeur.lower(), f"{jeton} : {valeur} dans le module, {jetons[jeton]} dans theme.css"
     g = (CARTE3D / "geometrie3d.js").read_text(encoding="utf-8")

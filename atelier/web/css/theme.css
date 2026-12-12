@@ -84,6 +84,7 @@
   --repere-salle: #6577e0;               /* épingles numérotées des salles */
   --repere-choisi: #ffffff;              /* anneau de l'élément choisi */
   --repere-robot: #e8772e;
+  --repere-mire: #3ccb85;                /* mires ArUco des points (vague 7) : feuille, liseré, trait vers le point */
   --itineraire: #22d3ee;                 /* nœuds et couloirs, au sol */
   --zone-interdite: #ef4444;             /* translucide (opacité dans la vue) */
   --zone-lente: #f59e0b;

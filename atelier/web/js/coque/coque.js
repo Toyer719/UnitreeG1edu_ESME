@@ -1317,7 +1317,7 @@ async function preparerCarte3D() {
   const memoire = calquesMemorises();
   // en Simulation, le monde en volumes et la carte 2D au sol (I7) ; en Réel, le nuage (la carte 2D si l'étage n'en a pas)
   const defauts = { nuage: true, carte2d: modeRuban() === 'simu', monde: modeRuban() === 'simu', points: true, itineraires: true,
-    zones: true, robot: true, pietons: true, trajet: false };
+    zones: true, robot: true, pietons: true, trajet: false, mires: true };
   const calques = Object.assign({}, defauts, memoire);
   Object.keys(calques).forEach((nom) => {
     try {
@@ -1326,8 +1326,8 @@ async function preparerCarte3D() {
       // calque inconnu de ce module
     }
   });
-  etat.vue.calques(calques, modeRuban() === 'simu' ? ['carte2d', 'monde', 'points', 'itineraires', 'zones', 'robot', 'pietons']
-    : ['nuage', 'carte2d', 'points', 'itineraires', 'zones', 'robot', 'pietons', 'trajet']);
+  etat.vue.calques(calques, modeRuban() === 'simu' ? ['carte2d', 'monde', 'points', 'mires', 'itineraires', 'zones', 'robot', 'pietons']
+    : ['nuage', 'carte2d', 'points', 'mires', 'itineraires', 'zones', 'robot', 'pietons', 'trajet']);
   etat.vue.plafond(lire(CLE_PLAFOND) === '1');
   if (carte3dPrete()) chargerDonnees3D('tout');
   return c;
