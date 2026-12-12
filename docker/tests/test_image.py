@@ -155,10 +155,10 @@ def test_presence_et_arret_propre(conteneurs):
     etat = json.loads(lecture.stdout.strip().splitlines()[-1])
     assert etat['lancement'] == 'veille' and etat['arch'] == 'x86_64' and etat['domaine'] == 61
     assert etat['image'] == 'g1-jetson:amd64' and etat['lieu'] is None and etat['depuis_s'] >= 0
-    # « camera » : depuis la vague 5 (une image construite avant ne l'a pas)
-    assert set(etat) - {'camera'} == {'version', 'image', 'arch', 'domaine', 'interfaces', 'lancement', 'lieu',
-                                      'etage', 'depuis_s'}
-    assert etat.get('camera') is None
+    # « camera » : depuis la vague 5, « camera_tete » : depuis la vague 7 (une image construite avant ne les a pas)
+    assert set(etat) - {'camera', 'camera_tete'} == {'version', 'image', 'arch', 'domaine', 'interfaces', 'lancement',
+                                                     'lieu', 'etage', 'depuis_s'}
+    assert etat.get('camera') is None and etat.get('camera_tete') is None
     debut = time.monotonic()
     subprocess.run(['docker', 'stop', nom], capture_output=True, timeout=40)
     assert time.monotonic() - debut < 10
