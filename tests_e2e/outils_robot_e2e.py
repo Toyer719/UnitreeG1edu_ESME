@@ -12,10 +12,16 @@
       4. faux G1 assis (3, sujet d'essai /g1_jumeau/mode) : pas_en_marche en moins de 2 s,
          mode_robot.fsm 3, message avec « assis » ; /cmd_vel vx 0,3 pendant 3 s : aucun 7105 non
          nul, robot immobile ; « Démarrer » (7101 {"data": 500}, puis 501) : pret en moins de
-         3 s sans mouvement, puis un /cmd_vel neuf : en_mouvement, le robot avance ; course
-         (802) : pas_en_marche, message avec « course » ;
+         3 s sans mouvement, puis un /cmd_vel neuf : en_mouvement, le robot avance ; vague 7
+         (section 14.6) : course (802) acceptée par défaut, le pont reste pret (« en mode
+         course ») ;
       5. tout du long : 7001 à 1 Hz (de 0,7 à 1,3 par seconde) au format « {} », chaque 7105 au
          format de 10.3, /pont/etat conforme (schéma et règles).
+  outils_robot_e2e.py course-refusee
+      vague 7 : contre le pont lancé avec modes_marche:=[500, 501, 801] (un lieu qui refuse la
+      course) : course (802) : pas_en_marche en moins de 2 s, message avec « course » et « marche
+      normale », /cmd_vel vx 0,3 pendant 2 s ignoré (aucun 7105 non nul, robot immobile) ; de
+      retour en 501 : pret sans mouvement, puis un /cmd_vel neuf le fait avancer.
   outils_robot_e2e.py restes --lieux DOSSIER
       processus encore vivants lancés avec ATELIER_LIEUX=DOSSIER (code 1 s'il en reste).
 
@@ -202,12 +208,15 @@ def pont_modes(args):
         d = t.deplacement(debut)
         b.verifier('en_mouvement' in vus and d > 0.2, f'/cmd_vel neuf : en_mouvement, le robot avance de {d:.2f} m',
                    f'/cmd_vel neuf : états {vus}, {d:.3f} m')
+        # vague 7 (section 14.6) : la course est acceptée par défaut, le pont reste prêt
         t.mode(802)
-        t_etat = t.attendre_etat('pas_en_marche', 2.5)
+        time.sleep(2.5)
         etat = t.dernier_etat()
-        b.verifier(t_etat is not None and 'course' in etat['message'] and etat['mode_robot']['fsm'] == 802,
-                   f'course (802) : pas_en_marche, « {etat.get("message")} »',
-                   f'course : {etat.get("etat")} {etat.get("message")}')
+        vus = {e.get('etat') for e in t.etats_entre(time.monotonic() - 2.3)}
+        b.verifier(etat.get('etat') == 'pret' and 'pas_en_marche' not in vus and etat['mode_robot']['fsm'] == 802
+                   and etat['mode_robot'].get('course') is True and 'en mode course' in etat['message'],
+                   f'course (802) acceptée par défaut : pret, « {etat.get("message")} »',
+                   f'course : {etat.get("etat")} {etat.get("mode_robot")} {etat.get("message")}')
         t.mode(501)
         b.verifier(t.attendre_etat('pret', 3.0) is not None, 'de retour en marche (501) : pret',
                    f'retour en 501 : {t.dernier_etat().get("etat")}')
@@ -220,6 +229,59 @@ def pont_modes(args):
         autres = [r for r in autres_requetes(toutes) if r[2] != 7101]      # le « Démarrer » du test
         b.verifier(not autres, 'sur /api/sport/request : 7105, 7001 et le 7101 du test, rien d\'autre',
                    f'autres requêtes : {autres[:3]}')
+        b.conformite(t)
+        return b.code()
+    finally:
+        try:
+            t.mode(501)
+        except Exception:       # noqa: BLE001 : fin du test
+            pass
+        t.fermer()
+
+
+def course_refusee(args):
+    """Vague 7 : un pont lancé avec modes_marche:=[500, 501, 801] refuse la course (802)."""
+    b = Bilan()
+    t = Banc()
+    try:
+        if not t.attendre_pret(30):
+            print('vérité terrain, /pont/etat ou pont absents')
+            return 1
+        fin = time.monotonic() + 10.0
+        while (t.dernier_etat().get('etat') != 'pret' or (t.dernier_etat().get('mode_robot') or {}).get('fsm') != 501) \
+                and time.monotonic() < fin:
+            time.sleep(0.1)
+        etat = t.dernier_etat()
+        b.verifier(etat.get('etat') == 'pret' and etat['mode_robot']['modes_marche'] == [500, 501, 801],
+                   'pont prêt, modes_marche [500, 501, 801] (lieu qui refuse la course)',
+                   f'pont : {etat.get("etat")} {etat.get("mode_robot")}')
+        t_course = time.monotonic()
+        t.mode(802)
+        t_etat = t.attendre_etat('pas_en_marche', 2.5)
+        etat = t.dernier_etat()
+        b.verifier(t_etat is not None and t_etat - t_course < 2.0 and etat['mode_robot']['fsm'] == 802
+                   and 'course' in etat['message'] and 'marche normale' in etat['message'],
+                   f'course (802) refusée : pas_en_marche en {(t_etat or t_course) - t_course:.2f} s, '
+                   f'« {etat.get("message")} »', f'course : {etat.get("etat")} {etat.get("message")}')
+        debut, dernier = t.cmd_vel_pendant((0.3, 0.0, 0.0), 2.0)
+        time.sleep(0.5)
+        d = t.deplacement(debut, dernier + 0.5)
+        b.verifier(not non_nuls(t.requetes_entre(debut)) and d < SEUIL_IMMOBILE_M,
+                   f'course refusée : /cmd_vel 0,3 pendant 2 s ignoré, aucun 7105 non nul, immobile ({d * 100:.1f} cm)',
+                   f'course refusée : {len(non_nuls(t.requetes_entre(debut)))} 7105 non nuls, {d:.3f} m')
+        t_marche = time.monotonic()
+        t.mode(501)
+        t_pret = t.attendre_etat('pret', 3.0)
+        time.sleep(1.5)
+        d = t.deplacement(t_marche)
+        b.verifier(t_pret is not None and d < SEUIL_IMMOBILE_M and not non_nuls(t.requetes_entre(t_marche)),
+                   f'de retour en marche normale (501) : pret sans mouvement ({d * 100:.1f} cm)',
+                   f'retour en 501 : {t.dernier_etat().get("etat")}, {d:.3f} m')
+        debut = time.monotonic()
+        t.cmd_vel_pendant((0.3, 0.0, 0.0), 1.5)
+        time.sleep(0.8)
+        d = t.deplacement(debut)
+        b.verifier(d > 0.2, f'/cmd_vel neuf : le robot avance de {d:.2f} m', f'/cmd_vel neuf : {d:.3f} m')
         b.conformite(t)
         return b.code()
     finally:
@@ -257,6 +319,8 @@ def main(argv=None):
     sous = p.add_subparsers(dest="action", required=True)
     s = sous.add_parser("pont-modes")
     s.set_defaults(f=pont_modes)
+    s = sous.add_parser("course-refusee")
+    s.set_defaults(f=course_refusee)
     s = sous.add_parser("restes")
     s.add_argument("--lieux", required=True)
     s.set_defaults(f=restes)

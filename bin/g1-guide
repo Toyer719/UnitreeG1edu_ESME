@@ -1,11 +1,56 @@
 #!/usr/bin/env bash
 # Navigation du guide de l'Atelier G1 (Nav2, routeur, guide) :
-#   g1-guide navigation --lieu L --etage E [--simu] [--moteur nav2|unitree]
+#   g1-guide navigation --lieu L --etage E [--simu] [--moteur nav2|unitree] [--course oui|non|auto]
 #   g1-guide aller ID [--sans-suivre]     g1-guide stop     g1-guide etat
+# Vague 7 (section 14.6 du plan) : --course (navigation seulement) dit si le pont accepte le mode course
+# (802, choisi à la télécommande) : oui, non, ou auto (défaut : le réglage robot.course du lieu, oui par
+# défaut). Transmis à navigation.launch.py par la variable G1_COURSE (le défaut de course:=). Le mode du
+# robot ne change jamais par logiciel.
 # Pas de set -u : les scripts de ROS 2 ne le supportent pas.
 RACINE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+
+# --course : retiré des arguments (g1_nav.commande ne le connaît pas), transmis par G1_COURSE
+if [ "$1" = navigation ]; then
+  arguments=()
+  course=""
+  aide=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --course)
+        if [ $# -lt 2 ]; then
+          echo "g1-guide : --course demande une valeur : oui, non ou auto" >&2
+          exit 2
+        fi
+        course="$2"; shift 2 ;;
+      --course=*) course="${1#--course=}"; shift ;;
+      -h|--help) aide=1; arguments+=("$1"); shift ;;
+      *) arguments+=("$1"); shift ;;
+    esac
+  done
+  if [ -n "$course" ]; then
+    case "$course" in
+      oui|true) export G1_COURSE=true ;;
+      non|false) export G1_COURSE=false ;;
+      auto) export G1_COURSE=auto ;;
+      *) echo "g1-guide : --course $course inconnu : oui (marche et course), non (marche normale seulement) ou auto (le réglage du lieu)" >&2
+         exit 2 ;;
+    esac
+    echo "g1-guide : course : $course (G1_COURSE=$G1_COURSE)" >&2
+  fi
+  set -- "${arguments[@]}"
+fi
+
 source "$HOME/robot-g1/setup/env.sh"
 # g1_nav compilé avec les autres paquets (ws/install), sinon dans son propre dossier
 [ -d "$RACINE/ws/install/g1_nav" ] || source "$RACINE/ws/install_g1_nav/local_setup.bash"
 export PYTHONPATH="$RACINE${PYTHONPATH:+:$PYTHONPATH}"
+if [ "$1" = navigation ] && [ "$aide" = 1 ]; then
+  python3 -m g1_nav.commande "$@"
+  code=$?
+  echo "  --course oui|non|auto"
+  echo "                        mode course (802, choisi à la télécommande) accepté par le pont : oui"
+  echo "                        (marche et course), non (marche normale seulement), auto (défaut : le"
+  echo "                        réglage du lieu, Naviguer › ⚙ Avancé › Réglages du robot)"
+  exit $code
+fi
 exec python3 -m g1_nav.commande "$@"

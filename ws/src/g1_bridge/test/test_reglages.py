@@ -59,8 +59,12 @@ def test_valeurs_du_contrat(fichier):
     assert logique.ZONES_MORTES_MIN == robot.ZONES_MORTES_MIN_PONT
     assert logique.SEUIL_NUL == robot.SEUIL_NUL_PONT
     assert fichier['lire_mode'] is True
-    assert fichier['modes_marche'] == list(lieu.pilotage.MODES_MARCHE) \
-        == list(logique.MODES_MARCHE)
+    # vague 7 (section 14.6) : la marche et la course par défaut ; MODES_MARCHE reste la marche
+    assert fichier['modes_marche'] == list(lieu.pilotage.MODES_NAVIGATION_DEFAUT) \
+        == list(logique.MODES_NAVIGATION_DEFAUT) == lieu.recalage.modes_navigation()
+    assert logique.MODES_MARCHE == lieu.pilotage.MODES_MARCHE
+    assert logique.MODES_NAVIGATION_DEFAUT == logique.MODES_MARCHE + logique.MODES_COURSE
+    assert not set(logique.MODES_JAMAIS_EN_MARCHE) & set(fichier['modes_marche'])
     assert API_GET_FSM_ID == robot.API_SPORT_GET_FSM_ID
     assert logique.PERIODE_LECTURE_MODE_S == robot.PERIODE_LECTURE_MODE_S
     assert logique.DELAI_MODE_PERIME_S == robot.DELAI_MODE_PERIME_S
@@ -134,7 +138,8 @@ def test_exemple_v5_du_contrat_publie_par_le_pont():
     lieu = pytest.importorskip('atelier.lieu')
     from g1_bridge.logique import Pont
     temps = [10.0]
-    pont = Pont(horloge=lambda: temps[0])
+    # l'exemple du contrat date de la vague 5 (modes_marche sans la course) : même réglage ici
+    pont = Pont(Reglages(modes_marche=list(logique.MODES_MARCHE)), horloge=lambda: temps[0])
     (arret,) = pont.demarrer()
     pont.sur_reponse(arret.identifiant, 0)
     pont.sur_reperage(True)

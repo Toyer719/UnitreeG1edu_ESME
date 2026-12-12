@@ -13,8 +13,10 @@ FauxG1 répond comme le vrai robot (réponses (code, data)) :
     tests vérifient qu'il n'en arrive jamais. 7105 passe par FauxSport (logique.py) ;
   - vague 5 (section 12.6 du plan), fidèle au 27/10 : le mode de marche après « Démarrer » est
     501 (la marche normale de la télécommande) ; 7105 marche dans MODES_MARCHE (500, 501, 801)
-    et en course (802) ; hors marche (assis, pas démarré...), il répond 0 sans bouger, comme le
-    vrai en mode 3 (hors_marche « ignorer », défaut ; « refuser » : 7301, l'ancien faux G1) ;
+    et en course (802 ; vague 7 : la navigation en course, section 14.6 du plan ; fsm_depart 802
+    ou le sujet d'essai /g1_jumeau/mode pour y être) ; hors marche (assis, pas démarré...), il
+    répond 0 sans bouger, comme le vrai en mode 3 (hors_marche « ignorer », défaut ;
+    « refuser » : 7301, l'ancien faux G1) ;
     le mode se change aussi d'un coup par changer_mode (sujet d'essai /g1_jumeau/mode) ;
   - arm : gestes 7106 {"action_id"} (7402 inconnu, 7404 hors de 500/501/801, 7400 si rt/arm_sdk
     pilote les bras, 7401 pour un autre geste pendant que les bras tiennent le précédent ; 99, ou
@@ -46,7 +48,11 @@ FSM_GESTES = (500, 501, 801)
 # Modes où le vrai robot marche (vague 5, section 12.6 du plan) : copie exacte de
 # atelier.lieu.pilotage.MODES_MARCHE, comparée par atelier/tests/test_contrats_vague5.py
 MODES_MARCHE = (500, 501, 801)
-MODES_COURSE = (802,)           # la course : 7105 appliqué (le pont, lui, le refuse par défaut)
+# La course : 7105 appliqué, avec le même seuil de marche (les seuils réels en course sont
+# inconnus, à mesurer à la séance 3) ; vague 7 (section 14.6 du plan) : le pont l'accepte aussi par
+# défaut.
+# Une danse demandée en course est refusée (7301), comme hors de la marche normale
+MODES_COURSE = (802,)
 # 7105 hors marche : « ignorer » (code 0 sans bouger, comme le vrai en mode 3 le 27/10) ou
 # « refuser » (7301, comme le faux G1 d'avant la vague 5)
 HORS_MARCHE = ('ignorer', 'refuser')

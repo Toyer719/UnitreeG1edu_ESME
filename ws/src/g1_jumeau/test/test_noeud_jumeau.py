@@ -3,7 +3,8 @@ Le nœud g1_jumeau en vrai (ROS 2, sans Gazebo) : réponses, vitesses vers Gazeb
 
 Le test joue le client (le pont, ou le client C++ d'Unitree) et la vérité terrain de Gazebo
 (/g1_jumeau/odom). Vague 5 (section 12.6) : mode 501, sujet d'essai /g1_jumeau/mode, 7105 hors
-marche accepté sans bouger, seuil de marche. Environ 1 min 30.
+marche accepté sans bouger, seuil de marche. Vague 7 (section 14.6) : départ en course
+(fsm_depart:=802), il y marche avec le même seuil. Environ 1 min 30.
 """
 import json
 import math
@@ -275,3 +276,22 @@ def test_reglages_de_la_vague_5(client, lancer):
     refuse = lancer('-p', 'hors_marche:=oublier', nom='jumeau_refuse')
     assert refuse.attendre(15) == 1
     assert 'réglage refusé' in refuse.texte() and 'ignorer ou refuser' in refuse.texte()
+
+
+# ---------------------------------------------------------------- vague 7 (section 14.6)
+
+def test_depart_en_course(client, lancer):
+    """fsm_depart:=802 : 7001 rend 802 ; 7105 appliqué au-dessus du seuil, ignoré en dessous."""
+    pret(client, lancer, '-p', 'fsm_depart:=802')
+    assert client.lire_mode() == 802
+    t0 = time.monotonic()
+    ident = client.vitesse(0.1, 0.0, 0.0, 0.5)
+    _, r = client.attendre(lambda: client.reponse(ident), 2.0, 'pas de réponse à 0,1 m/s')
+    assert r.header.status.code == 0
+    time.sleep(0.6)
+    assert {v for _, v in client.depuis(client.vitesses, t0)} == {(0.0, 0.0, 0.0)}
+    client.vitesse(0.3, 0.0, 0.0, 0.5)
+    client.attendre(lambda: client.vitesses[-1][1] == (0.3, 0.0, 0.0), 2.0, 'course immobile')
+    etat = client.attendre(lambda: client.etats and client.etats[-1][1]['robot']['fsm'] == 802
+                           and client.etats[-1][1], 2.0, 'mode 802 absent de /g1_jumeau/etat')
+    assert etat['robot']['marche_possible'] is True

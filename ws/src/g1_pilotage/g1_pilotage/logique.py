@@ -20,6 +20,9 @@ horloge injectable (temps mural monotone, en secondes) pour les tester finement 
     la course (assis, pas démarré : message_pas_en_marche) ;
   - danses du robot (7101 550000 + n) : jamais 401, 402, 403, ni une danse absente de la liste
     lue dans le robot ; robot debout immobile en mode marche (MODES_MARCHE : 500, 501 ou 801) ;
+    vague 7 (section 14.6 du plan) : en course (802), danses et chorégraphies refusées (409,
+    D.MESSAGE_DANSE_EN_COURSE), rien n'est envoyé et le mode du robot n'est jamais changé ; une
+    chorégraphie en cours s'arrête si le robot passe en course ; le joystick reste permis ;
     pendant la danse, joystick, gestes et chorégraphies refusés ; fin quand le robot est revenu en
     marche (501 ou 801) ; l'ARRÊT n'envoie que StopMove (aucun ordre connu n'interrompt une danse :
     la télécommande reste l'arrêt d'urgence) ;
@@ -101,6 +104,12 @@ MESSAGE_CHOREGRAPHIE_MODE = ('Chorégraphie « {nom} » arrêtée : le robot n\'
                              'nouveau en marche.')
 MESSAGE_CHOREGRAPHIE_MUET = ('Chorégraphie « {nom} » arrêtée : le robot ne répond plus. Elle ne '
                              'reprend pas : rejouez-la quand il répond de nouveau.')
+# Vague 7 (section 14.6 du plan) : le robot passé en course à la télécommande pendant une
+# chorégraphie
+MESSAGE_CHOREGRAPHIE_COURSE = ('Chorégraphie « {nom} » arrêtée : le robot est passé en mode '
+                               'course ; les chorégraphies se jouent depuis la marche normale. '
+                               'Elle ne reprend pas : passez en marche normale à la télécommande, '
+                               'puis rejouez-la.')
 
 
 def heure_iso(mur=None):
@@ -822,6 +831,20 @@ class Pilotage:
             return None
         return D.danses_pour_l_interface(self.danses)
 
+    def _en_course(self, t):
+        """
+        Refus 409 si le robot est en mode course (vague 7, section 14.6 du plan).
+
+        Danses et chorégraphies se jouent depuis la marche normale tant que la course n'est pas
+        vérifiée sur le robot : rien n'est envoyé, et le mode du robot n'est jamais changé
+        (l'utilisateur passe en marche normale à la télécommande).
+        """
+        fsm = self.mode_connu(t)
+        message = D.refus_danse_en_course(fsm)
+        if message is None:
+            return None
+        return refus(409, message, fsm=fsm, course=True)
+
     def _debout_immobile(self, quoi, t):
         if self.mode_connu(t) is None:
             return refus(409, f'{quoi} : mode du robot inconnu (il ne répond pas à 7001) : '
@@ -855,6 +878,10 @@ class Pilotage:
                               'liste »).')
         if n not in self.danses:
             return refus(403, f'La danse {n} n\'est pas dans la liste du robot : refusée.')
+        # vague 7 : en course, refusée avant même la confirmation « zone libre »
+        verif = self._en_course(t)
+        if verif is not None:
+            return verif
         if not zone_libre:
             return refus(428, D.TEXTES_CONFIRMATION['zone_libre'], confirmation='zone_libre')
         verif = self._debout_immobile('Danse', t)
@@ -926,7 +953,8 @@ class Pilotage:
             return refus(422, 'Chorégraphie refusée avant de jouer : corrigez les points '
                               'ci-dessous.',
                          erreurs=erreurs)
-        for verif in (self._sans_main('Chorégraphie'), self._occupe('Chorégraphie')):
+        for verif in (self._sans_main('Chorégraphie'), self._occupe('Chorégraphie'),
+                      self._en_course(t)):
             if verif is not None:
                 return verif
         if not zone_libre:
@@ -1147,6 +1175,8 @@ class Pilotage:
         lec = self._couper_lecture(t)
         sorties += self._relacher_bras(t)
         modele = MESSAGE_CHOREGRAPHIE_MODE if hors_marche else MESSAGE_CHOREGRAPHIE_MUET
+        if hors_marche and fsm in D.MODES_COURSE:
+            modele = MESSAGE_CHOREGRAPHIE_COURSE             # vague 7
         self.message = modele.format(nom=lec.d['nom'], mode=D.nom_mode(fsm) if hors_marche else '')
         return sorties
 

@@ -45,13 +45,15 @@ def dossier(tmp_path):
 
 
 def actions(module, lieu, etage='rdc', simu='true', moteur='nav2', localisation='', pont='auto',
-            nuage='', vitesse_max='', personnes=None):
+            nuage='', vitesse_max='', personnes=None, course=None):
     contexte = LaunchContext()
     contexte.launch_configurations.update(
         {'lieu': str(lieu), 'etage': etage, 'simu': simu, 'moteur': moteur,
          'localisation': localisation, 'pont': pont, 'nuage': nuage, 'vitesse_max': vitesse_max})
     if personnes is not None:
         contexte.launch_configurations['personnes'] = personnes
+    if course is not None:          # vague 7 ; absent : comme avant (défaut G1_COURSE ou auto)
+        contexte.launch_configurations['course'] = course
     return module._lancer(contexte)
 
 
@@ -87,7 +89,7 @@ def test_arguments_du_contrat(lancement):
     # sections 4.5 et 10.7 ; nuage et vitesse_max : ajouts (source du nuage du relais, premiers
     # essais à vitesse réduite)
     assert set(arguments) == {'lieu', 'etage', 'simu', 'moteur', 'localisation', 'pont', 'nuage',
-                              'vitesse_max', 'personnes'}
+                              'vitesse_max', 'personnes', 'course'}
     # vague 4 (section 11.4 du plan) : détecteur de personnes au LiDAR, lancé par défaut
     assert texte(arguments['personnes'].default_value) == 'true'
     assert texte(arguments['vitesse_max'].default_value) == ''
@@ -423,3 +425,78 @@ def test_detecteur_de_personnes(lancement, dossier):
     # Aussi sur le vrai robot
     action, p = detecteur(actions(lancement, dossier, simu='false', moteur='nav2'))
     assert action is not None
+
+
+# ---------------------------------------------------------------- vague 7 : le mode course
+
+def modes_du_pont(liste):
+    return [int(m) for m in parametres(noeuds(liste)['pont_g1'])['modes_marche']]
+
+
+def test_course_acceptee_par_defaut(lancement, dossier, monkeypatch):
+    """Section 14.6 : sans réglage, le pont reçoit modes_marche [500, 501, 801, 802]."""
+    monkeypatch.delenv('G1_COURSE', raising=False)
+    liste = actions(lancement, dossier, localisation='unitree')
+    assert modes_du_pont(liste) == [500, 501, 801, 802]
+    messages = [texte(a.msg) for a in liste if isinstance(a, LogInfo)]
+    assert any('marche normale et en mode course (réglage du lieu)' in m for m in messages)
+    description = lancement.generate_launch_description()
+    arguments = {a.name: a for a in description.entities if isinstance(a, DeclareLaunchArgument)}
+    contexte = LaunchContext()
+    assert ''.join(s.perform(contexte) for s in arguments['course'].default_value) == 'auto'
+    monkeypatch.setenv('G1_COURSE', 'false')
+    assert ''.join(s.perform(contexte) for s in arguments['course'].default_value) == 'false'
+
+
+def test_course_refusee_par_le_lieu(lancement, dossier, monkeypatch):
+    """robot.course: false dans lieu.yaml : marche normale seulement ; course:= l'emporte."""
+    from atelier.lieu.recalage import ecrire_reglages
+    monkeypatch.delenv('G1_COURSE', raising=False)
+    ecrire_reglages(dossier, robot={'course': False})
+    liste = actions(lancement, dossier, localisation='unitree')
+    assert modes_du_pont(liste) == [500, 501, 801]
+    messages = [texte(a.msg) for a in liste if isinstance(a, LogInfo)]
+    assert any('marche normale seulement (réglage du lieu)' in m for m in messages)
+    assert modes_du_pont(actions(lancement, dossier, localisation='unitree', course='true')) == \
+        [500, 501, 801, 802]
+    assert modes_du_pont(actions(lancement, dossier, localisation='unitree', course='auto')) == \
+        [500, 501, 801]
+
+
+@pytest.mark.parametrize('valeur, attendu', [('false', [500, 501, 801]), ('non', [500, 501, 801]),
+                                             ('true', [500, 501, 801, 802]),
+                                             ('oui', [500, 501, 801, 802]),
+                                             ('', [500, 501, 801, 802]),
+                                             (' AUTO ', [500, 501, 801, 802])])
+def test_course_par_argument(lancement, dossier, valeur, attendu):
+    assert modes_du_pont(actions(lancement, dossier, localisation='unitree', course=valeur)) == \
+        attendu
+
+
+def test_course_par_la_variable_g1_course(lancement, dossier, monkeypatch):
+    """g1-guide navigation --course non pose G1_COURSE=false : le défaut de course:=."""
+    monkeypatch.setenv('G1_COURSE', 'false')
+    assert modes_du_pont(actions(lancement, dossier, localisation='unitree')) == [500, 501, 801]
+    monkeypatch.setenv('G1_COURSE', '')
+    assert modes_du_pont(actions(lancement, dossier, localisation='unitree')) == \
+        [500, 501, 801, 802]
+
+
+@pytest.mark.parametrize('valeur', ['peut-etre', '802', 'course'])
+def test_course_inconnue_refusee(lancement, dossier, valeur):
+    with pytest.raises(lancement.ErreurNavigation, match='auto .*true .*false'):
+        actions(lancement, dossier, localisation='unitree', course=valeur)
+
+
+def test_course_sans_pont_rien_ne_change(lancement, dossier):
+    """Simulation sans pont : course:= ne sert à rien et ne gêne rien."""
+    from atelier.lieu.recalage import ecrire_reglages
+    ecrire_reglages(dossier, robot={'course': False})
+    n = noeuds(actions(lancement, dossier, simu='true', course='false'))
+    assert 'pont_g1' not in n and 'guide' in n
+
+
+def test_course_copies_du_contrat(lancement):
+    from atelier.lieu import pilotage
+    assert lancement.MODES_MARCHE_NORMALE == pilotage.MODES_MARCHE
+    assert (lancement.MODE_COURSE,) == pilotage.MODES_COURSE

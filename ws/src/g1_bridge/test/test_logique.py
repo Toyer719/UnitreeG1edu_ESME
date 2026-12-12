@@ -4,8 +4,10 @@ Règles du pont, sans ROS, avec une horloge à la main (section 10.3 du plan).
 Plafonds, consigne fraîche à 10 Hz, chien de garde de 0,3 s, /guide/stop et sa garde de 1 s,
 verrou (3 arrêts en 0,2 s, reprise seulement avec un /cmd_vel neuf), repérage exigé et périmé,
 robot muet, refus, lancement et sortie. Vague 5 (section 12.6) : vitesse minimale et zones mortes
-(règle 11), lecture du mode 7001 et état pas_en_marche (règle 12). Chaque état produit est aussi
-validé par le schéma etat_pont quand atelier.lieu est disponible.
+(règle 11), lecture du mode 7001 et état pas_en_marche (règle 12). Vague 7 (section 14.6) : la
+course acceptée par défaut (et dite dans le message), refusée par un lieu qui la refuse, assis,
+amorti et pas démarré toujours refusés. Chaque état produit est aussi validé par le schéma
+etat_pont quand atelier.lieu est disponible.
 """
 import json
 import math
@@ -596,7 +598,9 @@ def test_etats_toujours_conformes_au_hasard():
     plafond.
     """
     import random
-    aleatoire = random.Random(7)
+    # vague 7 : graine choisie pour que la suite passe par tous les arrêts (assis en marche
+    # compris), la course étant maintenant acceptée
+    aleatoire = random.Random(2)
     pont, h = nouveau()
     envois = [(h.t, e) for e in pont.demarrer(abonnes=1)]
     for _ in range(3000):
@@ -617,7 +621,9 @@ def test_etats_toujours_conformes_au_hasard():
         for _, e in envois[-3:]:
             if aleatoire.random() < 0.9:
                 if e.api_id == 7001:
-                    mode = aleatoire.choice([501, 501, 501, 801, 3, 0, 802, 'illisible'])
+                    # vague 7 : la course est acceptée par défaut ; assis, amorti et pas
+                    # démarré arrêtent toujours le robot
+                    mode = aleatoire.choice([501, 501, 802, 801, 3, 0, 1, 802, 'illisible'])
                     code = aleatoire.choice([0, 0, 0, 0, 3203])
                     pont.sur_reponse(e.identifiant, code, reponse_mode(mode), 7001)
                 else:
@@ -638,7 +644,7 @@ def test_etats_toujours_conformes_au_hasard():
             au_plafond = abs(abs(e.vx) - 0.4) < 1e-9 or abs(abs(e.vy) - 0.25) < 1e-9
             assert n >= 0.2 - 1e-9 or abs(e.wz) >= 0.3 - 1e-9 or au_plafond, vitesses(e)
         etats.add(e.raison)
-    assert {'consigne', 'mode'} <= etats, etats
+    assert {'consigne', 'mode', 'pilotage', 'verrou', 'stop_guide'} <= etats, etats
 
 
 # ---------------------------------------------------------------- vague 5 : vitesse minimale
@@ -830,7 +836,8 @@ def test_lecture_du_mode_a_1_hz_hors_des_compteurs():
     etat = conforme(pont)
     assert etat['mode_robot'] == {'fsm': 501, 'nom': 'marche', 'en_marche': True,
                                   'age_s': etat['mode_robot']['age_s'],
-                                  'modes_marche': [500, 501, 801], 'lectures': len(lectures)}
+                                  'modes_marche': [500, 501, 801, 802], 'lectures': len(lectures),
+                                  'course': False}
     assert etat['mode_robot']['age_s'] < 1.1
 
 
@@ -885,11 +892,14 @@ def test_assis_pendant_la_marche_arret_puis_reprise_avec_un_cmd_vel_neuf():
 
 
 @pytest.mark.parametrize('fsm,mots', [(0, ("n'est pas démarré",)), (1, ("n'est pas démarré",)),
-                                      (3, ('assis',)), (802, ('mode course', 'marche normale')),
+                                      (3, ('assis',)),
+                                      (802, ('mode course', 'marche normale', 'ce lieu refuse',
+                                             'Réglages du robot')),
                                       (706, ('mode 706', 'Démarrer')),
                                       (550604, ('danse 604',))])
 def test_messages_qui_disent_quoi_faire(fsm, mots):
-    pont, h = pret()
+    """Vague 7 : un lieu qui refuse la course (modes_marche sans 802) ; les autres comme avant."""
+    pont, h = pret(modes_marche=[500, 501, 801])
     faire_tourner(pont, h, 1.1, mode=fsm)
     etat = conforme(pont)
     assert etat['etat'] == 'pas_en_marche'
@@ -897,11 +907,99 @@ def test_messages_qui_disent_quoi_faire(fsm, mots):
         assert mot in etat['message'], etat['message']
 
 
-def test_course_acceptee_si_ajoutee_aux_modes_marche():
-    pont, h = pret(modes_marche=[500, 501, 801, 802])
+# ---------------------------------------------------------------- vague 7 : le mode course
+
+def test_course_acceptee_par_defaut():
+    """Section 14.6 : modes_marche vaut [500, 501, 801, 802] ; en course, le robot navigue."""
+    assert Reglages().modes_marche == [500, 501, 801, 802]
+    pont, h = pret()
+    faire_tourner(pont, h, 1.1, mode=802)
+    etat = conforme(pont)
+    assert etat['etat'] == 'pret' and etat['mouvement_permis']
+    assert etat['mode_robot']['fsm'] == 802 and etat['mode_robot']['nom'] == 'course'
+    assert etat['mode_robot']['en_marche'] is True and etat['mode_robot']['course'] is True
+    assert etat['mode_robot']['modes_marche'] == [500, 501, 801, 802]
+    assert etat['message'] == 'Prêt, en mode course : le robot attend un ordre de déplacement.'
     envois = faire_tourner(pont, h, 2.0, cmd_vel=(0.3, 0.0, 0.0), mode=802)
-    assert envois and conforme(pont)['etat'] == 'en_mouvement'
-    assert conforme(pont)['mode_robot']['modes_marche'] == [500, 501, 801, 802]
+    assert envois and all(vitesses(e) == (0.3, 0.0, 0.0) for _, e in envois[:-1])
+    etat = conforme(pont)
+    assert etat['etat'] == 'en_mouvement'
+    assert etat['message'] == 'Le robot suit la navigation, en mode course.'
+
+
+def test_marche_normale_dite_dans_le_message():
+    pont, h = pret()
+    faire_tourner(pont, h, 1.1, mode=501)
+    etat = conforme(pont)
+    assert etat['mode_robot']['course'] is False
+    assert etat['message'] == 'Prêt, en marche normale : le robot attend un ordre de déplacement.'
+    faire_tourner(pont, h, 1.0, cmd_vel=(0.3, 0.0, 0.0), mode=501)
+    assert conforme(pont)['message'] == 'Le robot suit la navigation, en marche normale.'
+    # mode inconnu : rien n'est dit de l'allure
+    pont, h = pret()
+    assert conforme(pont)['message'] == 'Prêt : le robot attend un ordre de déplacement.'
+    assert conforme(pont)['mode_robot']['course'] is False
+
+
+def test_course_refusee_par_le_lieu():
+    """robot.course: false (modes_marche sans 802) : 802 arrête le robot, /cmd_vel ignoré."""
+    pont, h = pret(modes_marche=[500, 501, 801])
+    faire_tourner(pont, h, 1.0, cmd_vel=(0.3, 0.0, 0.0), mode=501)
+    assert conforme(pont)['etat'] == 'en_mouvement'
+    t0 = h.t
+    envois = faire_tourner(pont, h, 2.0, cmd_vel=(0.3, 0.0, 0.0), mode=802)
+    arrets = [(t, e) for t, e in envois if est_nulle(vitesses(e))]
+    assert arrets and arrets[0][1].raison == 'mode' and arrets[0][0] - t0 <= 1.05
+    assert all(t <= arrets[0][0] for t, e in envois if not est_nulle(vitesses(e)))
+    etat = conforme(pont)
+    assert etat['etat'] == 'pas_en_marche' and not etat['mouvement_permis']
+    assert etat['mode_robot']['en_marche'] is False and etat['mode_robot']['course'] is True
+    assert faire_tourner(pont, h, 2.0, cmd_vel=(0.3, 0.0, 0.0), mode=802) == []
+
+
+def test_marche_vers_course_en_route_sans_arret():
+    """
+    Marche puis course à la télécommande, en route : le robot continue.
+
+    Deux modes acceptés : aucun arrêt, aucune requête de changement de mode.
+    """
+    pont, h = pret()
+    faire_tourner(pont, h, 1.0, cmd_vel=(0.3, 0.0, 0.0), mode=501)
+    envois = faire_tourner(pont, h, 2.0, cmd_vel=(0.3, 0.0, 0.0), mode=802)
+    assert envois and not [e for _, e in envois if est_nulle(vitesses(e))]
+    assert all(e.api_id == 7105 for _, e in envois)
+    assert conforme(pont)['etat'] == 'en_mouvement'
+
+
+@pytest.mark.parametrize('fsm', [0, 1, 3])
+def test_assis_amorti_pas_demarre_refuses_meme_course_acceptee(fsm):
+    """
+    Règle 12.15 : en course, assis (ou amorti, pas démarré) arrête le robot.
+
+    De retour en course, rien ne repart sans un /cmd_vel neuf.
+    """
+    pont, h = pret()
+    faire_tourner(pont, h, 1.0, cmd_vel=(0.3, 0.0, 0.0), mode=802)
+    assert conforme(pont)['etat'] == 'en_mouvement'
+    t0 = h.t
+    envois = faire_tourner(pont, h, 2.0, cmd_vel=(0.3, 0.0, 0.0), mode=fsm)
+    arrets = [(t, e) for t, e in envois if est_nulle(vitesses(e))]
+    assert arrets and arrets[0][1].raison == 'mode' and arrets[0][0] - t0 <= 1.05
+    assert all(t <= arrets[0][0] for t, e in envois if not est_nulle(vitesses(e)))
+    assert conforme(pont)['etat'] == 'pas_en_marche'
+    # de retour en course : prêt, rien ne part sans /cmd_vel neuf
+    assert faire_tourner(pont, h, 2.0, mode=802) == []
+    assert conforme(pont)['etat'] == 'pret'
+    envois = faire_tourner(pont, h, 0.3, cmd_vel=(0.3, 0.0, 0.0), mode=802)
+    assert envois and vitesses(envois[0][1]) == (0.3, 0.0, 0.0)
+
+
+@pytest.mark.parametrize('modes', [[500, 501, 801, 802, 3], [0, 501], [1]])
+def test_modes_qui_ne_marchent_jamais_refuses_dans_les_reglages(modes):
+    with pytest.raises(ErreurReglages) as erreur:
+        Reglages(modes_marche=modes).verifier()
+    assert 'modes_marche contient' in str(erreur.value)
+    assert 'restent refusés' in str(erreur.value)
 
 
 def test_mode_inconnu_ne_bloque_rien():
