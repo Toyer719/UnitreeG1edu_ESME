@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Le robot se place devant la mire ArUco « origine » (6 marqueurs), vue par sa caméra :
-#   g1-mire imprimer [--cote 70] [--sortie ~/mire_origine.pdf]   la mire à imprimer (A4 paysage)
+# Le robot se place devant la mire ArUco « origine » (6 marqueurs), vue par sa caméra ; les mires des points :
+#   g1-mire imprimer [--cote 70] [--sortie ~/mire_origine.pdf]   la mire « origine » à imprimer (A4 paysage)
+#   g1-mire imprimer --lieu L [--salle ID] [--sortie F.pdf]      les mires des points d'un lieu (A4, taille réelle)
+#   g1-mire mires --lieu L                                       la liste des mires d'un lieu
 #   g1-mire voir [--camera poitrine|tete|N] --cote <mm mesurés>    où est le robot (rien ne bouge)
 #   g1-mire aller --distance 1.0 --cote <mm> [--armer]            se placer devant elle (à blanc sans --armer)
 # Python du projet (.venv-projet : OpenCV 4.11 avec ArUco) avec ROS 2 et le SDK Python d'Unitree.

@@ -71,7 +71,8 @@ def test_nuage_et_reperes_du_demo(atelier_carte3d, firefox):
     assert e["salles"] == 6 and e["principal"] == "accueil" and e["noeuds"] == 13 and e["zones"] == 2
     assert e["coupe"] == 2.2 and e["vue"] == "iso" and e["outil"] == "naviguer"
     assert set(e["calques"]) == {"nuage", "carte2d", "monde", "points", "itineraires", "zones", "robot", "pietons",
-                                 "trajet"} and all(e["calques"].values())
+                                 "trajet", "mires"} and all(e["calques"].values())
+    assert e["mires"] == []          # vague 7 : le demo n'a pas de mire
     # étiquettes HTML : textContent, une par salle ; l'accueil en étoile ; la légende des hauteurs
     noms = firefox.js("return Array.from(document.querySelectorAll('.carte3d-etiquette[data-salle]'))"
                       ".map((x) => [x.getAttribute('data-salle'), x.textContent, x.classList.contains('principal')])")
@@ -707,7 +708,7 @@ def test_un_repere_ne_bouge_que_si_un_ecran_le_modifie(atelier_carte3d, firefox)
     _ouvrir(firefox, atelier_carte3d)
     firefox.js("window.selections = []; window.carte3d.surSelection((e) => window.selections.push(e));")
     _cadrer(firefox, {"xmin": 6, "ymin": 4, "xmax": 24, "ymax": 15}, vue="iso")
-    assert firefox.js("return window.carte3d.etat().modifiables") == {"salle": True, "noeud": False}
+    assert firefox.js("return window.carte3d.etat().modifiables") == {"salle": True, "noeud": False, "mire": False}
     # un nœud (couloir_sud_1, en (11 ; 7)) : glissé, il ne bouge pas, la vue tourne ; un clic le choisit
     noeud = firefox.js("return window.carte3d.positionRepere('noeud', 'couloir_sud_1')")
     c0 = firefox.js("return window.carte3d.etat().camera")
@@ -721,7 +722,7 @@ def test_un_repere_ne_bouge_que_si_un_ecran_le_modifie(atelier_carte3d, firefox)
     assert firefox.js("return window.selections[window.selections.length - 1]") == {"genre": "noeud", "id": "couloir_sud_1"}
     # plus aucun écran : une salle ne se glisse plus (la vue tourne), pas de poignée ; un clic la choisit
     firefox.js("window.edition3d.detruire()")
-    assert firefox.js("return window.carte3d.etat().modifiables") == {"salle": False, "noeud": False}
+    assert firefox.js("return window.carte3d.etat().modifiables") == {"salle": False, "noeud": False, "mire": False}
     _cadrer(firefox, {"xmin": 14, "ymin": 9, "xmax": 28, "ymax": 17}, vue="iso")
     base = firefox.js("return window.carte3d.positionRepere('salle', 'b204')")
     cliquer(firefox, (base["x"], base["y"]))
@@ -734,7 +735,7 @@ def test_un_repere_ne_bouge_que_si_un_ecran_le_modifie(atelier_carte3d, firefox)
         firefox.js("return window.carte3d.versEcran(21, 13, 0)"), abs=0.5)
     # un écran qui écoute mais n'accepte rien : la salle suit le glissé, puis revient à (21 ; 13)
     firefox.js("window.recues = []; window.carte3d.surPose((e) => window.recues.push(e));")
-    assert firefox.js("return window.carte3d.etat().modifiables") == {"salle": True, "noeud": True}
+    assert firefox.js("return window.carte3d.etat().modifiables") == {"salle": True, "noeud": True, "mire": True}
     _cadrer(firefox, {"xmin": 14, "ymin": 9, "xmax": 28, "ymax": 17}, vue="dessus")
     _glisser_sol(firefox, [(21.0, 13.0), (20.5, 12.5), (20.0, 12.0)])
     recues = firefox.js("return window.recues")
@@ -796,7 +797,7 @@ def test_glisser_un_noeud_ses_couloirs_suivent(atelier_carte3d, firefox):
         }, {genres: ['noeud']});
         fin(true);
       });""")
-    assert firefox.js("return window.carte3d.etat().modifiables") == {"salle": True, "noeud": True}
+    assert firefox.js("return window.carte3d.etat().modifiables") == {"salle": True, "noeud": True, "mire": False}
     _cadrer(firefox, {"xmin": 6, "ymin": 4, "xmax": 16, "ymax": 10})
 
     def bouts(couloirs):
@@ -868,4 +869,104 @@ def test_apercu_bulle_de_consigne_et_couleur_du_sol(atelier_carte3d, firefox):
     pastille = firefox.js("const p = document.querySelector('[data-role=carte3d-legende] .carte3d-sol');"
                           "return p ? getComputedStyle(p).backgroundColor : null")
     assert pastille and pastille not in ("rgba(0, 0, 0, 0)", "transparent"), pastille
+    _sans_erreur(firefox)
+
+
+# ---------------------------------------------------------------- vague 7 : les mires ArUco des points (agent ArUco)
+
+def test_mires_calque_outil_point_lie_et_annuler(atelier_carte3d, firefox):
+    """Les mires de afficherSalles : au sol (libre), au sol liée à 0 m (fantôme de l'arrêt), au mur à 40 cm ; leurs
+    étiquettes « n° N », leurs traits ; l'outil « mire » : glisser la mire, tourner sa poignée, poser sur le sol ; le
+    point lié suit sa mire pendant le geste ; Échap annule ; sans écran qui accepte, la mire revient ; le calque."""
+    _ouvrir(firefox, atelier_carte3d)
+    firefox.js("""
+      window.sallesMires = [
+        {id: 'b204', nom: 'Salle B204', etage: 'rdc', pose: {x: 21, y: 13, theta: 1.5708},
+         mire: {numero: 0, montage: 'sol', pose: {x: 21, y: 13.8, theta: 1.5708}, arret: 'libre'}},
+        {id: 'cdi', nom: 'CDI', etage: 'rdc', pose: {x: 23, y: 7, theta: -1.5708},
+         mire: {numero: 1, montage: 'sol', pose: {x: 23, y: 6.2, theta: -1.5708}, arret: 'lie', distance_m: 0}},
+        {id: 'infirmerie', nom: 'Infirmerie', etage: 'rdc', pose: {x: 15, y: 7, theta: -1.5708},
+         mire: {numero: 2, montage: 'mur', pose: {x: 15, y: 5.58, theta: 1.5708}, hauteur_m: 0.4, arret: 'libre'}},
+        {id: 'accueil', nom: 'Accueil', etage: 'rdc', pose: {x: 2.5, y: 10, theta: 0}, etiquettes: ['principal']}];
+      window.carte3d.afficherSalles(window.sallesMires, 'accueil');""")
+    mires = {m["salle"]: m for m in firefox.js("return window.carte3d.etat().mires")}
+    assert set(mires) == {"b204", "cdi", "infirmerie"}
+    assert mires["b204"]["trait"] and mires["b204"]["fantome"] is None and mires["b204"]["montage"] == "sol"
+    assert mires["cdi"]["fantome"] == {"x": 23.0, "y": 6.2, "theta": pytest.approx(-1.5708, abs=1e-4)}
+    assert mires["infirmerie"]["montage"] == "mur" and mires["infirmerie"]["hauteur"] == pytest.approx(0.4)
+    assert firefox.js("return Array.from(document.querySelectorAll('.carte3d-etiquette[data-mire]')).map("
+                      "(e) => e.getAttribute('data-mire') + ':' + e.textContent).sort()") == [
+        "b204:n° 0", "cdi:n° 1", "infirmerie:n° 2"]
+    # une mire au mur se vise à sa hauteur
+    _cadrer(firefox, {"xmin": 12, "ymin": 4, "xmax": 25, "ymax": 15}, vue="iso")
+    haut = firefox.js("return window.carte3d.positionRepere('mire', 'infirmerie', 'centre')")
+    assert haut == pytest.approx(firefox.js("return window.carte3d.versEcran(15, 5.58, 0.4)"), abs=0.5)
+    _capturer(firefox, "mires_iso")
+    # un écran qui accepte les poses des mires (et recalcule le point lié, comme l'écran Salles)
+    firefox.js("""
+      window.posesMires = [];
+      window.desabonnerMires = window.carte3d.surPose((e) => {
+        window.posesMires.push(e);
+        if (!e.fini || e.annule) return;
+        const s = window.sallesMires.find((x) => x.id === e.id);
+        s.mire.pose = {x: e.x, y: e.y, theta: e.theta};
+        window.carte3d.afficherSalles(window.sallesMires, 'accueil');
+      }, {genres: ['mire']});""")
+    assert firefox.js("return window.carte3d.etat().modifiables.mire") is True
+    _cadrer(firefox, {"xmin": 20, "ymin": 4.5, "xmax": 26, "ymax": 9.5})
+    firefox.js("window.carte3d.outil('mire', {id: 'cdi'})")
+    assert firefox.js("return window.carte3d.etat().outil") == "mire"
+    # glisser la mire du CDI : pendant le geste, le point lié la suit
+    p0 = vers_ecran(firefox, 23.0, 6.2)
+    p1 = vers_ecran(firefox, 23.5, 6.2)
+    firefox.js("window.suivi = []; window.carte3d.surPose((e) => { if (!e.fini && e.genre === 'mire') window.suivi.push("
+               "window.carte3d.positionRepere('salle', 'cdi')); });")
+    glisser(firefox, [p0, ((p0[0] + p1[0]) / 2, p0[1]), p1])
+    time.sleep(0.2)
+    m = next(x for x in firefox.js("return window.carte3d.etat().mires") if x["salle"] == "cdi")
+    assert math.dist((m["x"], m["y"]), (23.5, 6.2)) <= 0.03
+    assert firefox.js("return window.suivi.length") >= 1
+    fin = firefox.js("return window.posesMires[window.posesMires.length - 1]")
+    assert fin["fini"] and fin["genre"] == "mire" and fin["id"] == "cdi" and fin["geste"] == "deplacer"
+    # tourner par la poignée (bout de la flèche, 0,6 m devant), de -90° à 0°
+    q = firefox.js("return window.carte3d.positionRepere('mire', 'cdi', 'poignee')")
+    glisser(firefox, [(q["x"], q["y"]), vers_ecran(firefox, 23.9, 5.9), vers_ecran(firefox, 24.2, 6.2)])
+    time.sleep(0.2)
+    m = next(x for x in firefox.js("return window.carte3d.etat().mires") if x["salle"] == "cdi")
+    assert abs(m["theta"]) < 1e-3, m
+    # poser : un appui sur le sol ailleurs y met le centre de la mire (accroché à 5 cm)
+    _glisser_sol(firefox, [(24.02, 7.98), (24.02, 7.98)])
+    m = next(x for x in firefox.js("return window.carte3d.etat().mires") if x["salle"] == "cdi")
+    assert (m["x"], m["y"]) == (24.0, 8.0)
+    # Échap pendant un glissé : la mire revient, annule reçu
+    a = vers_ecran(firefox, 24.0, 8.0)
+    b = vers_ecran(firefox, 24.6, 8.4)
+    from .test_carte3d_communs import actions, origine_toile
+    ox, oy = origine_toile(firefox)
+    firefox.js("window.carte3d.etat(); document.querySelector('.carte3d').focus();")
+    actions(firefox, [
+        {"type": "pointer", "id": "souris", "parameters": {"pointerType": "mouse"}, "actions": [
+            {"type": "pointerMove", "duration": 0, "x": int(ox + a[0]), "y": int(oy + a[1]), "origin": "viewport"},
+            {"type": "pointerDown", "button": 0},
+            {"type": "pointerMove", "duration": 100, "x": int(ox + b[0]), "y": int(oy + b[1]), "origin": "viewport"},
+            {"type": "pause", "duration": 100}, {"type": "pause", "duration": 100},
+            {"type": "pointerUp", "button": 0}]},
+        {"type": "key", "id": "clavier", "actions": [
+            {"type": "pause", "duration": 0}, {"type": "pause", "duration": 0}, {"type": "pause", "duration": 100},
+            {"type": "keyDown", "value": ""}, {"type": "keyUp", "value": ""}, {"type": "pause", "duration": 0}]}])
+    time.sleep(0.2)
+    m = next(x for x in firefox.js("return window.carte3d.etat().mires") if x["salle"] == "cdi")
+    assert (m["x"], m["y"]) == (24.0, 8.0)
+    assert any(e.get("annule") for e in firefox.js("return window.posesMires"))
+    # sans écran qui accepte : la mire glissée revient à sa place
+    firefox.js("window.desabonnerMires(); window.carte3d.surPose(() => {}, {genres: ['mire']});"
+               "window.carte3d.outil('mire', {id: 'b204'});")
+    _cadrer(firefox, {"xmin": 18, "ymin": 11, "xmax": 24, "ymax": 16})
+    _glisser_sol(firefox, [(21.0, 13.8), (21.5, 14.0), (22.0, 14.2)])
+    m = next(x for x in firefox.js("return window.carte3d.etat().mires") if x["salle"] == "b204")
+    assert (m["x"], m["y"]) == (21.0, 13.8)
+    # le calque « mires » cache les mires et leurs étiquettes
+    firefox.js("window.carte3d.calque('mires', false)")
+    assert firefox.js("return Array.from(document.querySelectorAll('.carte3d-etiquette[data-mire]')).every((e) => e.hidden)")
+    firefox.js("window.carte3d.calque('mires', true)")
     _sans_erreur(firefox)

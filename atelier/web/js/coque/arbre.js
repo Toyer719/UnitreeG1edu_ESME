@@ -7,10 +7,13 @@
 // Repères : [data-role=arbre] ; chaque nœud porte data-noeud="<genre>:<id>" (lieu:demo, etage:rdc,
 // carte:rdc, monde:rdc, salle:b204, noeud:c1, couloir:3, zone:interdite:0, scan:2026-10-27_14h22,
 // equipe:camera) ; [data-alerte] sur les nœuds cités par GET /api/lieux/{id}/verification.
+// Vague 7 (section 14.7 du plan, agent ArUco) : sous chaque point qui en a une, « Mire n° 5 »
+// (data-noeud="mire:<salle>") ; un clic choisit le point et ouvre son bloc « Mire ArUco » (demanderBlocMire).
 
 import { api, urlEtage, urlLieu } from '../api.js';
 import { sallesDansLOrdre } from '../carte3d/geometrie3d.js';
 import { icone } from './icones.js';
+import { demanderBlocMire } from '../mires/mires.js';
 
 function el(balise, classe, texte) {
   const e = document.createElement(balise);
@@ -139,14 +142,20 @@ export function construireArbre(element, options) {
       if (!cle) ligne.addEventListener('click', basculer);
     }
     if (cle) {
-      ligne.addEventListener('click', () => {
+      // plus.choix : ce que le clic choisit, s'il diffère du nœud (la mire d'un point : le point) ; plus.avant :
+      // appelé juste avant
+      const choixDe = () => {
         const [genre] = cle.split(':');
+        return plus.choix || { genre: genre, id: cle.slice(genre.length + 1) };
+      };
+      ligne.addEventListener('click', () => {
         marquer(cle);
-        if (options.surChoix) options.surChoix({ genre: genre, id: cle.slice(genre.length + 1) });
+        if (plus.avant) plus.avant();
+        if (options.surChoix) options.surChoix(choixDe());
       });
       ligne.addEventListener('dblclick', () => {
-        const [genre] = cle.split(':');
-        if (options.surDoubleClic) options.surDoubleClic({ genre: genre, id: cle.slice(genre.length + 1) });
+        if (plus.avant) plus.avant();
+        if (options.surDoubleClic) options.surDoubleClic(choixDe());
       });
       if (cle === choix) ligne.setAttribute('aria-selected', 'true');
     }
@@ -236,6 +245,17 @@ export function construireArbre(element, options) {
           niveau: 3, couleur: s === p ? 'accueil' : 'salle', alertes: alertes[s.id], note: s === p ? 'accueil' : '',
           numero: x.numero, titre: s.nom + (s === p ? ' (accueil)' : ' (épingle ' + x.numero + ')') + ' — id ' + s.id,
         });
+        // vague 7 : la mire du point
+        if (s.mire && s.mire.numero !== undefined) {
+          const mur = s.mire.montage === 'mur';
+          noeud(dansPoints, 'mire:' + s.id, 'Mire n° ' + s.mire.numero, 'mire', {
+            niveau: 4, couleur: 'mire', note: mur ? 'au mur' : 'au sol',
+            alertes: (alertes[s.id] || []).filter((m) => m.indexOf('mire n° ') >= 0),
+            titre: 'Mire ArUco n° ' + s.mire.numero + ' de « ' + s.nom + ' » (' + (mur ? 'au mur' : 'au sol')
+              + ') : un clic ouvre son bloc dans le panneau du point',
+            choix: { genre: 'salle', id: s.id }, avant: () => demanderBlocMire(s.id),
+          });
+        }
       });
       // itinéraires
       const noeuds = Object.keys(itin.noeuds || {}).filter((k) => itin.noeuds[k].etage === e.id);

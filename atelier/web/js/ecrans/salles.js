@@ -12,8 +12,13 @@
 // visite. « Faire de cette salle l'accueil » déplace l'étiquette ; l'accueil ne se supprime pas sans en
 // avoir choisi un autre.
 //
-// Vague 7 (section 14 du plan) : les commandes « mire » et « imprimer-mires » vont à js/mires/mires.js (agent ArUco),
-// qui ajoute aussi le bloc « Mire ArUco » au panneau d'un point.
+// Vague 7 (section 14 du plan, agent ArUco) : les commandes « mire » et « imprimer-mires » vont à js/mires/mires.js,
+// qui ajoute aussi le bloc « Mire ArUco » au panneau d'un point (panneauMire). La mire d'un point est dans son champ
+// « mire » : elle se dessine dans la carte 3D (afficherSalles) et sur le plan 2D (un petit carré orienté, son numéro,
+// un trait pointillé vers le point) ; l'outil « mire » (Placer › Mire ArUco) la déplace et la tourne dans les deux
+// vues : un appui sur le sol y pose son centre, un glissé règle sa flèche ; glisser la mire la déplace, sa poignée la
+// tourne (aussi sans l'outil, pour le point choisi). Un point dont l'arrêt est lié à sa mire suit la mire : sa pose
+// n'est plus modifiable à la main (champs x, y, orientation en lecture seule, épingle immobile).
 
 import { api, urlLieu } from '../api.js';
 import { sallesDansLOrdre } from '../carte3d/geometrie3d.js';
@@ -24,7 +29,8 @@ import * as G from '../geometrie.js';
 import { Historique } from '../historique.js';
 import { afficherErreur, afficherMessage, afficherRapport } from '../messages.js';
 import { creerPlan, iconeOrientee, ll, suivrePointeur } from '../plan.js';
-import { commandeMire } from '../mires/mires.js';
+import { appliquerArretLie, commandeMire, demanderBlocMire, iconeMire2D, mireComplete, oublierMires, panneauMire,
+  poseArriveeLiee, poseArretLiee } from '../mires/mires.js';
 
 const L = window.L;
 const PAS = 0.05;      // m : les salles s'accrochent aux 5 cm
@@ -35,7 +41,17 @@ const AIDES = {
   choisir: 'Cliquez sur un point pour le modifier ; glissez-le pour le déplacer, sa poignée pour le tourner.',
   salle: 'Cliquez sur le sol devant la porte, puis tirez vers la salle.',
   accueil: 'Cliquez là où le robot attend les visiteurs, puis tirez dans le sens où il regarde.',
+  mire: 'Glissez la mire pour la déplacer, sa poignée blanche pour la tourner ; ou cliquez sur le sol pour l\'y poser, '
+    + 'puis tirez dans le sens de sa flèche (le sens du robot). Échap : fini.',
 };
+const LONGUEUR_POIGNEE_MIRE = 0.6;    // m : la poignée de rotation d'une mire, au bout de sa flèche (comme en 3D)
+const MESSAGE_POINT_LIE = 'Ce point suit sa mire (« Le robot s\'arrête par rapport à la mire ») : déplacez la mire, '
+  + 'ou choisissez « Le point garde sa place » dans son bloc Mire ArUco.';
+
+// Un point dont l'arrêt est lié à sa mire (sa pose se déduit de la mire)
+export function pointLie(s) {
+  return !!(s && s.mire && mireComplete(s.mire).arret === 'lie');
+}
 
 // ---------------------------------------------------------------- point principal (partagé avec Simulation et Monde)
 
@@ -85,7 +101,7 @@ export function ouvrir(racine, options) {
   const etage = contexte.etage;
   const carte3d = ecran.carte3d;
   const etat = { salles: [], choisi: null, outil: 'choisir', modifie: false, trace: null, idsAuto: new Set(),
-    geste: null, charge: false, ferme: false };
+    geste: null, charge: false, ferme: false, blocMire: null };
   const hist = new Historique();
   const desabonner = [];
 
@@ -93,6 +109,7 @@ export function ouvrir(racine, options) {
   const plan = creerPlan(ecran.vue.querySelector('[data-role=plan]'));
   const carte = plan.carte;
   const calque = L.layerGroup().addTo(carte);
+  const calqueMires = L.layerGroup().addTo(carte);      // vague 7 : les mires des points
   const calqueTrace = L.layerGroup().addTo(carte);
   let panneau = null;
 
@@ -212,7 +229,7 @@ export function ouvrir(racine, options) {
       const m = L.marker(ll(s.pose.x, s.pose.y), {
         icon: estPrincipale ? iconePrincipal(s.pose.theta, choisie ? 'choisi' : '')
           : iconeOrientee('salle' + (choisie ? ' choisi' : ''), s.pose.theta),
-        draggable: etat.outil === 'choisir', keyboard: false,
+        draggable: etat.outil === 'choisir' && !pointLie(s), keyboard: false,
         title: estPrincipale ? s.nom + ' (point principal)' : s.nom,
         zIndexOffset: estPrincipale ? 500 : 0,
       });
@@ -227,8 +244,79 @@ export function ouvrir(racine, options) {
         });
       });
       m.addTo(calque);
-      // la flèche de l'accueil se tourne toujours ; celle d'une autre salle, une fois choisie
-      if (etat.outil === 'choisir' && (choisie || estPrincipale)) poigneeOrientation(s, m, estPrincipale);
+      // la flèche de l'accueil se tourne toujours ; celle d'une autre salle, une fois choisie (pas un point lié)
+      if (etat.outil === 'choisir' && (choisie || estPrincipale) && !pointLie(s)) poigneeOrientation(s, m, estPrincipale);
+    });
+    dessinerMires();
+  }
+
+  // ------------------------------------------------------------ mires (vague 7)
+
+  // Change la mire d'une salle (et la pose d'un point lié), avec l'historique
+  function poserMire(s, x, y, theta) {
+    modifier(() => {
+      s.mire.pose = { x: G.arrondir(x, 3), y: G.arrondir(y, 3), theta: G.arrondir(G.normaliserAngle(theta), 4) };
+      if (pointLie(s)) s.pose = poseArriveeLiee(s.mire);
+    });
+  }
+
+  // Sur le plan 2D : chaque mire (carré orienté, numéro), son trait vers le point, le fantôme de l'arrêt lié ; la mire
+  // du point choisi a sa poignée de rotation (outil « choisir » ou « mire »)
+  function dessinerMires() {
+    calqueMires.clearLayers();
+    sallesEtage().forEach((s) => {
+      if (!s.mire || !s.mire.pose) return;
+      const mire = mireComplete(s.mire);
+      const choisie = s.id === etat.choisi;
+      const q = mire.pose;
+      L.polyline([ll(q.x, q.y), ll(s.pose.x, s.pose.y)], { className: 'trait-mire', interactive: false }).addTo(calqueMires);
+      if (mire.arret === 'lie') {
+        const a = poseArretLiee(mire);
+        if (Math.hypot(a.x - s.pose.x, a.y - s.pose.y) > 0.01) {
+          L.marker(ll(a.x, a.y), { icon: iconeOrientee('fantome-arret', a.theta), interactive: false, keyboard: false })
+            .addTo(calqueMires);
+        }
+      }
+      const deplacable = etat.outil === 'choisir' || (etat.outil === 'mire' && choisie);
+      const m = L.marker(ll(q.x, q.y), { icon: iconeMire2D(mire, choisie ? 'choisi' : ''), draggable: deplacable,
+        keyboard: false, zIndexOffset: 300, title: 'Mire n° ' + mire.numero + ' de « ' + s.nom + ' »' });
+      m.on('click', () => {
+        demanderBlocMire(s.id);
+        choisir(s.id, true);
+      });
+      m.on('dragstart', () => { etat.choisi = s.id; });
+      m.on('dragend', () => {
+        const p = m.getLatLng();
+        poserMire(s, G.accrocher(p.lng, PAS), G.accrocher(p.lat, PAS), Number(s.mire.pose.theta));
+      });
+      m.addTo(calqueMires);
+      const el = m.getElement();
+      if (el) el.setAttribute('data-mire', s.id);
+      if (choisie && deplacable) {
+        const t = Number(q.theta);
+        const r = LONGUEUR_POIGNEE_MIRE;
+        const poignee = L.marker(ll(q.x + r * Math.cos(t), q.y + r * Math.sin(t)), {
+          icon: L.divIcon({ className: 'poignee poignee-mire', iconSize: [18, 18], iconAnchor: [9, 9] }),
+          draggable: true, keyboard: false, zIndexOffset: 400, title: 'Glisser pour tourner la mire (sa flèche)' });
+        const ligne = L.polyline([ll(q.x, q.y), poignee.getLatLng()], { className: 'ligne-poignee ligne-poignee-mire',
+          interactive: false });
+        poignee.on('drag', () => {
+          const p = poignee.getLatLng();
+          ligne.setLatLngs([ll(q.x, q.y), p]);
+          const theta = G.accrocherAngle(Math.atan2(p.lat - q.y, p.lng - q.x), PAS_ANGLE);
+          m.setIcon(iconeMire2D(Object.assign({}, mire, { pose: { x: q.x, y: q.y, theta: theta } }), 'choisi'));
+          const e2 = m.getElement();
+          if (e2) e2.setAttribute('data-mire', s.id);
+        });
+        poignee.on('dragend', () => {
+          const p = poignee.getLatLng();
+          poserMire(s, q.x, q.y, G.accrocherAngle(Math.atan2(p.lat - q.y, p.lng - q.x), PAS_ANGLE));
+        });
+        ligne.addTo(calqueMires);
+        poignee.addTo(calqueMires);
+        const ep = poignee.getElement();
+        if (ep) ep.setAttribute('data-role', 'poignee-mire');
+      }
     });
   }
 
@@ -236,12 +324,32 @@ export function ouvrir(racine, options) {
     calqueTrace.clearLayers();
     const t = etat.trace;
     if (!t) return;
+    if (t.mire) {
+      const s = salle(t.mire);
+      if (s && s.mire) {
+        L.marker(ll(t.x, t.y), { icon: iconeMire2D(Object.assign({}, s.mire, { pose: { x: t.x, y: t.y, theta: t.theta } }),
+          'trace'), interactive: false }).addTo(calqueTrace);
+      }
+      return;
+    }
     const icone = t.accueil ? iconePrincipal(t.theta, 'trace') : iconeOrientee('salle trace', t.theta);
     L.marker(ll(t.x, t.y), { icon: icone, interactive: false }).addTo(calqueTrace);
   }
 
   const arreterPointeur = suivrePointeur(plan, {
-    debut: (p) => {
+    debut: (p, e) => {
+      if (etat.outil === 'mire') {
+        // outil « mire » : un appui sur le sol pose la mire du point choisi (sauf sur la mire ou sa poignée, qui se
+        // glissent)
+        const s = salle(etat.choisi);
+        if (!s || !s.mire || (e && e.target && e.target.closest && e.target.closest('.leaflet-marker-icon'))) {
+          return false;
+        }
+        const q = G.accrocherPoint(p, PAS);
+        etat.trace = { x: q[0], y: q[1], theta: Number(s.mire.pose.theta), mire: s.id };
+        dessinerTrace();
+        return true;
+      }
       if (etat.outil !== 'salle' && etat.outil !== 'accueil') return false;
       const q = G.accrocherPoint(p, PAS);
       const p0 = principale();
@@ -261,6 +369,11 @@ export function ouvrir(racine, options) {
       etat.trace = null;
       dessinerTrace();
       if (!t) return;
+      if (t.mire) {
+        const s = salle(t.mire);
+        if (s && s.mire) poserMire(s, t.x, t.y, t.theta);
+        return;
+      }
       if (t.accueil) {
         modifier(() => { etat.choisi = poserAccueil(t.x, t.y, t.theta).id; });
       } else {
@@ -278,8 +391,10 @@ export function ouvrir(racine, options) {
     if (!carte3d) return;
     const p = principale();
     carte3d.afficherSalles(etat.salles, p ? p.id : null);
-    // la même salle choisie dans la vue 3D et dans le panneau (aucune : plus d'anneau ni de poignée)
-    carte3d.choisir(etat.choisi ? 'salle' : null, etat.choisi || null);
+    // la même salle choisie dans la vue 3D et dans le panneau (aucune : plus d'anneau ni de poignée) ; avec l'outil
+    // « mire », c'est sa mire qui est choisie (son anneau et sa poignée de rotation)
+    carte3d.choisir(etat.choisi ? (etat.outil === 'mire' || etat.surLaMire ? 'mire' : 'salle') : null,
+      etat.choisi || null);
   }
 
   // surPose de la carte 3D : {outil, genre, id, x, y, theta, fini, geste, annule}
@@ -294,6 +409,17 @@ export function ouvrir(racine, options) {
       return;
     }
     if (!etat.geste) etat.geste = { avant: copie(etat.salles), id: e.id || null };
+    // un point lié à sa mire ne se déplace pas à la main : il suit sa mire
+    const vise = e.outil === 'accueil' ? principale() : (e.id ? salle(e.id) : null);
+    if (vise && pointLie(vise)) {
+      if (e.fini) {
+        etat.salles = etat.geste.avant;
+        etat.geste = null;
+        rafraichir();
+        coque.message(MESSAGE_POINT_LIE, 'info');
+      }
+      return;
+    }
     let s = null;
     if (e.outil === 'accueil') {
       s = poserAccueil(e.x, e.y, e.theta === null || e.theta === undefined ? (principale() ? principale().pose.theta : 0) : e.theta);
@@ -331,14 +457,49 @@ export function ouvrir(racine, options) {
     }
   }
 
+  // surPose de la carte 3D pour une mire (vague 7) : {outil, genre: 'mire', id: <salle>, x, y, theta, fini, annule}
+  function recevoirPoseMire(e) {
+    if (!e || e.genre !== 'mire' || etat.ferme) return;
+    if (e.annule) {
+      if (etat.geste) {
+        etat.salles = etat.geste.avant;
+        etat.geste = null;
+        rafraichir();
+      }
+      return;
+    }
+    const s = salle(e.id);
+    if (!s || !s.mire) return;
+    if (!etat.geste) etat.geste = { avant: copie(etat.salles), id: s.id };
+    const theta = e.theta === null || e.theta === undefined ? Number(s.mire.pose.theta) : e.theta;
+    s.mire.pose = { x: G.arrondir(e.x, 3), y: G.arrondir(e.y, 3), theta: G.arrondir(G.normaliserAngle(theta), 4) };
+    if (pointLie(s)) s.pose = poseArriveeLiee(s.mire);
+    etat.choisi = s.id;
+    etat.surLaMire = true;
+    if (e.fini) {
+      hist.noter(etat.geste.avant);
+      etat.geste = null;
+      etat.modifie = true;
+      rafraichir();
+    } else {
+      // pendant le geste : le plan 2D et le panneau suivent sans tout redessiner
+      dessiner();
+      majChampsPose(s);
+      if (etat.blocMire) etat.blocMire.rafraichir(s);
+    }
+  }
+
   if (carte3d) {
-    // seulement les salles : un nœud d'itinéraire ne se glisse pas depuis cet écran
+    // seulement les salles et leurs mires : un nœud d'itinéraire ne se glisse pas depuis cet écran
     desabonner.push(carte3d.surPose(recevoirPose, { genres: ['salle'] }));
+    desabonner.push(carte3d.surPose(recevoirPoseMire, { genres: ['mire'] }));
   }
 
   // ------------------------------------------------------------ outils
 
   function choisirOutil(id) {
+    // l'outil « mire » va avec la mire du point choisi
+    if (id === 'mire' && !(salle(etat.choisi) && salle(etat.choisi).mire)) id = 'choisir';
     etat.outil = id;
     plan.cadre.classList.toggle('dessin', id !== 'choisir');
     if (id === 'choisir') carte.dragging.enable();
@@ -346,7 +507,9 @@ export function ouvrir(racine, options) {
     if (carte3d) {
       if (id === 'salle') carte3d.outil('salle', { id: null });
       else if (id === 'accueil') carte3d.outil('accueil', { id: principale() ? principale().id : null });
+      else if (id === 'mire') carte3d.outil('mire', { id: etat.choisi });
       else carte3d.outil('naviguer');
+      carte3d.choisir(etat.choisi ? (id === 'mire' || etat.surLaMire ? 'mire' : 'salle') : null, etat.choisi || null);
     }
     coque.activer(id === 'choisir' ? null : id);
     coque.aide(AIDES[id]);
@@ -354,10 +517,17 @@ export function ouvrir(racine, options) {
     majPanneau();
   }
 
-  function choisir(id) {
+  // surLaMire : on a cliqué la mire du point (carte 3D, plan 2D, arbre) : c'est elle qui est choisie dans la vue 3D
+  function choisir(id, surLaMire) {
     etat.choisi = id;
-    if (carte3d) carte3d.choisir('salle', id);
+    etat.surLaMire = !!(surLaMire && salle(id) && salle(id).mire);
+    if (carte3d) carte3d.choisir(id && (etat.outil === 'mire' || etat.surLaMire) ? 'mire' : 'salle', id);
     coque.choisirDansArbre(id ? 'salle' : null, id);
+    // l'outil « mire » suit le point choisi (s'il a une mire)
+    if (etat.outil === 'mire') {
+      choisirOutil('mire');
+      return;
+    }
     rafraichir();
   }
 
@@ -389,12 +559,23 @@ export function ouvrir(racine, options) {
     ecrireChamp('theta', G.degres(s.pose.theta), 1);
   }
 
+  // Les outils donnés à js/mires/mires.js (commandes et bloc « Mire ArUco »)
+  function outilsMire() {
+    return { lieu: lieu, choisi: etat.choisi, coque: coque, carte3d: carte3d, salles: etat.salles,
+      modifier: (f) => modifier(f), outil: etat.outil, choisirOutil: choisirOutil, modifie: () => etat.modifie,
+      enregistrer: enregistrer, vue: () => coque.vue() };
+  }
+
   function actionsEdition() {
     return { modifie: () => etat.modifie, enregistrer: enregistrer, annuler: abandonner };
   }
 
   function majPanneau() {
     if (etat.ferme) return;
+    if (etat.blocMire) {
+      etat.blocMire.detruire();
+      etat.blocMire = null;
+    }
     const s = salle(etat.choisi);
     const p = principale();
     const titre = s ? (s === p ? 'Accueil' : 'Salle') : 'Points de l\'étage';
@@ -438,6 +619,14 @@ export function ouvrir(racine, options) {
         (v) => modifier(() => { s.pose.theta = G.arrondir(G.normaliserAngle(G.radians(v)), 4); }));
       champsPose.theta.parentNode.setAttribute('data-champ', 'orientation');
       champsPose.theta.title = '0° : vers l\'est (la droite du plan), 90° : vers le nord (le haut).';
+      if (pointLie(s)) {
+        // la pose d'un point lié se déduit de sa mire
+        [champsPose.x, champsPose.y, champsPose.theta].forEach((c) => {
+          c.readOnly = true;
+          c.title = MESSAGE_POINT_LIE;
+        });
+        pose.classList.add('champs-pose-lies');
+      }
       z.appendChild(pose);
       const actions = F.el('div', 'formulaire-ligne');
       if (!estPrincipale) {
@@ -447,6 +636,13 @@ export function ouvrir(racine, options) {
       F.bouton(actions, 'Supprimer', () => supprimer(s), 'bouton bouton-danger').setAttribute('data-role', 'supprimer-salle');
       F.bouton(actions, 'Fermer', () => choisir(null), 'bouton bouton-discret');
       z.appendChild(actions);
+      // vague 7 : le bloc « Mire ArUco » (js/mires/mires.js)
+      try {
+        etat.blocMire = panneauMire(z, s, outilsMire());
+      } catch (err) {
+        console.error(err);
+        etat.blocMire = null;
+      }
       const avance = blocAvance(z, 'Avancé');
       const figee = estPrincipale || s.id === ID_PRINCIPAL_IMPLICITE;
       const champId = F.champTexte(avance, 'Identifiant', s.id, (v) => {
@@ -514,8 +710,11 @@ export function ouvrir(racine, options) {
 
   async function enregistrer() {
     try {
+      // vague 7 : un point lié à sa mire est écrit avec la pose qui s'en déduit (son nœud suit)
+      etat.salles = etat.salles.map((s) => (pointLie(s) ? appliquerArretLie(s) : s));
       const r = await api.ecrire(urlLieu(lieu) + '/salles?synchroniser=true', etat.salles);
       etat.modifie = false;
+      oublierMires();
       // les fichiers mis à jour en plus, dits avec des mots (itineraires.yaml : les itinéraires, lieu.yaml…)
       const NOMS_FICHIERS = { 'itineraires.yaml': 'les itinéraires', 'lieu.yaml': 'la fiche du lieu' };
       const autres = r.enregistre.filter((f) => f !== 'salles.yaml').map((f) => NOMS_FICHIERS[f] || 'le départ du robot');
@@ -587,6 +786,11 @@ export function ouvrir(racine, options) {
     etat.outilDemande = null;
     choisirOutil(outil);
     rafraichir();
+    if (etat.commandeDemandee) {
+      const nom = etat.commandeDemandee;
+      etat.commandeDemandee = null;
+      commandeMire(nom, outilsMire());
+    }
   }
 
   function commande(nom) {
@@ -598,7 +802,11 @@ export function ouvrir(racine, options) {
       choisirOutil(etat.outil === nom ? 'choisir' : nom);
     } else if (nom === 'mire' || nom === 'imprimer-mires') {
       // vague 7 (section 14.7) : la mire ArUco du point choisi, et le PDF des mires du lieu (agent ArUco)
-      commandeMire(nom, { lieu: lieu, choisi: etat.choisi, coque: coque, carte3d: carte3d, salles: etat.salles });
+      if (!etat.charge) {
+        etat.commandeDemandee = nom;
+        return;
+      }
+      commandeMire(nom, outilsMire());
     }
   }
 
@@ -615,8 +823,14 @@ export function ouvrir(racine, options) {
     peutRefaire: () => hist.peutRefaire,
     commande: commande,
     selectionner: (genre, id) => {
+      const surLaMire = genre === 'mire';
+      if (surLaMire) {
+        // un clic sur la mire en 3D : le point, et son bloc « Mire ArUco »
+        demanderBlocMire(id);
+        genre = 'salle';
+      }
       if (genre !== 'salle') return;
-      choisir(salle(id) ? id : null);
+      choisir(salle(id) ? id : null, surLaMire);
       const s = salle(id);
       if (s && coque.vue() === 'plan') carte.panTo(ll(s.pose.x, s.pose.y));
     },
@@ -628,6 +842,7 @@ export function ouvrir(racine, options) {
     recadrer: () => plan.recadrer(),
     fermer: () => {
       etat.ferme = true;
+      if (etat.blocMire) etat.blocMire.detruire();
       document.removeEventListener('keydown', clavier);
       desabonner.forEach((f) => f());
       if (carte3d) carte3d.outil('naviguer');

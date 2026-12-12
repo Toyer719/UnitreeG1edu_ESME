@@ -2,7 +2,13 @@
 """
 g1-mire : le robot se place devant la mire ArUco « origine » (6 marqueurs), vue par sa caméra.
 
-  g1-mire imprimer [--sortie mire.pdf]   la mire à imprimer (PDF A4 paysage, taille réelle)
+  g1-mire imprimer [--sortie mire.pdf]   la mire « origine » à imprimer (PDF A4 paysage, taille réelle)
+  g1-mire imprimer --lieu L [--salle ID] [--sortie F.pdf]
+                                         les mires des points d'un lieu (vague 7) : une page A4 par mire,
+                                         à la taille réelle (le même PDF que l'Atelier, Placer › Imprimer
+                                         les mires) ; défaut : ~/mires_<lieu>.pdf (~/mire_<lieu>_<point>.pdf)
+  g1-mire mires --lieu L                 la liste des mires d'un lieu : numéro, point, montage, arrêt,
+                                         poses d'arrivée et d'arrêt, vue ou non depuis le point
   g1-mire voir                           la mire et où est le robot par rapport à elle (rien ne bouge)
   g1-mire aller --distance 1.0           ce que ferait le robot, sans bouger (essai à blanc)
   g1-mire aller --distance 1.0 --armer   le robot se place à 1 m devant la mire, face à elle
@@ -207,19 +213,9 @@ def pose_mire(vus, K, dist, cote_m, ids=IDS_ORIGINE, cv2=None):
 # ---------------------------------------------------------------- du repère de la caméra à celui du robot
 
 # Repère optique (x à droite, y vers le bas, z devant) exprimé dans le repère de la caméra de ROS
-# (x devant, y à gauche, z en haut).
-R_CORPS_OPTIQUE = np.array([[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]])
-
-
-def rotation_rpy(roulis, tangage, lacet):
-    """Rotation de ROS (axes fixes x, y, z) : tangage positif = la caméra regarde vers le bas."""
-    cr, sr = math.cos(roulis), math.sin(roulis)
-    cp, sp = math.cos(tangage), math.sin(tangage)
-    cy, sy = math.cos(lacet), math.sin(lacet)
-    rx = np.array([[1, 0, 0], [0, cr, -sr], [0, sr, cr]])
-    ry = np.array([[cp, 0, sp], [0, 1, 0], [-sp, 0, cp]])
-    rz = np.array([[cy, -sy, 0], [sy, cy, 0], [0, 0, 1]])
-    return rz @ ry @ rx
+# (x devant, y à gauche, z en haut), et rotation de ROS (tangage positif = la caméra regarde vers le bas) :
+# celles d'atelier.lieu.mires (vague 7, section 14.3), les mêmes que celles écrites ici avant.
+from atelier.lieu.mires import R_CORPS_OPTIQUE, rotation_rpy  # noqa: E402,F401
 
 
 def camera_dans_robot(position):
@@ -790,12 +786,86 @@ def page_mire(cote_mm, dpi=300.0):
 
 
 def commande_imprimer(args):
+    if args.lieu:
+        return commande_imprimer_lieu(args)
+    if args.salle:
+        raise Erreur("--salle va avec --lieu (les mires des points d'un lieu)")
     from PIL import Image
-    page = page_mire(args.cote)
-    largeur, hauteur = taille_mire_mm(args.cote)
-    sortie = Path(args.sortie).expanduser()
+    cote = COTE_DEFAUT_MM if args.cote is None else args.cote
+    page = page_mire(cote)
+    largeur, hauteur = taille_mire_mm(cote)
+    sortie = Path(args.sortie or "~/mire_origine.pdf").expanduser()
     Image.fromarray(page).save(sortie, "PDF", resolution=300.0)
-    dire(f"mire écrite : {sortie} (A4 paysage, carrés de {args.cote:.0f} mm, mire de {largeur:.0f} × {hauteur:.0f} mm)")
+    dire(f"mire écrite : {sortie} (A4 paysage, carrés de {cote:.0f} mm, mire de {largeur:.0f} × {hauteur:.0f} mm)")
+    return 0
+
+
+def _lieu_des_mires(texte):
+    """Le lieu chargé (chemin ou id), ou Erreur en français."""
+    import atelier
+    from atelier.lieu import ErreurLieu, charger_lieu
+    dossier = atelier.chemin_lieu(texte)
+    if not (dossier / "lieu.yaml").is_file():
+        raise Erreur(f"le lieu « {texte} » n'existe pas ({dossier}) ; g1-lieu liste montre les lieux")
+    try:
+        return charger_lieu(dossier)
+    except ErreurLieu as e:
+        raise Erreur(f"le lieu « {texte} » a un fichier invalide : {'; '.join(e.erreurs[:3])}") from None
+
+
+def commande_imprimer_lieu(args):
+    """Les mires des points d'un lieu (vague 7, section 14.3) : le même PDF que GET /api/lieux/{id}/mires.pdf."""
+    from atelier.mires import nom_fichier, pdf_mires, salles_a_mire
+    if args.cote is not None:
+        raise Erreur("--cote ne va pas avec --lieu : le côté de chaque mire se règle dans le panneau de son point")
+    lieu = _lieu_des_mires(args.lieu)
+    salles = args.salle or None
+    try:
+        choisies = salles_a_mire(lieu, salles)
+        contenu = pdf_mires(lieu, salles)
+    except ValueError as e:
+        raise Erreur(str(e)) from None
+    nom = nom_fichier(lieu.id, salles[0] if salles and len(salles) == 1 else None)
+    sortie = Path(args.sortie or f"~/{nom}").expanduser()
+    sortie.write_bytes(contenu)
+    numeros = ", ".join(f"n° {s.mire['numero']} ({s.nom})" for s in choisies)
+    if len(choisies) == 1:
+        dire(f"mire écrite : {sortie} (1 page A4 : {numeros}) ; imprimez-la à 100 % (taille réelle)")
+    else:
+        dire(f"mires écrites : {sortie} ({len(choisies)} pages A4 : {numeros}) ; imprimez-les à 100 % (taille réelle)")
+    return 0
+
+
+def _pose_texte(p):
+    return f"{p['x']:6.2f} {p['y']:6.2f} {math.degrees(p['theta']):5.0f}°".replace(".", ",")
+
+
+def commande_mires(args):
+    """La liste des mires d'un lieu (vague 7, section 14.3)."""
+    from atelier.mires import liste_mires
+    lieu = _lieu_des_mires(args.lieu)
+    r = liste_mires(lieu)
+    if not r["mires"]:
+        dire(f"le lieu « {lieu.nom} » n'a pas encore de mire (Atelier : choisissez un point, puis Placer › Mire "
+             "ArUco)")
+        return 0
+    print(f"Mires du lieu « {lieu.nom} » ({len(r['mires'])}) ; prochain numéro libre : {r['prochain_numero']}")
+    print(f"{'n°':>3}  {'point':<22} {'montage':<13} {'arrêt':<20} {'arrivée (x, y, cap)':<22} "
+          f"{'arrêt (x, y, cap)':<22} vue depuis le point")
+    for x in r["mires"]:
+        m = x["mire"]
+        montage = "sol" if m["montage"] == "sol" else f"mur ({m['hauteur_m'] * 100:.0f} cm)"
+        if m["arret"] == "lie":
+            arret = "sur la mire" if m["distance_m"] < 0.005 else f"lié, {m['distance_m']:.2f} m".replace(".", ",")
+            arret += "" if m["sens"] == "face" else " (dos)"
+        else:
+            arret = "libre (au point)"
+        vue = "oui" if x["visible"] else f"non : {x['raison']}"
+        nom = x["nom"] + (" ★" if x["principal"] else "")
+        print(f"{m['numero']:>3}  {nom[:22]:<22} {montage:<13} {arret:<20} {_pose_texte(x['poses']['arrivee']):<22} "
+              f"{_pose_texte(x['poses']['arret']):<22} {vue}")
+        if x["poses"]["aveugle_m"] > 0:
+            print(f"{'':5}fin à l'aveugle : {x['poses']['aveugle_m']:.2f} m".replace(".", ","))
     return 0
 
 
@@ -839,9 +909,15 @@ ou --camera tete.""")
             s.add_argument("--tolerance", type=float, default=TOLERANCE_POS * 100, help="cm (défaut 12)")
             s.add_argument("--tolerance-angle", type=float, default=math.degrees(TOLERANCE_ANGLE),
                            help="degrés (défaut 5)")
-    s = sous.add_parser("imprimer", help="la mire à imprimer (PDF A4 paysage)")
-    s.add_argument("--cote", type=float, default=COTE_DEFAUT_MM, help="côté d'un carré noir, en mm")
-    s.add_argument("--sortie", default="~/mire_origine.pdf")
+    s = sous.add_parser("imprimer", help="la mire « origine » (A4 paysage), ou avec --lieu les mires des points")
+    s.add_argument("--cote", type=float, default=None, help="mire « origine » : côté d'un carré noir, en mm (70)")
+    s.add_argument("--lieu", default=None, help="les mires des points de ce lieu (chemin ou id), une page A4 chacune")
+    s.add_argument("--salle", action="append", default=None,
+                   help="avec --lieu : seulement la mire de ce point (id ; peut se répéter)")
+    s.add_argument("--sortie", default=None,
+                   help="fichier PDF (défaut : ~/mire_origine.pdf, ou ~/mires_<lieu>.pdf avec --lieu)")
+    s = sous.add_parser("mires", help="la liste des mires des points d'un lieu")
+    s.add_argument("--lieu", required=True, help="le lieu (chemin ou id)")
     return p
 
 
@@ -850,6 +926,8 @@ def main(argv=None):
     try:
         if args.commande == "imprimer":
             return commande_imprimer(args)
+        if args.commande == "mires":
+            return commande_mires(args)
         if args.commande == "voir":
             return commande_voir(args)
         if args.commande == "suivre":
