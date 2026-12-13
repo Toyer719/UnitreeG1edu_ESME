@@ -224,9 +224,11 @@ PAS_SANS_PONT = 5               # pas() du guide (5 par seconde) sans /pont/etat
 DELAI_PONT_PANNE_S = 2.0
 DELAI_REFUS_FRAIS_S = 1.0       # refus : la dernière réponse (refusée) date de moins que cela
 DELAI_CMD_VEL_ACTIF_S = 1.0     # robot_muet : le pont a reçu un /cmd_vel il y a moins que cela
-DELAI_STOP_VERROU_S = 2.0
-# Vague 7 (section 14.4) : le retour automatique part au plus tôt 1 s après la fin d'un recalage
-ATTENTE_APRES_RECALAGE_S = 1.0       # /guide/stop puis le verrou de peu après : le même arrêt
+DELAI_STOP_VERROU_S = 2.0       # /guide/stop puis le verrou de peu après : le même arrêt
+# Vague 7 (section 14.4) : le retour automatique part au plus tôt 1 s après la fin d'un recalage,
+# qu'il ait réussi ou non (mire pas vue, « Annuler » : la visite continue) ; seuls l'ARRÊT, le
+# verrou et un robot qui n'est plus en marche l'empêchent, par les règles du guide lui-même
+ATTENTE_APRES_RECALAGE_S = 1.0
 BLOCANTS = ('verrou', 'pas_en_marche', 'pont_absent')
 PANNES_PONT = ('robot_muet', 'refus')
 ETATS_PONT_OK = ('pret', 'en_mouvement')

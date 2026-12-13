@@ -24,6 +24,12 @@ Le repérage (localisation unitree), à chaque demande {id, x?, y?, theta?} :
   6. sinon repere, et map → odom est publié ;
   7. ensuite, plus de relocalisation depuis DELAI_PERDU_S : perdu (map → odom reste publié,
      mais repere est faux : le pont arrête le robot) ; elle reprend : repere de nouveau.
+Une correction demandée par le recalage sur une mire (vague 7, section 14.14 du plan : id
+« recalage-… », atelier.lieu.robot.demande_du_recalage) ne fait jamais perdre un repérage qui
+marchait : si elle échoue (demande fausse, 1804 sans réponse ou refusée, pas de relocalisation,
+pose trouvée loin de la pose annoncée mais près de celle d'avant), le relais garde map → odom,
+revient à l'état d'avant et met garde à vrai dans /reperage/etat. Seule une pose trouvée loin
+de la pose annoncée ET de celle d'avant reste un echec (plus rien ne se recoupe).
 Le secours amcl (notre carte et le LiDAR) a sa propre classe, ReperageAmcl.
 
 Les deux classes reçoivent une horloge (time.monotonic par défaut, fausse dans les tests) :
@@ -37,6 +43,7 @@ from collections import deque
 from atelier.lieu import (API_RELOCALISER, DELAI_PERDU_S, DELAI_REPERAGE_S, ECART_MAX_M,
                           ECART_MAX_RAD, SAUT_M, SAUT_RAD, carte_vers_unitree, composer_poses,
                           inverser_pose, normaliser_angle, quaternion_vers_cap, valider_message)
+from atelier.lieu.robot import demande_du_recalage
 from atelier.scan import slam_client
 
 # Attente maximale de la réponse à 1804 (comme un appel du SDK, slam_client.DELAI_APPEL)
@@ -69,6 +76,8 @@ MESSAGES = {
     'perdu_amcl': 'Repérage perdu : la carte et le LiDAR ne suffisent plus à situer le robot ; '
                   'il est arrêté. Ramenez-le sur le point principal, puis cliquez sur « Repérer '
                   'le robot ».',
+    'garde': 'Robot repéré sur la carte (la correction par la mire n\'a pas abouti : la '
+             'position d\'avant est gardée).',
 }
 
 
@@ -179,6 +188,8 @@ class _Machine:
         self._etat = 'non_repere'
         self._message = MESSAGES['non_repere']
         self._demande = None
+        self._avant = None       # (etat, message) d'avant une correction du recalage en cours
+        self._garde = None       # pourquoi la dernière correction du recalage n'a pas été retenue
 
     @property
     def repere_ok(self):
@@ -188,6 +199,21 @@ class _Machine:
         if (etat, message) != (self._etat, self._message):
             self.changements += 1
         self._etat, self._message = etat, message
+
+    def _noter_avant(self, publie):
+        """
+        Au début d'une demande : retient l'état d'avant si c'est une correction du recalage.
+
+        publie : vrai si le robot a une position sur la carte (map → odom publié). Une correction
+        qui en remplace une autre encore en cours garde l'état d'avant la première.
+        """
+        self._garde = None
+        if not demande_du_recalage(self._demande):
+            self._avant = None
+        elif self._etat in ('repere', 'perdu') and publie:
+            self._avant = (self._etat, self._message)
+        elif self._etat != 'en_cours':
+            self._avant = None
 
     @staticmethod
     def _age(instant, maintenant):
@@ -229,6 +255,7 @@ class Reperage(_Machine):
         self._pose_carte = None
         self._precision = None
         self._derniere_reloc = None    # instant (horloge) de la dernière relocalisation utilisée
+        self._reloc_vue = None         # dernière relocalisation reçue pendant une correction
 
     # ------------------------------------------------------------ entrées
 
@@ -242,6 +269,8 @@ class Reperage(_Machine):
         self._demande, erreurs = lire_demande(demande)
         self._requete = self._instant_reponse = None
         self._instant_demande = self.horloge()
+        self._noter_avant(self._map_odom is not None)
+        self._reloc_vue = None
         if erreurs:
             self._echouer('Demande de repérage refusée : ' + ' ; '.join(erreurs))
             return None
@@ -296,13 +325,26 @@ class Reperage(_Machine):
                                                      self.pose_suivi)
         if self._etat == 'en_cours':
             if self._instant_reponse is None:
+                self._reloc_vue = maintenant
                 return               # avant la réponse à 1804 : ancienne relocalisation
             self.ecart = ecart_poses(pose_carte, self._annoncee)
             if self.ecart[0] > self.ecart_max_m or self.ecart[1] > self.ecart_max_rad:
-                self._echouer(f'Le robot s\'est repéré à {self.ecart[0]:.1f} m (et '
-                              f'{math.degrees(self.ecart[1]):.0f}°) de la position annoncée : '
-                              'vérifiez qu\'il est bien à l\'endroit annoncé (le point '
-                              'principal), tourné dans le sens de la flèche, puis recommencez.')
+                message = (f'Le robot s\'est repéré à {self.ecart[0]:.1f} m (et '
+                           f'{math.degrees(self.ecart[1]):.0f}°) de la position annoncée : '
+                           'vérifiez qu\'il est bien à l\'endroit annoncé (le point '
+                           'principal), tourné dans le sens de la flèche, puis recommencez.')
+                if self._avant is not None:
+                    # correction du recalage : la pose annoncée (tirée de la mire) n'est pas
+                    # retenue ; si le robot se retrouve où le relais le plaçait avant, la
+                    # relocalisation fait foi et le repérage continue
+                    avant = ecart_poses(pose_carte, composer_poses(self._map_odom, odometrie))
+                    if avant[0] <= self.ecart_max_m and avant[1] <= self.ecart_max_rad:
+                        self._accepter(correction, covariance, maintenant)
+                        self._reloc_vue = maintenant
+                        self._revenir(message, etat='repere')
+                        return
+                    self._avant = None       # ni la pose annoncée, ni celle d'avant : echec
+                self._echouer(message)
                 return
             self.sauts = 0
             self._accepter(correction, covariance, maintenant)
@@ -344,7 +386,9 @@ class Reperage(_Machine):
         """
         Renvoie le message de /reperage/etat, au format du schéma etat_reperage.
 
-        Deux champs en plus : correction (map → odom) et relocalisations (nombre reçu).
+        Champs en plus : correction (map → odom), relocalisations (nombre reçu), garde (vrai : la
+        dernière demande, une correction du recalage, a échoué et le repérage d'avant est gardé)
+        et raison_garde (pourquoi, pour les journaux).
         """
         precision = None if self._precision is None else round(self._precision, 4)
         return {'version': 1, 'etat': self._etat, 'repere': self._etat == 'repere',
@@ -353,7 +397,8 @@ class Reperage(_Machine):
                 'age_s': self._age(self._derniere_reloc, self.horloge()),
                 'demande': self._demande, 'carte': self.carte,
                 'repere_unitree': pose_json(self.repere), 'sauts': self.sauts,
-                'correction': pose_json(self._map_odom), 'relocalisations': self.relocalisations}
+                'correction': pose_json(self._map_odom), 'relocalisations': self.relocalisations,
+                'garde': self._garde is not None, 'raison_garde': self._garde}
 
     # ------------------------------------------------------------ interne
 
@@ -371,9 +416,28 @@ class Reperage(_Machine):
         return f'Robot repéré sur la carte (précision {max(1, round(self._precision * 100))} cm).'
 
     def _echouer(self, message):
+        if self._avant is not None:
+            self._revenir(message)     # correction du recalage : le repérage d'avant est gardé
+            return
         self._map_odom = None          # plus de map → odom : la navigation ne doit pas partir
         self._instant_reponse = None
         self._changer('echec', message)
+
+    def _revenir(self, raison, etat=None):
+        """
+        Une correction du recalage a échoué : garder map → odom et revenir à l'état d'avant.
+
+        La relocalisation reçue pendant l'attente compte pour l'âge (sinon : perdu au pas suivant,
+        comme toujours quand elle cesse).
+        """
+        avant_etat, avant_message = self._avant
+        self._avant = None
+        self._requete = self._instant_reponse = None
+        self._garde = raison
+        if self._reloc_vue is not None:
+            self._derniere_reloc = self._reloc_vue
+        etat = etat or avant_etat
+        self._changer(etat, MESSAGES['garde'] if etat == 'repere' else avant_message)
 
 
 # ---------------------------------------------------------------- secours amcl
@@ -405,8 +469,13 @@ class ReperageAmcl(_Machine):
     def demander(self, demande):
         self._demande, erreurs = lire_demande(demande)
         self._instant_demande = self.horloge()
+        self._noter_avant(True)        # AMCL publie lui-même map → odom
         if erreurs:
-            self._changer('echec', 'Demande de repérage refusée : ' + ' ; '.join(erreurs))
+            message = 'Demande de repérage refusée : ' + ' ; '.join(erreurs)
+            if self._avant is not None:
+                self._revenir(message)
+            else:
+                self._changer('echec', message)
             return None
         covariance = [0.0] * 36
         covariance[0] = covariance[7] = SIGMA_INITIALE_M ** 2
@@ -433,7 +502,13 @@ class ReperageAmcl(_Machine):
     def pas(self):
         maintenant = self.horloge()
         if self._etat == 'en_cours' and maintenant - self._instant_demande > self.delai_reperage:
-            self._changer('echec', MESSAGES['pas_trouve_amcl'])
+            if (self._avant is not None and self._sigma is not None
+                    and self._sigma <= self.sigma_perdu):
+                # correction du recalage pas assez précise : AMCL situe encore le robot
+                self._revenir(MESSAGES['pas_trouve_amcl'])
+            else:
+                self._avant = None
+                self._changer('echec', MESSAGES['pas_trouve_amcl'])
         elif (self._etat == 'repere' and self.delai_muet and self._derniere is not None
               and maintenant - self._derniere > self.delai_muet):
             self._changer('perdu', MESSAGES['perdu_amcl'])
@@ -451,4 +526,12 @@ class ReperageAmcl(_Machine):
                 'precision_m': precision, 'age_s': self._age(self._derniere, self.horloge()),
                 'demande': self._demande, 'carte': None,
                 'repere_unitree': pose_json(self.repere), 'sauts': self.sauts,
-                'relocalisations': self.relocalisations}
+                'relocalisations': self.relocalisations,
+                'garde': self._garde is not None, 'raison_garde': self._garde}
+
+    def _revenir(self, raison):
+        """Une correction du recalage a échoué : AMCL garde le robot, retour à l'état d'avant."""
+        avant_etat, avant_message = self._avant
+        self._avant = None
+        self._garde = raison
+        self._changer(avant_etat, MESSAGES['garde'] if avant_etat == 'repere' else avant_message)

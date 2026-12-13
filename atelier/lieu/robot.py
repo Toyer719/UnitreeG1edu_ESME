@@ -54,6 +54,10 @@ ECART_MAX_M = 1.0               # pose trouvée / pose annoncée : au-delà, ech
 ECART_MAX_RAD = 0.5
 SAUT_M = 0.5                    # correction de map → odom comptée comme un saut
 SAUT_RAD = 0.3
+# Vague 7 (corrections après la revue, section 14.14 du plan) : une demande de repérage dont l'id commence ainsi vient
+# du recalage sur une mire. Si elle échoue alors que le robot était repéré, le relais GARDE le repérage d'avant (la
+# mire est un plus, jamais une condition : décision D) et le dit par le champ « garde » de /reperage/etat.
+PREFIXE_DEMANDE_RECALAGE = "recalage-"
 
 # Faux G1 (paquet g1_jumeau) : dérive de son odométrie /state_estimator/odom_pelvis
 DERIVE_ECHELLE = 0.02           # les déplacements sont comptés 2 % trop longs
@@ -213,6 +217,12 @@ def valider_message(type_message, donnees):
     if type_message not in TYPES_MESSAGES:
         raise ValueError(f"type de message inconnu : {type_message} (types : {', '.join(TYPES_MESSAGES)})")
     return valider_donnees(type_message, donnees)
+
+
+def demande_du_recalage(identifiant):
+    """Vrai si l'id d'une demande de repérage (/reperage/demander) est celui d'une correction demandée par le
+    recalage sur une mire (PREFIXE_DEMANDE_RECALAGE) : un échec garde alors le repérage d'avant."""
+    return isinstance(identifiant, str) and identifiant.startswith(PREFIXE_DEMANDE_RECALAGE)
 
 
 # ---------------------------------------------------------------- repère d'Unitree et marque au sol
