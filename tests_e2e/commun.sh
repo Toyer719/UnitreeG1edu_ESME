@@ -40,7 +40,10 @@ export IGN_PARTITION="${E2E_PARTITION:-atelier_e2e}"
 # numéro de participant libre au-delà d'une dizaine de nœuds (Nav2 en lance plus).
 export ROS_LOCALHOST_ONLY=0
 export G1_SLAM_FAUX=1                 # jamais le vrai robot dans ces tests
-unset DISPLAY WAYLAND_DISPLAY         # aucune fenêtre
+# Aucune fenêtre : on retire l'affichage de la session. EGL_PLATFORM part avec lui : dans une session Wayland
+# (VS Code y met EGL_PLATFORM=wayland), le garder sans WAYLAND_DISPLAY fait planter la sonde graphique de Firefox
+# sans fenêtre, et WebGL disparaît (critères 32 et 44, qui ne rendent que DISPLAY à Firefox).
+unset DISPLAY WAYLAND_DISPLAY EGL_PLATFORM
 export BROWSER=true                   # g1-atelier n'ouvre pas de navigateur
 PY="$RACINE/.venv-projet/bin/python"
 OUTILS="$E2E/outils_e2e.py"

@@ -271,8 +271,10 @@ DISPLAY=:1 E2E_DOMAINE=101 tests_e2e/tout.sh 43 44 45 46 47 48                # 
 ```
 
 - La carte 3D a besoin de WebGL : Firefox sans fenêtre n'en a qu'avec l'affichage X de la session
-  graphique (`DISPLAY=:1` : aucune fenêtre ne s'ouvre). Sans lui, la coque passe au Plan 2D, les tests
-  WebGL sont sautés et le critère 32 répond « en attente ».
+  graphique (`DISPLAY=:1` : aucune fenêtre ne s'ouvre ; `DISPLAY=:0` quand la session est en Wayland : dans
+  un terminal de la session, la variable est déjà réglée et le préfixe `DISPLAY=:1` des commandes ci-dessus est
+  inutile). Sans lui, la coque passe au Plan 2D, les tests WebGL sont sautés et les critères 32 et 44 répondent
+  « en attente ».
 
 - `atelier/tests/test_coque_communs.py` : la mesure de la mise en page dans la page (rien ne déborde, chaque
   élément cliquable de la barre d'outils, du ruban, de l'arbre, du panneau et de la barre de la vue peut être

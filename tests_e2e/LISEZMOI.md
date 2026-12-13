@@ -91,9 +91,13 @@ part avec `E2E_OVERLAY=~/robot-g1/ws/install_v5_<agent>` (chargé après `ws/ins
 domaine : `E2E_DOMAINE=<domaine> E2E_PARTITION=v5_<agent> tests_e2e/tout.sh N` (section 12.11). Outils :
 `outils_coque_e2e.py` (sous-commandes `critere-31`, `captures`, `contrastes`, `arret-navigateur`),
 `critere_36_outils.py`, `outils_carte3d_e2e.py`, `outils_robot_e2e.py`, `outils_camera_e2e.py` ; le critère 33
-réutilise `outils_scan_e2e.py`. **Lancez `tout.sh` depuis un terminal de la session graphique** (`DISPLAY=:1`) :
+réutilise `outils_scan_e2e.py`. **Lancez `tout.sh` depuis un terminal de la session graphique** (`DISPLAY` y est déjà réglé : `:1` d'habitude,
+`:0` quand la session est en Wayland) :
 le critère 32 a besoin de WebGL, que Firefox sans fenêtre n'a qu'avec l'affichage X (aucune fenêtre ne s'ouvre ;
-`commun.sh` retire `DISPLAY` pour Gazebo et RViz, et le critère 32 le rend à Firefox seul). Captures de la coque :
+`commun.sh` retire l'affichage de la session pour Gazebo et RViz : `DISPLAY`, `WAYLAND_DISPLAY` et `EGL_PLATFORM` ;
+le critère 32 rend `DISPLAY` à Firefox seul). Depuis la recette de la vague 7, cela marche aussi dans une session
+Wayland lancée depuis VS Code (qui met `EGL_PLATFORM=wayland` : gardé sans `WAYLAND_DISPLAY`, il faisait planter la
+sonde graphique de Firefox, et le critère 32 échouait avec « tests sautés faute de WebGL »). Captures de la coque :
 `.venv-projet/bin/python tests_e2e/outils_coque_e2e.py captures --api http://127.0.0.1:<port> --sortie <dossier>`.
 
 Critères 37 à 42 (vague 6, section 13.9 du plan) : chacun est écrit par l'agent nommé, sur des copies du demo ;

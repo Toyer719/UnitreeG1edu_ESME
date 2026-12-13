@@ -533,8 +533,9 @@ g1-recalage --lieu demo                         # le nœud seul (d'habitude lanc
 Depuis la vague 7 (section 14.6 du plan), le robot **navigue aussi en mode course** (802, « running ») :
 plus fluide, moins bruyant, à une allure correcte. On le met en course **à la télécommande** : aucun
 logiciel ne change le mode du robot. Le pont accepte la marche (500, 501, 801) et la course (802) ; assis,
-amorti ou pas démarré restent refusés. La pastille du robot et Naviguer disent « en mode course » ou « en
-marche normale ». Les **danses et les chorégraphies** se font en marche normale : en course, elles sont
+amorti ou pas démarré restent refusés. La pastille du robot, en haut, dit « Robot prêt, marche » ou « Robot
+prêt, course » (« En course » pendant un trajet) ; Naviguer l'écrit en entier (« en marche normale », « en
+mode course »). Les **danses et les chorégraphies** se font en marche normale : en course, elles sont
 refusées avec un message qui dit quoi faire (le joystick reste permis).
 
 **Réglages du robot** (Simuler ou Naviguer › ⚙ Avancé) : « Naviguer aussi en mode course », la position de la
@@ -594,9 +595,10 @@ cd ~/robot-g1/ws && colcon test --executor sequential --packages-select g1_sim g
 
 Tous les tests tournent sans robot et sans écran, sur des copies de `lieux/demo` dans des
 dossiers temporaires. Journaux : `~/robot-g1/journaux/`. La carte 3D a besoin de WebGL : Firefox
-sans fenêtre n'en a qu'avec l'affichage de la session graphique (`DISPLAY=:1`, aucune fenêtre ne
-s'ouvre) ; lancez donc les tests depuis un terminal de la session (sinon, le critère 32 répond « en
-attente » et quelques tests de la carte 3D sont sautés).
+sans fenêtre n'en a qu'avec l'affichage de la session graphique (la variable `DISPLAY`, déjà réglée
+dans un terminal de la session : `:1` d'habitude, `:0` quand la session est en Wayland ; aucune fenêtre
+ne s'ouvre) ; lancez donc les tests depuis un terminal de la session (sinon, les critères 32 et 44
+répondent « en attente » et quelques tests de la carte 3D sont sautés). `tout.sh` dure 3 h environ.
 
 Après une modification de `ws/src` (nouveau fichier, lancement, réglage), recompilez, puis
 refaites l'image du Jetson (elle contient `g1_nav`, `g1_bridge`, `g1_pilotage`, `g1_equipe` et
@@ -934,6 +936,7 @@ Puis « Repérer le robot » et « Y aller » dans l'Atelier. Le conteneur se r�
 | `selected interface "lo" is not multicast-capable` | normal, sans conséquence |
 | « Aucune manette détectée » | brancher la manette en USB avant de lancer ; vérifier avec `ls /dev/input/js*` |
 | Simulation saccadée | lancer avec la carte NVIDIA : `__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia g1-sim` |
+| `nvidia-smi` : « couldn't communicate with the NVIDIA driver » après une mise à jour d'Ubuntu | le pilote NVIDIA n'a pas suivi le nouveau noyau (vu le 13/12/2026). Tout marche quand même avec la carte Intel (YOLO passe sur le processeur, plus lent). Pour le remettre : `sudo apt update && sudo apt install linux-modules-nvidia-580-open-generic-hwe-22.04`, puis `sudo reboot` |
 
 ## Contenu du dossier
 
