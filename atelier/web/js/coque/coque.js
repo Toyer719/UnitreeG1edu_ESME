@@ -31,6 +31,7 @@ import { decisionEchap, etatMouvement, monterArret } from './arret.js';
 import { construireBarreEtat } from './barre_etat.js';
 import { demanderConfirmation, demanderSaisie, fenetreOuverte } from './confirmation.js';
 import { icone } from './icones.js';
+import { contenuAPropos, TEXTE_A_PROPOS } from './marque.js';
 import { construireEntete, ouvrirPanneau } from './panneau.js';
 import { commande as commandeParId, commandesDe, construireRuban, ONGLETS_RUBAN } from './ruban.js';
 import { construireVue } from './vue.js';
@@ -47,7 +48,7 @@ export const MODES = ['simu', 'reel', 'repetition'];
 export const CLES_MEMOIRE = {
   mode: 'atelier.mode',                 // simu | reel
   repetition: 'atelier.repetition',     // 1 : Réel sans robot (faux G1) ; 0 sinon
-  theme: 'atelier.theme',               // sombre | clair
+  theme: 'atelier.theme',               // clair (par défaut) | sombre
   lieu: 'atelier.lieu',
   etage: 'atelier.etage',
   onglet: 'atelier.onglet.',            // + simu | reel : dernier onglet du ruban
@@ -100,7 +101,7 @@ const ECRAN_DE_L_ONGLET = {
 // Commandes qui sont des actions ponctuelles (pas un outil qui reste enfoncé)
 const ACTIONS = ['lancer', 'arreter', 'y-aller', 'reperer', 'bloquer', 'debloquer', 'main', 'postures', 'gestes',
   'utiliser', 'scan', 'fin', 'refaire', 'imprimer-mires'];
-const NOMS_MODES = { simu: 'SIMULATION', reel: 'RÉEL', repetition: 'RÉPÉTITION' };
+const NOMS_MODES = { simu: 'Simulation', reel: 'Robot réel', repetition: 'Répétition' };
 const PERIODE_BARRE_MS = 400;
 const PERIODE_BATTERIE_MS = 5000;
 
@@ -177,11 +178,11 @@ function modeRuban() {
 // ---------------------------------------------------------------- thème
 
 export function lireTheme() {
-  return lire(CLES_MEMOIRE.theme) === 'clair' ? 'clair' : 'sombre';
+  return lire(CLES_MEMOIRE.theme) === 'sombre' ? 'sombre' : 'clair';
 }
 
 export function appliquerTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme === 'clair' ? 'clair' : 'sombre');
+  document.documentElement.setAttribute('data-theme', theme === 'sombre' ? 'sombre' : 'clair');
 }
 
 function basculerTheme() {
@@ -459,7 +460,7 @@ function construireEspace() {
   const arbre = el('aside', 'arbre');
   const enteteArbre = el('div', 'arbre-entete');
   enteteArbre.appendChild(el('span', 'arbre-titre', 'Le lieu'));
-  const boutonReplier = boutonIcone('replier-gauche', 'Replier l\'arbre (le bouton ▸ Le lieu le rouvre)', 'replier-arbre');
+  const boutonReplier = boutonIcone('replier-gauche', 'Replier l\'arbre (le bouton « Le lieu », au bord gauche de la vue, le rouvre)', 'replier-arbre');
   boutonReplier.classList.add('petit');
   boutonReplier.addEventListener('click', () => {
     if (ecranEtroit()) espace.classList.remove('tiroir-arbre');
@@ -688,6 +689,9 @@ function menuReglages(bouton) {
         + '- Ctrl+Z, Ctrl+Y : annuler, rétablir\n- Ctrl+S : enregistrer (même pendant une saisie)\n- F : tout voir (vue 3D)\n'
         + '- Ctrl+Page haut, Ctrl+Page bas : onglet précédent, suivant\n- Suppr : supprimer l\'élément choisi',
       { titre: 'Raccourcis clavier', ok: 'Compris', annuler: 'Fermer' });
+    });
+    item('À propos de l\'Atelier G1', 'info', () => {
+      demanderConfirmation(TEXTE_A_PROPOS, { titre: 'À propos', ok: 'Fermer', seul: true, entete: contenuAPropos() });
     });
     const r = bouton.getBoundingClientRect();
     etat.espace.racine.appendChild(menu);

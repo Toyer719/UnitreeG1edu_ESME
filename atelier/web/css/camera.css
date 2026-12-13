@@ -35,7 +35,7 @@
   border-radius: var(--rayon-petit);
   background: var(--vue-barre);
   color: var(--vue-texte);
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   line-height: 1.35;
   pointer-events: none;
 }
@@ -55,7 +55,7 @@
 .camera-vue[data-etat="sans-image"] .camera-flux { visibility: hidden; }
 
 /* incrustation dans Piloter et Naviguer : petite, sans texte quand tout va bien */
-.camera-vue-petite .camera-etat { left: 4px; right: 4px; bottom: 4px; font-size: 0.75rem; padding: 2px 6px; }
+.camera-vue-petite .camera-etat { left: 4px; right: 4px; bottom: 4px; font-size: 0.84rem; padding: 2px 6px; }
 
 /* ------------------------------------------------------------ écran Caméra (js/ecrans/camera.js) */
 /* dans la coque, la page défile (.ecran-page) ; ouvert seul (sans la coque), c'est sa colonne */

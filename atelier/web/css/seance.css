@@ -9,7 +9,7 @@
 .seance-badge {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; flex: 0 0 auto;
   border: 1px solid var(--bord); border-radius: var(--rayon-pilule); background: var(--surface-3);
-  color: var(--texte); font: inherit; font-size: 0.78rem; font-weight: 600; white-space: nowrap; cursor: pointer;
+  color: var(--texte); font: inherit; font-size: 0.84rem; font-weight: 600; white-space: nowrap; cursor: pointer;
 }
 .seance-badge:hover, .seance-badge[aria-expanded="true"] { background: var(--surface-2); border-color: var(--bord-fort); }
 .seance-badge:focus-visible { outline: 2px solid var(--accent-actif); outline-offset: 1px; }
@@ -28,30 +28,30 @@
 .seance-lien-rapport {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; flex: 0 0 auto;
   border-radius: var(--rayon-pilule); background: var(--accent-doux); color: var(--accent-texte);
-  font-size: 0.78rem; font-weight: 600; white-space: nowrap; text-decoration: none;
+  font-size: 0.84rem; font-weight: 600; white-space: nowrap; text-decoration: none;
 }
 .seance-lien-rapport[aria-disabled="true"] { background: var(--surface-3); color: var(--texte-doux); cursor: progress; }
 .seance-lien-rapport[data-etat="echec"] { cursor: default; }
-.seance-lien-rapport:hover:not([aria-disabled="true"]) { box-shadow: 0 0 0 2px var(--selection); }
+.seance-lien-rapport:hover:not([aria-disabled="true"]) { background: var(--surface-2); }
 
 /* le menu de la séance (classe menu-ruban : Échap le ferme sans envoyer l'ARRÊT quand rien ne bouge) */
 .menu-seance { width: 340px; display: flex; flex-direction: column; gap: 4px; }
 .seance-menu-entete { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 10px; }
-.seance-menu-etat-ouverte { margin: 0; padding: 2px 10px 4px; font-size: 0.88rem; color: var(--texte); }
-.seance-menu-message { margin: 0; padding: 0 10px 4px; font-size: 0.8rem; color: var(--texte-doux); overflow-wrap: anywhere; }
+.seance-menu-etat-ouverte { margin: 0; padding: 2px 10px 4px; font-size: 0.9rem; color: var(--texte); }
+.seance-menu-message { margin: 0; padding: 0 10px 4px; font-size: 0.87rem; color: var(--texte-doux); overflow-wrap: anywhere; }
 .seance-menu-titre {
-  margin-top: 6px; padding: 6px 10px 2px; border-top: 1px solid var(--bord); font-size: 0.78rem; font-weight: 650;
+  margin-top: 6px; padding: 6px 10px 2px; border-top: 1px solid var(--bord); font-size: 0.84rem; font-weight: 600;
   color: var(--texte-doux);
 }
 .seance-menu-liste { display: flex; flex-direction: column; gap: 2px; }
 .seance-menu-ligne { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 6px; }
 .seance-menu-lien {
   display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 4px 6px;
-  border-radius: 8px; color: var(--accent-texte); text-decoration: none; font-size: 0.86rem;
+  border-radius: var(--rayon-petit); color: var(--accent-texte); text-decoration: none; font-size: 0.9rem;
 }
 .seance-menu-lien:hover, .seance-menu-lien:focus-visible { background: var(--accent-doux); }
-.seance-menu-texte { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; padding: 4px 6px; font-size: 0.86rem; }
-.seance-menu-etat { font-size: 0.76rem; color: var(--texte-doux); }
+.seance-menu-texte { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; padding: 4px 6px; font-size: 0.9rem; }
+.seance-menu-etat { font-size: 0.84rem; color: var(--texte-doux); }
 .seance-refaire { flex: 0 0 auto; }
 @media (pointer: coarse) {
   .seance-badge, .seance-lien-rapport { min-height: 40px; }
@@ -61,7 +61,7 @@
 .seance-nouvelle {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; flex: 0 0 auto;
   border: 1px dashed var(--bord-fort); border-radius: var(--rayon-pilule); background: transparent;
-  color: var(--texte-doux); font: inherit; font-size: 0.78rem; font-weight: 600; white-space: nowrap; cursor: pointer;
+  color: var(--texte-doux); font: inherit; font-size: 0.84rem; font-weight: 600; white-space: nowrap; cursor: pointer;
 }
 .seance-nouvelle:hover { background: var(--surface-2); color: var(--texte); }
 .seance-nouvelle:focus-visible { outline: 2px solid var(--accent-actif); outline-offset: 1px; }

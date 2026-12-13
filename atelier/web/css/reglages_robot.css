@@ -7,24 +7,24 @@
   position: fixed; z-index: 4000; top: calc(var(--h-barre-outils) + 10px); right: 12px;
   width: min(520px, calc(100% - 24px)); max-height: calc(100% - var(--h-barre-outils) - 22px);
   display: flex; flex-direction: column; min-height: 0; overflow: hidden;
-  background: var(--surface); color: var(--texte); border: 1px solid var(--bord); border-radius: var(--rayon);
+  background: var(--surface); color: var(--texte); border: 1px solid var(--bord-fort); border-radius: var(--rayon);
   box-shadow: var(--ombre-forte); outline: none;
 }
 .reglages-robot-fenetre:focus-visible { box-shadow: var(--ombre-forte), 0 0 0 2px var(--accent-actif); }
 .reglages-robot-fenetre[data-occupe="oui"] .reglages-robot-corps { opacity: 0.6; }
 
 .reglages-robot-entete {
-  display: flex; align-items: center; gap: 12px; padding: 12px 12px 10px 16px; flex: 0 0 auto;
-  border-bottom: 1px solid var(--bord);
+  display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 12px; flex: 0 0 auto;
+  background: var(--surface-2); border-bottom: 1px solid var(--bord);
 }
 .reglages-robot-icone {
-  display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; flex: 0 0 auto;
-  border-radius: 50%; background: var(--accent-doux); color: var(--accent-texte);
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex: 0 0 auto;
+  color: var(--texte-doux);
 }
 .reglages-robot-titres { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
-.reglages-robot-titre { margin: 0; font-size: 1.1rem; }
+.reglages-robot-titre { margin: 0; font-size: 1rem; }
 .reglages-robot-sous-titre {
-  font-size: 0.82rem; color: var(--texte-doux); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 0.87rem; color: var(--texte-doux); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .reglages-robot-fermer { flex: 0 0 auto; }
 
@@ -35,23 +35,23 @@
 .reglages-robot-bloc { padding: 10px 0 8px; border-bottom: 1px solid var(--bord); }
 .reglages-robot-bloc:last-child { border-bottom: 0; }
 .reglages-robot-bloc-titre {
-  display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 0.95rem; color: var(--accent-texte);
+  display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 0.95rem; color: var(--texte);
 }
 .reglages-robot-champ { margin: 6px 0; }
 .reglages-robot-champ .champ-libelle { min-width: 170px; }
 .reglages-robot-champ input { max-width: 110px; flex: 0 1 110px; font-variant-numeric: tabular-nums; }
 .reglages-robot-case { margin: 6px 0; }
-.reglages-robot-aide { margin: 4px 0 0; font-size: 0.82rem; line-height: 1.35; color: var(--texte-doux); }
+.reglages-robot-aide { margin: 4px 0 0; font-size: 0.87rem; line-height: 1.35; color: var(--texte-doux); }
 .reglages-robot-mode {
   margin: 8px 0 0; padding: 6px 10px; border-radius: var(--rayon-petit); background: var(--surface-2);
-  font-size: 0.86rem; border-left: 3px solid var(--accent-actif);
+  font-size: 0.9rem; border: 1px solid var(--bord);
 }
 .reglages-robot-mode:empty { display: none; }
 .reglages-robot-calcul { margin: 2px 0 4px; }
 
 /* le retour d'un enregistrement (succès ou erreurs en français) */
 .reglages-robot-retour {
-  margin: 0 14px 8px; padding: 8px 12px; border-radius: var(--rayon-petit); font-size: 0.88rem; flex: 0 0 auto;
+  margin: 0 14px 8px; padding: 8px 12px; border-radius: var(--rayon-petit); font-size: 0.9rem; flex: 0 0 auto;
   background: var(--surface-3); max-height: 30vh; overflow-y: auto;
 }
 .reglages-robot-retour[data-genre="succes"] { color: var(--succes); font-weight: 600; }
@@ -64,7 +64,7 @@
   display: flex; align-items: center; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--bord);
   flex: 0 0 auto;
 }
-.reglages-robot-note { flex: 1 1 auto; min-width: 0; font-size: 0.8rem; color: var(--texte-doux); }
+.reglages-robot-note { flex: 1 1 auto; min-width: 0; font-size: 0.87rem; color: var(--texte-doux); }
 
 @media (max-width: 640px) {
   .reglages-robot-fenetre { right: 8px; width: calc(100% - 16px); }

@@ -66,7 +66,9 @@ cartes, **Simulation** (dessiner un lieu et essayer le guide sur l'ordinateur, s
 sans robot** joue tout contre un faux G1 dans Gazebo). Choisissez un lieu (ou « Nouveau lieu »),
 puis **Ouvrir**. En Robot réel, l'accueil vérifie aussi le câble, le robot et la télécommande.
 
-L'espace de travail ne défile jamais (habillage d'Unitree Explore, thème sombre ou clair ◐) :
+L'espace de travail ne défile jamais. Il a l'allure d'un logiciel de bureau (SolidWorks, CATIA, MATLAB), aux
+couleurs de la charte de l'équipe Sinan : thème clair, ou sombre avec ◐ ; la barre de titre est bleu nuit, et
+un liseré orange la surmonte quand on travaille avec le vrai robot (règles : `atelier/web/DESIGN.md`) :
 
 - la **barre d'outils** : ⌂ (retour à l'accueil), lieu et étage, mode, Annuler / Rétablir,
   **Enregistrer**, et le gros bouton **ARRÊT** : il arrête le guide, la téléopération et le

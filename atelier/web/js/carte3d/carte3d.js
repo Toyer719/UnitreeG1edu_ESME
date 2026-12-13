@@ -60,7 +60,7 @@ export const CALQUES = ['nuage', 'carte2d', 'monde', 'points', 'itineraires', 'z
   'mires'];
 export const OUTILS = ['naviguer', 'salle', 'accueil', 'noeud', 'mesurer', 'mire'];
 export const HAUTEUR_COUPE = 2.2;      // m : points plus hauts cachés par défaut (plafond)
-export const FOND = '#1e1e1e';         // fond de la vue, quel que soit le thème (--vue-fond)
+export const FOND = '#0a1730';         // fond de la vue, quel que soit le thème (--vue-fond : bleu nuit de la charte)
 export const TAILLE_POINTS = 0.05;     // m : taille des points par défaut (la grille du nuage)
 export const TAILLES_POINTS = { min: 0.02, max: 0.15 };
 // m : les points plus bas sont le sol. Ils sont dessinés sans écrire la profondeur, après la carte 2D et
@@ -87,8 +87,8 @@ const RAYON_TETE = { salle: 12, principal: 14 };   // px : demi-largeur des têt
 
 // Couleurs : les jetons de theme.css (lus par getComputedStyle), avec ces valeurs en repli
 const JETONS = {
-  fond: ['--vue-fond', FOND], grille: ['--vue-grille', '#34343c'], accueil: ['--repere-accueil', '#ffa724'],
-  salle: ['--repere-salle', '#6577e0'], choisi: ['--repere-choisi', '#ffffff'], robot: ['--repere-robot', '#e8772e'],
+  fond: ['--vue-fond', FOND], grille: ['--vue-grille', '#1d2b4a'], accueil: ['--repere-accueil', '#ffa724'],
+  salle: ['--repere-salle', '#3062f0'], choisi: ['--repere-choisi', '#ffffff'], robot: ['--repere-robot', '#e8772e'],
   itineraire: ['--itineraire', '#22d3ee'], zoneInterdite: ['--zone-interdite', '#ef4444'],
   zoneLente: ['--zone-lente', '#f59e0b'], trajet: ['--trajet', '#e0453a'], nuageBas: ['--nuage-bas', '#2e9e6b'],
   nuageMilieu: ['--nuage-milieu', '#ccad78'], nuageHaut: ['--nuage-haut', '#db3866'], nuageSol: ['--nuage-sol', '#4b5468'],

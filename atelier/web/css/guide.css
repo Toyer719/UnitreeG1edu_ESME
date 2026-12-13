@@ -3,7 +3,7 @@
    Aucune hauteur fixe : c'est le panneau de tâches qui défile. */
 
 .panneau-comportement { flex: 0 0 auto; }
-.section-comportement > summary, .section-passants > summary { font-weight: 650; }
+.section-comportement > summary, .section-passants > summary { font-weight: 600; }
 .section-comportement .panneau-comportement > .panneau-titre:first-child { display: none; }
 .comportement-etat { font-weight: 600; margin: 2px 0 4px; }
 .comportement-visiteur, .comportement-retour { color: var(--texte-doux); font-size: 0.92rem; min-height: 1.2em; }

@@ -38,11 +38,13 @@ export function ouvrir(racine, options) {
   const afficherMessage = (texte, genre) => coque.message(texte, genre);
   let choisie = null;          // rang de la règle ouverte dans le panneau
   let editeur = null;
+  let ferme = false;           // écran fermé : un chargement qui finit après ne touche plus au panneau du suivant
   let personnalites = null;    // ids de personnalites.yaml (pour l'action personnalite), ou null
   let dernierEssai = null;
   let dernierEtat = null;      // dernier GET /api/equipe/etat
 
   function rendre(etat) {
+    if (ferme) return;
     const d = etat.donnees;
     if (choisie !== null && choisie >= d.regles.length) choisie = d.regles.length ? d.regles.length - 1 : null;
     const zone = etat.zones.contenu;
@@ -334,7 +336,7 @@ export function ouvrir(racine, options) {
     },
   });
   editeur.pret.then(() => {
-    if (!editeur.etat.donnees) {
+    if (!ferme && !editeur.etat.donnees) {
       const z = panneauEdition(ecran.panneau, 'Dialogues', null,
         { modifie: () => editeur.modifie(), enregistrer: () => editeur.enregistrer(), annuler: () => editeur.abandonner() }).corps;
       F.paragraphe(z, 'Partez de l\'exemple (au centre), puis choisissez une règle pour la modifier ici.', 'panneau-note');
@@ -348,6 +350,9 @@ export function ouvrir(racine, options) {
   return {
     modifie: () => editeur.modifie(),
     enregistrer: () => editeur.enregistrer(),
-    fermer: () => arreter(),
+    fermer: () => {
+      ferme = true;
+      arreter();
+    },
   };
 }

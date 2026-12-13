@@ -47,8 +47,8 @@
   display: flex; flex-direction: column; align-items: center; min-width: 84px; padding: 6px 12px;
   border-radius: var(--rayon); background: var(--vue-barre);
 }
-.scan-compteur-valeur { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
-.scan-compteur-libelle { font-size: 0.78rem; color: var(--vue-texte-doux); text-transform: uppercase; letter-spacing: 0.04em; }
+.scan-compteur-valeur { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.scan-compteur-libelle { font-size: 0.84rem; color: var(--vue-texte-doux); }
 
 /* outils de la vue : une barre en pilule, comme la barre de vues de la carte 3D, à droite sous le titre et les
    compteurs (qui passent à la ligne sur un écran de 1366 px) */
@@ -57,9 +57,13 @@
   max-width: calc(100% - 24px); padding: 4px; border-radius: var(--rayon-pilule); background: var(--vue-barre);
   box-shadow: var(--ombre-forte, var(--ombre));
 }
+/* avant le scan, les compteurs sont cachés : la barre remonte juste sous le titre au lieu de flotter plus bas */
+@media (min-width: 901px) {
+  .scan-ecran:has(.scan-compteurs[hidden]) .scan-outils-vue { top: 52px; }
+}
 .scan-outil {
   min-height: 34px; padding: 0 12px; border: 0; border-radius: var(--rayon-pilule); background: transparent;
-  color: var(--vue-texte-doux); font: inherit; font-size: 0.86rem; cursor: pointer; display: inline-flex;
+  color: var(--vue-texte-doux); font: inherit; font-size: 0.9rem; cursor: pointer; display: inline-flex;
   align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
 }
 .scan-outil:hover { color: var(--vue-texte); box-shadow: inset 0 0 0 1px var(--accent-actif); }
@@ -77,8 +81,7 @@
 }
 .scan-bas > * { pointer-events: auto; }
 .scan-rond {
-  width: 104px; height: 104px; border: 0; border-radius: 50%; font: inherit; font-size: 1.6rem; font-weight: 800;
-  letter-spacing: 0.04em; cursor: pointer; box-shadow: var(--ombre-forte, var(--ombre));
+  width: 104px; height: 104px; border: 0; border-radius: 50%; font: inherit; font-size: 1.6rem; font-weight: 600; cursor: pointer; box-shadow: var(--ombre-forte, var(--ombre));
 }
 .scan-rond-scan { background: var(--accent); color: var(--sur-accent); }
 .scan-rond-scan:hover:not(:disabled) { background: var(--accent-actif); }
@@ -87,7 +90,7 @@
 .scan-rond:disabled { opacity: 0.6; cursor: wait; }
 .scan-bouton-utiliser, .scan-bouton-nouveau {
   min-height: 56px; padding: 0 24px; border: 0; border-radius: var(--rayon-pilule); font: inherit; font-size: 1.1rem;
-  font-weight: 700; cursor: pointer;
+  font-weight: 600; cursor: pointer;
 }
 .scan-bouton-utiliser { background: var(--accent); color: var(--sur-accent); }
 .scan-bouton-utiliser:hover:not(:disabled) { background: var(--accent-actif); }
@@ -110,7 +113,7 @@
   user-select: none; -webkit-user-select: none;
 }
 .scan-teleop .teleop-bouton.appuye { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
-.scan-teleop .panneau-texte, .scan-teleop .panneau-note { color: var(--vue-texte-doux); margin: 4px 0 0; font-size: 0.85rem; }
+.scan-teleop .panneau-texte, .scan-teleop .panneau-note { color: var(--vue-texte-doux); margin: 4px 0 0; font-size: 0.9rem; }
 
 /* ------------------------------------------------------------------ la fabrication de la carte */
 
@@ -125,8 +128,12 @@
 .scan-etapes { margin: 6px 0 0; padding-left: 22px; color: var(--vue-texte-doux); }
 .scan-etape { margin: 4px 0; }
 .scan-etape.fait { color: var(--succes); }
-.scan-etape.fait::after { content: " ✓"; font-weight: 700; }
-.scan-etape.en-cours { color: var(--vue-texte); font-weight: 700; }
+/* étape faite : une coche dessinée (pas un caractère) */
+.scan-etape.fait::after {
+  content: ""; display: inline-block; width: 5px; height: 10px; margin: 0 0 1px 8px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg);
+}
+.scan-etape.en-cours { color: var(--vue-texte); font-weight: 600; }
 .scan-etape.en-cours::after { content: " …"; }
 
 /* ------------------------------------------------------------------ le panneau : réglages, résultat, historique */
@@ -142,7 +149,7 @@
 .scan-mode.actif { border-color: var(--accent-actif); background: var(--accent-doux); }
 .scan-mode-fixe, .scan-note { margin: 0; color: var(--texte-doux); font-size: 0.92rem; }
 .scan-alerte { margin: 0; color: var(--avertissement); font-size: 0.92rem; }
-.scan-code { font-family: ui-monospace, monospace; font-size: 0.82rem; overflow-wrap: anywhere; }
+.scan-code { font-family: ui-monospace, monospace; font-size: 0.87rem; overflow-wrap: anywhere; }
 .scan-consignes { margin: 0; padding-left: 20px; color: var(--texte-doux); font-size: 0.92rem; }
 .scan-consignes li { margin: 3px 0; }
 .scan-vignette { margin: 0; }
@@ -153,10 +160,10 @@
   display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--cible);
   padding: 4px 8px; border-radius: var(--rayon-petit); background: var(--surface);
 }
-.scan-session-suivie { box-shadow: inset 3px 0 0 var(--accent-actif); }
+.scan-session-suivie { background: var(--accent-doux); }
 .scan-session-texte { display: flex; flex-direction: column; min-width: 0; }
 .scan-session-nom { font-weight: 600; overflow-wrap: anywhere; }
-.scan-session-detail { color: var(--texte-doux); font-size: 0.82rem; }
+.scan-session-detail { color: var(--texte-doux); font-size: 0.87rem; }
 .scan-bouton-lien {
   min-height: 36px; padding: 0 12px; border: 1px solid var(--bord); border-radius: var(--rayon-petit);
   background: transparent; color: var(--accent-texte); font: inherit; cursor: pointer;

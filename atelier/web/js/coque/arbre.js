@@ -115,7 +115,8 @@ export function construireArbre(element, options) {
     if (plus.note) ligne.appendChild(el('span', 'arbre-note', plus.note));
     if (plus.alertes && plus.alertes.length) {
       ligne.setAttribute('data-alerte', String(plus.alertes.length));
-      const a = el('span', 'arbre-alerte', '⚠');
+      const a = el('span', 'arbre-alerte');
+      a.appendChild(icone('alerte', 14));
       a.title = plus.alertes.join('\n');
       ligne.appendChild(a);
     }
@@ -218,7 +219,7 @@ export function construireArbre(element, options) {
       const dansEtage = noeud(dansLieu, 'etage:' + e.id, e.nom, 'etage', { dossier: 'etage', niveau: 1, classe: 'arbre-courant' });
       // carte
       let noteCarte = 'pas encore';
-      if (carte) noteCarte = (e.source_carte === 'scan' ? 'scan' : 'monde') + (carte.modifiee ? ' · ' + dateCourte(carte.modifiee) : '');
+      if (carte) noteCarte = (e.source_carte === 'scan' ? 'scan' : 'monde') + (carte.modifiee ? ', ' + dateCourte(carte.modifiee) : '');
       noeud(dansEtage, 'carte:' + e.id, 'Carte', 'carte', { niveau: 2, note: noteCarte,
         titre: carte ? 'Carte du robot : ' + carte.largeur + ' × ' + carte.hauteur + ' pixels' : 'Pas encore de carte pour cet étage' });
       // monde (simulation)
@@ -228,7 +229,7 @@ export function construireArbre(element, options) {
         const no = monde ? (monde.objets || []).length : 0;
         const np = monde ? (monde.pietons || []).length : 0;
         noeud(dansEtage, 'monde:' + e.id, 'Monde', 'mur', { niveau: 2,
-          note: monde ? pluriel(nm, 'mur') + ' · ' + pluriel(no, 'objet') : 'à dessiner',
+          note: monde ? pluriel(nm, 'mur') + ', ' + pluriel(no, 'objet') : 'à dessiner',
           titre: monde ? pluriel(nm, 'mur') + ', ' + pluriel(no, 'objet') + ', ' + pluriel(np, 'piéton') : 'Monde à dessiner' });
       }
       // points

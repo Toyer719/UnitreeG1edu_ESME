@@ -153,9 +153,9 @@ body.borne {
 .r-point-3 { animation-delay: 0.4s; }
 .borne-page[data-ecran=retour] .borne-en-route { opacity: 0.7; }
 .borne-page[data-ecran=arrivee] .borne-en-route { display: none; }
-.borne-barre { width: min(86%, 520px); height: 18px; border-radius: var(--rayon-pilule); background: var(--surface-3);
+.borne-barre { width: min(86%, 520px); height: 18px; border-radius: var(--rayon-rond); background: var(--surface-3);
   border: 1px solid var(--bord); overflow: hidden; }
-.borne-barre-plein { height: 100%; width: 0; background: var(--accent); border-radius: var(--rayon-pilule);
+.borne-barre-plein { height: 100%; width: 0; background: var(--accent); border-radius: var(--rayon-rond);
   transition: width 0.6s ease; }
 .borne-page[data-ecran=retour] .borne-barre, .borne-page[data-ecran=arrivee] .borne-barre { display: none; }
 .borne-destination { display: flex; align-items: center; gap: 14px; max-width: 100%; padding: 10px 18px 10px 10px;

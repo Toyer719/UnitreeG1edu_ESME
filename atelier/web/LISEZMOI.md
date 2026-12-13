@@ -9,7 +9,10 @@ d'abord, dans le même terminal.
 
 ## L'interface en bref (vague 5, section 12.2 du plan)
 
-Structure de SolidWorks, habillage d'Unitree Explore (thème sombre par défaut, accent pervenche).
+Structure et habillage d'un logiciel de bureau (SolidWorks, CATIA, MATLAB), aux couleurs de la charte de l'équipe Sinan
+(bleu nuit, bleu Sinan, blanc brume) : thème clair par défaut, barre de titre qui dit le mode, logo sur l'accueil et dans
+« À propos ». Les règles de style sont dans [DESIGN.md](DESIGN.md), celles du logo dans [marque/LISEZMOI.md](marque/LISEZMOI.md)
+(refonte du 13/12/2026).
 
 1. **L'accueil** : deux grandes cartes, **Simulation** (« Dessiner un lieu et essayer le guide sur
    l'ordinateur, sans robot ») et **Robot réel** (« Scanner le bâtiment, placer les salles et guider le vrai
@@ -22,8 +25,8 @@ Structure de SolidWorks, habillage d'Unitree Explore (thème sombre par défaut,
 
 ```
 ┌ barre d'outils : ⌂ Atelier G1 │ Lieu ▾ › Étage ▾ │ SIMULATION / RÉEL / RÉPÉTITION │ ↶ ↷ Enregistrer │ états │ ◐ ⚙ │ ARRÊT ┐
-├ ruban (92 px, repliable) : onglets du mode ; grosses icônes et libellés courts ; menu ⚙ Avancé de l'onglet ──────────┤
-├ arbre du lieu (260 px) ┬ vue centrale : 3D │ Plan 2D │ Caméra + Dessus Iso Face Recadrer · Calques ┬ panneau (320 px) ┤
+├ ruban (96 px, repliable) : onglets du mode ; groupes nommés, icônes et libellés courts ; menu ⚙ Avancé de l'onglet ──┤
+├ arbre du lieu (252 px) ┬ vue centrale : 3D │ Plan 2D │ Caméra + Dessus Iso Face Recadrer · Calques ┬ panneau (320 px) ┤
 └ barre d'état : consigne de l'outil · dernier message (clic : le journal) · x, y sous le pointeur ────────────────────┘
 ```
 
@@ -66,7 +69,8 @@ le robot** (le diagnostic) et son menu Avancé a **Terminer la séance** et **Ra
 - **Messages** : dans la barre d'état (une ligne) et son journal (le message complet, ses détails), plus de
   notifications volantes. « Ce qui tourne » (commandes lancées par l'Atelier) : menu ⚙, ou le bouton de la
   barre d'état quand quelque chose tourne.
-- **Thème** : sombre par défaut ; ◐ passe au clair (clé `atelier.theme`) ; la vue 3D reste sombre.
+- **Thème** : clair par défaut ; ◐ passe au sombre (clé `atelier.theme`) ; la vue 3D reste sombre. La barre de titre est
+  bleu nuit ; en Robot réel et en Répétition, un liseré orange la surmonte.
 - **Écrans étroits** (moins de 1100 px, tablette) : l'arbre et le panneau deviennent des tiroirs (boutons
   de la barre d'outils) ; cibles tactiles de 44 px.
 - **Vague 6 dans la barre d'outils** (Réel et répétition), après les pastilles d'état : le badge de la séance
@@ -92,6 +96,8 @@ le robot** (le diagnostic) et son menu Avancé a **Terminer la séance** et **Ra
 |---|---|
 | `index.html` | page unique ; thème posé avant les feuilles ; importmap de three.js ; Leaflet en script classique (`window.L`) ; `window.erreursAtelier` |
 | `css/theme.css` | les jetons : couleurs des deux thèmes, couleurs de la vue 3D et des repères, tailles de la coque (rien d'autre) |
+| `DESIGN.md`, `vendor/polices/` | la fiche de style (couleurs, écriture, formes, ce qu'on refuse) ; la police Source Sans 3 copiée ici (licence OFL), chargée par `css/atelier.css` |
+| `marque/`, `js/coque/marque.js` | les logos de la charte Sinan, copiés tels quels, et leurs règles (`marque/LISEZMOI.md`) ; `logoSinan()` pose un logo (accueil, « À propos ») sans descendre sous la taille minimale du guide |
 | `css/atelier.css` | la mise en page de la coque (accueil, barres, ruban, arbre, vue, panneau, tiroirs) et les styles communs des écrans |
 | `css/{principal,passants,guide,pilotage,equipe}.css` | les styles des écrans et panneaux de la vague 4 (jetons du thème seulement) |
 | `css/{scan,carte3d,camera}.css` | écran Scan, carte 3D, vue Caméra (agents Scan, Carte 3D, Caméra) |

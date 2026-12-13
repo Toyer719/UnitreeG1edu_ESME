@@ -73,7 +73,7 @@ def test_exports_du_contrat():
            "'pietons', 'trajet',\n  'mires'];" in texte
     assert "export const VUES = ['dessus', 'iso', 'face'];" in texte
     assert "export const OUTILS = ['naviguer', 'salle', 'accueil', 'noeud', 'mesurer', 'mire'];" in texte
-    assert "export const HAUTEUR_COUPE = 2.2;" in texte and "export const FOND = '#1e1e1e';" in texte
+    assert "export const HAUTEUR_COUPE = 2.2;" in texte and "export const FOND = '#0a1730';" in texte
 
 
 def test_methodes_du_contrat_avec_et_sans_webgl():

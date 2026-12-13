@@ -167,7 +167,18 @@ def test_registre_du_ruban():
             assert 1 <= len(visibles) <= 9, (m, o["id"], len(visibles))
     # le Pilotage n'existe qu'en Réel (décision I2)
     assert all(x["modes"] == ["reel"] for x in commandes if x["ecran"] == "pilotage")
-    assert titres == {"spectacle": "Spectacle", "demo": "Démo"}
+    # refonte du 13/12/2026 : chaque groupe affiché a son nom, écrit sous ses commandes (court, sans capitales forcées)
+    assert titres["spectacle"] == "Spectacle" and titres["demo"] == "Démo"
+    for x in commandes:
+        if not x["avance"]:
+            assert titres.get(x["groupe"]), f"{x['id']} : le groupe {x['groupe']} n'a pas de nom"
+    assert all(1 <= len(t) <= 14 and t != t.upper() for t in titres.values()), titres
+    # un groupe ne revient pas deux fois dans un onglet (son nom serait écrit deux fois)
+    for m, liste in onglets.items():
+        for o in liste:
+            suite = [x["groupe"] for x in commandes if m in x["modes"] and x["onglet"] == o["id"] and not x["avance"]]
+            sans_repetition = [g for i, g in enumerate(suite) if i == 0 or suite[i - 1] != g]
+            assert len(sans_repetition) == len(set(sans_repetition)), (m, o["id"], suite)
     assert {x["id"] for x in commandes if x["groupe"] == "spectacle"} == {"pilotage.danses", "pilotage.choregraphies"}
     # vague 6 (section 13.7 du plan) : le groupe Démo d'Équipe, dans les deux modes
     assert {x["id"] for x in commandes if x["groupe"] == "demo"} == {"demo.lancer", "demo.arreter", "demo.borne"}
@@ -225,14 +236,10 @@ def test_icones_et_illustrations():
             for attribut in ("fill", "stroke"):
                 assert e.get(attribut) in (None, "none", "currentColor"), (nom, attribut, e.get(attribut))
         assert not re.search(r"#[0-9a-fA-F]{3,6}\b|rgb", svg), nom
-    feuille = (CSS / "atelier.css").read_text(encoding="utf-8")
-    for nom, svg in _table(JS / "coque" / "icones.js", "ILLUSTRATIONS").items():
-        racine = ET.fromstring(svg if svg.lstrip().startswith("<svg") else f'<svg xmlns="http://www.w3.org/2000/svg">{svg}</svg>')
-        classes = {c for e in racine.iter() for c in (e.get("class") or "").split()}
-        assert classes, nom
-        manquantes = [c for c in classes if c.startswith("ill-") and f".{c}" not in feuille]
-        assert manquantes == [], (nom, manquantes)
-        assert not re.search(r"#[0-9a-fA-F]{3,6}\b|var\(", svg), nom     # couleurs : par les classes du thème
+    # refonte du 13/12/2026 : les deux dessins de l'accueil sont remplacés par deux pictogrammes du même trait
+    assert {"mode-simulation", "mode-reel"} <= set(dessins)
+    accueil = (JS / "coque" / "accueil.js").read_text(encoding="utf-8")
+    assert "'mode-simulation'" in accueil and "'mode-reel'" in accueil and "innerHTML" not in accueil
 
 
 # ---------------------------------------------------------------- thème et contrastes
@@ -290,13 +297,50 @@ def test_contrastes_de_tous_les_textes():
     assert faibles == [], faibles
 
 
-def test_index_et_theme_sombre_par_defaut():
+def test_index_et_theme_clair_par_defaut():
+    """Refonte du 13/12/2026 : thème clair par défaut (salle éclairée, à côté du robot) ; le sombre reste au choix."""
     index = (WEB / "index.html").read_text(encoding="utf-8")
-    assert '<html lang="fr" data-theme="sombre">' in index
-    # le thème clair retenu s'applique avant le premier affichage (pas d'éclair sombre)
+    assert '<html lang="fr" data-theme="clair">' in index
+    # le thème sombre retenu s'applique avant le premier affichage (pas d'éclair clair)
     debut = index.index("atelier.theme")
     assert debut < index.index('href="css/theme.css"') and "data-theme" in index[debut - 200:debut + 200]
     assert 'data-role="atelier"' in index
+
+
+def test_marque_sinan():
+    """Charte de l'équipe Sinan (13/12/2026, web/marque/LISEZMOI.md) : les logos sont les fichiers de la charte, copiés
+    tels quels ; js/coque/marque.js les pose sans descendre sous la taille minimale du guide (horizontal 120 px, empilé
+    64 px, symbole 48 px) ; l'accueil et la fenêtre « À propos » les montrent ; la borne visiteur n'en porte aucun (la
+    version avec durag est réservée à l'équipe)."""
+    marque = WEB / "marque"
+    for forme, rapport in (("horizontal", 797.36 / 248), ("empile", 355.46 / 354.8), ("symbole", 1.0)):
+        for fond in ("clair", "fonce"):
+            svg = ET.parse(marque / f"sinan-{forme}_fond-{fond}.svg").getroot()
+            largeur, hauteur = (float(x) for x in svg.get("viewBox").split()[2:])
+            assert abs(largeur / hauteur - rapport) < 0.01, (forme, fond)
+            # des tracés seulement, aux couleurs de la charte : ni script, ni image, ni lien
+            assert {e.tag.split("}")[-1] for e in svg.iter()} <= {"svg", "title", "path", "g"}, (forme, fond)
+            couleurs = {c.lower() for c in re.findall(r"#[0-9a-fA-F]{6}", ET.tostring(svg, encoding="unicode"))}
+            assert couleurs <= {"#0a1730", "#3062f0", "#ffffff"}, (forme, fond, couleurs)
+    module = (JS / "coque" / "marque.js").read_text(encoding="utf-8")
+    for forme, mini in (("horizontal", 120), ("empile", 64), ("symbole", 48)):
+        assert re.search(rf"{forme}: \{{ rapport: [^}}]*mini: {mini} \}}", module), forme
+    assert "Math.max(FORMES_LOGO[f].mini" in module                       # jamais sous la taille minimale
+    accueil = (JS / "coque" / "accueil.js").read_text(encoding="utf-8")
+    m = re.search(r"logoSinan\('horizontal', 'fonce', (\d+)\)", accueil)
+    assert m and int(m.group(1)) >= 120, "le logo horizontal de l'accueil"
+    m = re.search(r"logoSinan\('empile', 'fonce', (\d+)\)", module)
+    assert m and int(m.group(1)) >= 64, "le logo empilé de la fenêtre « À propos »"
+    coque = (JS / "coque" / "coque.js").read_text(encoding="utf-8")
+    assert "contenuAPropos()" in coque and "À propos" in coque
+    # fond du logo : bleu nuit exact (fond permis par le guide), dans les deux thèmes
+    atelier = _sans_commentaires((CSS / "atelier.css").read_text(encoding="utf-8"))
+    for classe in (".accueil-entete", ".apropos-cartouche"):
+        regles = re.findall(re.escape(classe) + r"\s*\{([^}]*)\}", atelier)
+        assert any("background: var(--sinan-bleu-nuit)" in r for r in regles), classe
+    # la borne visiteur (publique) : les couleurs seulement, aucun logo
+    for f in [WEB / "borne.html", CSS / "borne.css", *(JS / "borne").glob("*.js")]:
+        assert not re.search(r"sinan-(horizontal|empile|symbole)|logoSinan|logo-sinan|marque\.js", f.read_text(encoding="utf-8")), f.name
 
 
 # ---------------------------------------------------------------- feuilles de style
@@ -353,7 +397,7 @@ def _html_sur(n):
         return _html_sur(n.left) and _html_sur(n.right)
     if t == "ConditionalExpression":
         return _html_sur(n.consequent) and _html_sur(n.alternate)
-    if t == "MemberExpression" and n.object.type == "Identifier" and n.object.name in ("DESSINS", "ILLUSTRATIONS"):
+    if t == "MemberExpression" and n.object.type == "Identifier" and n.object.name in ("DESSINS",):
         return True
     return False
 

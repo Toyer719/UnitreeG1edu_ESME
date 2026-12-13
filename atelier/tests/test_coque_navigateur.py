@@ -658,12 +658,13 @@ def test_fonctions_et_textes_de_la_revue(sans_ros, serveur, navigateur, lieux):
     assert r["lisible"] == ["Couloir sud 1", "Hall sud"]
     assert r["phrase"] == "Un passant reste au milieu du couloir nord, et ne voit pas le robot.", r["phrase"]
     assert r["legendes"][0].startswith("Clair : obstacle") and r["legendes"][1].startswith("Noir : obstacle")
-    assert r["frise"]["texte"] == "#f0f1f5" and r["frise"]["piste"] == "#2a2939", r["frise"]     # thème sombre
+    # la frise prend ses couleurs du thème du départ (clair depuis la refonte du 13/12/2026 : bleu nuit sur blanc)
+    assert r["frise"]["texte"] == "#0a1730" and r["frise"]["piste"] == "#f8f9fc", r["frise"]
     # l'arbre : les salles dans l'ordre des épingles, avec leur numéro ; décomptes écrits
     nav.attendre("return document.querySelectorAll('[data-role=arbre] [data-noeud^=\"salle:\"] .numero-salle').length === 5",
                  message="numéros des salles dans l'arbre")
     notes = nav.js("return Array.from(document.querySelectorAll('[data-role=arbre] .arbre-note')).map((n) => n.textContent)")
-    assert "6 points" in notes and "13 nœuds" in notes and "2 zones" in notes and "18 murs · 12 objets" in notes, notes
+    assert "6 points" in notes and "13 nœuds" in notes and "2 zones" in notes and "18 murs, 12 objets" in notes, notes
     # la fiche du lieu : chiffre au-dessus de son libellé
     nav.clic("[data-noeud=\"lieu:demo\"]")
     nav.attendre("return !!document.querySelector('.fiche-chiffre')", message="fiche du lieu")

@@ -24,10 +24,10 @@
 }
 .bloc-mire-entete { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
 .badge-mire {
-  display: inline-block; padding: 1px 9px; border-radius: var(--rayon-pilule); font-weight: 700; font-size: 0.8rem;
-  line-height: 1.6; background: var(--succes); color: var(--vue-fond); letter-spacing: 0.02em;
+  display: inline-block; padding: 1px 9px; border-radius: var(--rayon-pilule); font-weight: 600; font-size: 0.87rem;
+  line-height: 1.6; background: var(--succes); color: var(--vue-fond);
 }
-.bloc-mire-place { font-size: 0.86rem; color: var(--texte-doux); min-width: 0; overflow-wrap: anywhere; }
+.bloc-mire-place { font-size: 0.9rem; color: var(--texte-doux); min-width: 0; overflow-wrap: anywhere; }
 .champs-mire { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .champs-mire .champ { flex: 1 1 130px; min-width: 0; }
 .champs-mire .champ-libelle, .champs-mire-pose .champ-libelle, .bloc-mire-arret .champ-libelle { min-width: 72px; }
@@ -40,7 +40,7 @@
 }
 .bloc-mire-resume { margin: 4px 0 6px; }
 .bloc-mire-refus {
-  margin: 6px 0; padding: 6px 10px; border-radius: var(--rayon-petit); font-size: 0.86rem;
+  margin: 6px 0; padding: 6px 10px; border-radius: var(--rayon-petit); font-size: 0.9rem;
   color: var(--danger-texte); border: 1px solid var(--danger); background: var(--surface-2);
 }
 .bloc-mire-actions .bouton { flex: 1 1 auto; }
@@ -76,7 +76,7 @@
 }
 .mire-2d-numero {
   position: absolute; left: 50%; top: 21px; transform: translateX(-50%); white-space: nowrap; padding: 0 4px;
-  border-radius: var(--rayon-pilule); font-size: 9px; line-height: 13px; font-weight: 700;
+  border-radius: var(--rayon-pilule); font-size: 9px; line-height: 13px; font-weight: 600;
   background: var(--succes); color: var(--vue-fond); pointer-events: none;
 }
 .icone-mire.choisi .mire-2d-carre { box-shadow: 0 0 0 2px var(--succes), 0 0 0 5px var(--accent-actif); }
@@ -93,7 +93,7 @@
   padding: 0 7px;
   font-size: 11px;
   line-height: 16px;
-  font-weight: 700;
+  font-weight: 600;
   background: var(--succes);
   color: var(--vue-fond);
 }

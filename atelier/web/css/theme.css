@@ -1,87 +1,116 @@
-/* Jetons du thème de l'Atelier G1 (vague 5, section 12.2 du plan) : couleurs et tailles, rien d'autre.
-   Habillage d'Unitree Explore (sombre, accent pervenche), structure de SolidWorks. Thème sombre par
-   défaut ; thème clair avec <html data-theme="clair"> (bouton de la barre d'outils, clé atelier.theme).
-   La vue 3D est toujours sombre, quel que soit le thème (--vue-*).
+/* Jetons du thème de l'Atelier G1 : couleurs et tailles, rien d'autre.
+   Couleurs de la charte Sinan (dossier Sinan-logo de l'équipe, guide recopié dans atelier/web/marque/LISEZMOI.md) :
+     bleu nuit    #0a1730   texte, fonds sombres (barre de titre, vue 3D, thème sombre)
+     bleu Sinan   #3062f0   couleur signature : boutons, liens, outil actif, sélection, épingles des salles
+     bleu glacier #8fd3ff   accent lumineux, seulement sur fond sombre (liens et mode du thème sombre)
+     gris argent  #aab4c3   neutre : bords des champs et des boutons, textes secondaires sur fond sombre
+     blanc brume  #f3f5f9   fond de l'interface (thème clair), texte du thème sombre
+   Les autres valeurs sont des paliers de ces cinq couleurs (traits plus légers, bleu nuit éclairci du thème
+   sombre). Rouge, orange et vert ne sont pas dans la charte : ce sont des signaux (ARRÊT et erreurs, vrai
+   robot et avertissements, tout va bien), gardés parce qu'un logiciel qui commande un robot en a besoin.
+   Habillage « logiciel d'ingénierie » (refonte du 13/12/2026, voir atelier/web/DESIGN.md), sur la structure
+   de SolidWorks (barre de titre, ruban, arbre, vue, panneau, barre d'état).
+   Thème clair par défaut (salle éclairée, à côté du robot) ; thème sombre avec <html data-theme="sombre">
+   (bouton de la barre de titre, clé atelier.theme). La vue 3D est toujours sombre, quel que soit le thème
+   (--vue-*). La barre de titre est toujours bleu nuit ; en Réel, un liseré orange la surmonte.
    Contrastes WCAG AA vérifiés par atelier/tests/test_contrats_vague5.py et, pour tous les textes sur tous
    les fonds de la coque, par atelier/tests/test_coque.py : texte ≥ 4,5:1 sur les fonds, repères de la vue 3D
-   ≥ 3:1 sur --vue-fond. Les feuilles des agents n'écrivent pas de couleur en dur :
-   elles utilisent ces jetons (var(--accent)…). Fichier de l'agent Coquille après le commit des contrats ;
-   les valeurs ne changent qu'avec les tests de contraste. */
+   ≥ 3:1 sur --vue-fond. Les autres feuilles n'écrivent pas de couleur en dur : elles utilisent ces jetons
+   (var(--accent)…). Les valeurs ne changent qu'avec les tests de contraste. */
 
 :root,
 :root[data-theme="sombre"] {
-  --fond: #2e2e3d;            /* page (Unitree Explore) */
-  --surface: #201f2d;         /* cartes, panneaux, ruban, arbre */
-  --surface-2: #3a3a4d;       /* survol, en-têtes de section */
-  --bord: #4b4b60;
-  --texte: #f0f1f5;
-  --texte-doux: #b9bbc9;
-  --accent: #5569d4;          /* boutons principaux (texte --sur-accent) */
-  --accent-actif: #6577e0;    /* onglet actif, halo, contour de l'élément choisi (pas de petit texte dessus) */
-  --accent-texte: #a3adff;    /* liens, icônes et textes en couleur d'accent */
-  --accent-doux: #2b3160;     /* fond de l'élément choisi */
+  --fond: #0a1730;            /* bleu nuit : fond de la fenêtre, pages des écrans, plan 2D */
+  --surface: #111f3d;         /* panneaux, arbre, menus, fenêtres */
+  --surface-2: #1a2a4c;       /* survol, bandeaux de titre des panneaux */
+  --bord: #2b3b5e;
+  --texte: #f3f5f9;           /* blanc brume */
+  --texte-doux: #aab4c3;      /* gris argent */
+  --accent: #3062f0;          /* bleu Sinan : bouton principal, outil actif (texte --sur-accent) */
+  --accent-actif: #4a78f4;    /* contour de l'élément choisi, anneau du focus (pas de petit texte dessus) */
+  --accent-texte: #8fd3ff;    /* bleu glacier : liens, icônes et textes en couleur d'accent, sur fond sombre */
+  --accent-doux: #16306e;     /* fond de l'élément choisi */
   --sur-accent: #ffffff;
   --danger: #d93036;          /* ARRÊT, suppression (texte --sur-danger) ; fond ou bord, pas de texte */
   --danger-texte: #ff8a8a;    /* erreurs écrites en rouge (texte sur les fonds) */
   --sur-danger: #ffffff;
   --succes: #3ccb85;
   --avertissement: #f5a524;
-  --accueil-texte: #ffa724;   /* étoile ★ de l'accueil dans les listes et l'arbre (texte sur les fonds) */
-  --mode-simulation: #a3adff; /* pastille du mode Simulation */
-  --mode-reel: #f2924a;       /* pastille et liseré du mode Réel */
-  --surface-3: #2a2939;       /* boutons et champs posés sur une surface */
-  --champ: #191824;           /* fond des champs de saisie */
-  --bord-fort: #6b6b88;       /* bord des champs, focus discret */
-  --barre: #22212d;           /* barre d'outils et barre d'état (barre de titre d'Explore) */
-  --ombre: 0 1px 3px rgba(0, 0, 0, 0.35);
-  --ombre-forte: 0 10px 30px rgba(0, 0, 0, 0.45);
-  --selection: rgba(101, 119, 224, 0.24);
-  --survol: rgba(255, 255, 255, 0.06);
-  --voile: rgba(10, 10, 18, 0.62);
+  --accueil-texte: #ffa724;   /* étoile de l'accueil dans les listes et l'arbre (texte sur les fonds) */
+  --mode-simulation: #8fd3ff; /* texte du mode Simulation */
+  --mode-reel: #f2924a;       /* texte et liseré du mode Réel */
+  --surface-3: #18294b;       /* boutons posés sur une surface */
+  --champ: #071124;           /* fond des champs de saisie */
+  --bord-fort: #5d6c8b;       /* bord des champs et des boutons */
+  --barre: #071124;           /* barre d'état */
+  --entete: #060e20;          /* barre de titre et onglets du ruban (texte --sur-entete) : plus sombre que le fond */
+  --entete-reel: #060e20;     /* barre de titre en Réel et en répétition (avec le liseré --entete-signal) */
+  --sur-entete: #ffffff;
+  --sur-entete-doux: #aab4c3;
+  --entete-signal: #f2924a;   /* liseré et étiquette « Robot réel » de la barre de titre */
+  --ombre: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --ombre-forte: 0 6px 20px rgba(0, 0, 0, 0.5);
+  --selection: rgba(143, 211, 255, 0.26);
+  --survol: rgba(255, 255, 255, 0.07);
+  --voile: rgba(3, 8, 20, 0.6);
   color-scheme: dark;
 }
 
 :root[data-theme="clair"] {
-  --fond: #f4f5f7;
+  --fond: #f3f5f9;            /* blanc brume */
   --surface: #ffffff;
-  --surface-2: #eef0f4;
-  --bord: #d5d9e0;
-  --texte: #1d2430;
-  --texte-doux: #5b6573;
-  --accent: #4b5bd6;
-  --accent-actif: #4353c9;
-  --accent-texte: #3f4fc4;
-  --accent-doux: #e8ebfb;
+  --surface-2: #eff2f7;
+  --bord: #cdd3dd;            /* gris argent éclairci : traits entre les panneaux et les lignes */
+  --texte: #0a1730;           /* bleu nuit */
+  --texte-doux: #4d5a72;      /* bleu nuit éclairci (le gris argent est trop pâle pour un texte sur fond clair) */
+  --accent: #3062f0;          /* bleu Sinan */
+  --accent-actif: #2451d6;
+  --accent-texte: #3062f0;
+  --accent-doux: #ecf2ff;
   --sur-accent: #ffffff;
-  --danger: #c62828;
-  --danger-texte: #c62828;
+  --danger: #c21f1f;
+  --danger-texte: #a81414;
   --sur-danger: #ffffff;
-  --succes: #2a752e;
-  --avertissement: #a64d08;
-  --accueil-texte: #9a5800;
-  --mode-simulation: #4b5bd6;
-  --mode-reel: #b53d0b;
-  --surface-3: #eef0f5;
+  --succes: #1c6427;
+  --avertissement: #8a4100;
+  --accueil-texte: #874a00;
+  --mode-simulation: #3062f0;
+  --mode-reel: #9c3805;
+  --surface-3: #f8f9fc;
   --champ: #ffffff;
-  --bord-fort: #9aa3b2;
-  --barre: #ffffff;
-  --ombre: 0 1px 3px rgba(20, 30, 50, 0.12);
-  --ombre-forte: 0 10px 30px rgba(20, 30, 50, 0.18);
-  --selection: rgba(75, 91, 214, 0.12);
-  --survol: rgba(20, 30, 50, 0.05);
-  --voile: rgba(20, 24, 34, 0.45);
+  --bord-fort: #aab4c3;       /* gris argent */
+  --barre: #eff2f7;
+  --entete: #0a1730;          /* bleu nuit */
+  --entete-reel: #0a1730;
+  --sur-entete: #ffffff;
+  --sur-entete-doux: #aab4c3;
+  --entete-signal: #f2924a;
+  --ombre: 0 1px 2px rgba(10, 23, 48, 0.14);
+  --ombre-forte: 0 6px 20px rgba(10, 23, 48, 0.2);
+  --selection: rgba(48, 98, 240, 0.2);
+  --survol: rgba(10, 23, 48, 0.06);
+  --voile: rgba(10, 23, 48, 0.45);
   color-scheme: light;
 }
 
 :root {
-  /* Vue 3D et vue caméra : toujours sombres */
-  --vue-fond: #1e1e1e;
-  --vue-grille: #34343c;
-  --vue-texte: #eceef4;
-  --vue-texte-doux: #a9adbd;
-  --vue-barre: rgba(30, 30, 38, 0.9);    /* barres flottantes au-dessus de la vue (lisibles sur un plan blanc) */
+  /* La charte Sinan, telle que la donne le dossier de l'équipe (1-Palette/codes-couleurs.txt) */
+  --sinan-bleu-nuit: #0a1730;
+  --sinan-bleu-sinan: #3062f0;
+  --sinan-bleu-glacier: #8fd3ff;
+  --sinan-gris-argent: #aab4c3;
+  --sinan-blanc-brume: #f3f5f9;
+
+  /* Vue 3D et vue caméra : toujours sombres (bleu nuit) */
+  --vue-fond: #0a1730;
+  --vue-grille: #1d2b4a;
+  --vue-texte: #f3f5f9;
+  --vue-texte-doux: #aab4c3;
+  --vue-barre: rgba(20, 35, 68, 0.96);   /* barres posées sur la vue (lisibles sur un plan blanc) */
+  --vue-trait: rgba(255, 255, 255, 0.16); /* traits et bords des barres posées sur la vue */
+  --vue-survol: rgba(255, 255, 255, 0.1);
   --repere-accueil: #ffa724;             /* étoile et flèche de l'accueil (point principal) */
-  --repere-salle: #6577e0;               /* épingles numérotées des salles */
+  --repere-salle: #3062f0;               /* bleu Sinan : épingles numérotées des salles (texte blanc dessus : 5,1:1) */
   --repere-choisi: #ffffff;              /* anneau de l'élément choisi */
   --repere-robot: #e8772e;
   --repere-mire: #3ccb85;                /* mires ArUco des points (vague 7) : feuille, liseré, trait vers le point */
@@ -97,15 +126,25 @@
   --manche-ombre: #8e8d8b;
 
   /* Tailles de la coque (rien de codé en dur ailleurs ; jamais 100vh) */
-  --h-barre-outils: 48px;
-  --h-ruban: 92px;                        /* onglets (28 px) et commandes, hauteur fixe */
+  /* Barre de titre : traits, survol et champs posés sur --entete (toujours foncée) */
+  --entete-trait: rgba(255, 255, 255, 0.22);
+  --entete-survol: rgba(255, 255, 255, 0.14);
+  --entete-champ: rgba(255, 255, 255, 0.1);
+  --entete-succes: #5fd79b;               /* voyants et textes d'état posés sur la barre de titre */
+  --entete-avertissement: #f7b955;
+  --entete-danger-texte: #ffa3a3;
+  --sur-entete-signal: #241403;           /* texte de l'étiquette « Robot réel » (sur --entete-signal) */
+
+  --h-barre-outils: 42px;
+  --h-ruban: 96px;                        /* onglets (28 px) et commandes avec le nom des groupes, hauteur fixe */
   --h-ruban-onglets: 28px;
-  --h-barre-etat: 28px;
-  --l-arbre: 260px;
+  --h-barre-etat: 26px;
+  --l-arbre: 252px;
   --l-panneau: 320px;
   --cible: 44px;                          /* boutons et zones tactiles (tablette) */
-  --rayon: 12px;
-  --rayon-petit: 8px;
-  --rayon-pilule: 999px;
-  --police: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --rayon: 4px;                           /* coins nets : fenêtres, menus, encadrés */
+  --rayon-petit: 3px;                     /* boutons, champs, lignes */
+  --rayon-pilule: 3px;                    /* anciennes pilules : même coin que les boutons (la borne garde les siennes) */
+  --rayon-rond: 999px;                    /* voyants et numéros des salles, ronds comme leurs épingles */
+  --police: "Source Sans 3", "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif;   /* fichier : vendor/polices/ */
 }

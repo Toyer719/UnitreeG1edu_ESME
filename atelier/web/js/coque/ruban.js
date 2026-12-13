@@ -24,8 +24,13 @@ export const ONGLETS_RUBAN = {
   ],
 };
 
-// Titres des groupes qui en ont un (les autres sont séparés par un simple trait)
-export const TITRES_GROUPES = { spectacle: 'Spectacle', demo: 'Démo' };
+// Nom de chaque groupe, écrit sous ses commandes (comme les rubans de SolidWorks ou de MATLAB)
+export const TITRES_GROUPES = {
+  outils: 'Sélection', construire: 'Murs', meubler: 'Contenu', robot: 'Robot',
+  points: 'Points', itineraires: 'Itinéraires', zones: 'Zones', mires: 'Mires',
+  simulation: 'Simulation', guide: 'Guide', scan: 'Scan', navigation: 'Navigation', securite: 'Sécurité',
+  main: 'Commande', spectacle: 'Spectacle', equipe: 'Équipe', demo: 'Démo',
+};
 
 // Chaque commande : id (stable), modes ('simu' et/ou 'reel'), onglet, groupe (trait entre groupes),
 // libelle (court, sous l'icône), icone (nom d'une icône SVG de js/coque/icones.js), aide (une phrase, en
@@ -106,12 +111,12 @@ export const COMMANDES = [
   c('robot.verifier', R, 'naviguer', 'robot', 'Vérifier le robot', 'diagnostic', 'Vérifie le câble, le réseau, les services et la batterie du robot, et dit quoi faire.', null, 'verifier', { module: 'diagnostic' }),
   c('navigation.lancer', R, 'naviguer', 'navigation', 'Lancer', 'lancer', 'Démarre la navigation sur le robot (ou la répétition sans robot).', 'simulation', 'lancer'),
   c('navigation.reperer', R, 'naviguer', 'navigation', 'Repérer', 'reperer', 'Posez le robot sur l\'accueil, tourné comme la flèche, puis cliquez.', 'simulation', 'reperer'),
+  c('navigation.arreter', R, 'naviguer', 'navigation', 'Arrêter', 'stop', 'Arrête la navigation (et la répétition).', 'simulation', 'arreter'),
   c('navigation.y-aller', R, 'naviguer', 'guide', 'Y aller', 'cible', 'Choisissez une salle : le robot y va.', 'simulation', 'y-aller', { menu: 'dynamique' }),
   // vague 7 (section 14.7) : le recalage sur la mire du point où est le robot (agent Recalage)
   c('navigation.recaler', R, 'naviguer', 'guide', 'Recaler maintenant', 'recaler', 'Le robot regarde la mire du point où il est et se replace dessus, à petits pas.', null, 'recaler', { module: 'recalage' }),
   c('navigation.bloquer', R, 'naviguer', 'securite', 'Bloquer', 'cadenas', 'Arrête le robot et annule le trajet en cours : il reste immobile jusqu\'à « Débloquer ».', 'simulation', 'bloquer'),
   c('navigation.debloquer', R, 'naviguer', 'securite', 'Débloquer', 'cadenas-ouvert', 'Le robot peut de nouveau marcher, au prochain « Y aller » (rien ne repart seul).', 'simulation', 'debloquer'),
-  c('navigation.arreter', R, 'naviguer', 'navigation', 'Arrêter', 'stop', 'Arrête la navigation (et la répétition).', 'simulation', 'arreter'),
   // vague 7 (section 14.7) : les réglages du robot dans le lieu (agent Mode course)
   c('navigation.reglages-robot', R, 'naviguer', 'avance', 'Réglages du robot', 'reglages', 'Mode course, caméra de la tête et recalage sur les mires dans ce lieu.', null, 'reglages-robot', { avance: true, module: 'reglages_robot' }),
   c('navigation.position', R, 'naviguer', 'avance', 'Situer le robot', 'position', 'Le robot n\'est pas sur l\'accueil : cliquez sur la carte où il est, puis glissez vers son avant.', 'simulation', 'position', { avance: true, vue: 'plan' }),
@@ -318,13 +323,15 @@ export function construireRuban(element, options) {
       if (cmd.groupe !== groupe) {
         if (zoneGroupe) zone.appendChild(el('span', 'ruban-separateur'));
         groupe = cmd.groupe;
-        zoneGroupe = el('div', 'ruban-groupe');
-        zoneGroupe.setAttribute('data-groupe', groupe);
+        const cadre = el('div', 'ruban-groupe');
+        cadre.setAttribute('data-groupe', groupe);
+        zoneGroupe = el('div', 'ruban-groupe-boutons');
+        cadre.appendChild(zoneGroupe);
         if (TITRES_GROUPES[groupe]) {
-          zoneGroupe.setAttribute('data-titre', TITRES_GROUPES[groupe]);
-          zoneGroupe.appendChild(el('span', 'ruban-groupe-titre', TITRES_GROUPES[groupe]));
+          cadre.setAttribute('data-titre', TITRES_GROUPES[groupe]);
+          cadre.appendChild(el('span', 'ruban-groupe-titre', TITRES_GROUPES[groupe]));
         }
-        zone.appendChild(zoneGroupe);
+        zone.appendChild(cadre);
       }
       zoneGroupe.appendChild(boutonCommande(cmd, false));
     });
