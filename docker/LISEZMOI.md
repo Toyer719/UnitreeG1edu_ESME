@@ -178,8 +178,10 @@ au recalage sur les mires ArUco (section 14.4) : elle démarre maintenant **avec
   « caméra de la tête /dev/g1_camera_tete », « … image de test », « … non » ou « … absente (… introuvable) ».
   `G1_CAMERA_TETE_SOURCE` inconnue : refus au démarrage. `presence.py` publie `camera_tete` (le périphérique,
   « mire », « fichier » ou null) ; `g1-jetson etat` l'affiche.
-- **`verifier`** : une ligne « caméra de la tête » : `OK` avec le nœud couleur de la RealSense ; `PROBLÈME` si
-  la RealSense n'est pas vue, ou sans nœud YUYV (sans elle, pas de recalage sur les mires).
+- **`verifier`** : une ligne « caméra de la tête » : `OK` avec le nœud couleur de la RealSense ; `ATTENTION` si
+  la RealSense n'est pas vue, ou sans nœud YUYV : la navigation marche sans elle, seul le recalage sur les mires
+  est coupé ; la commande finit quand même par « Jetson prêt » et rend 0 (la mire est un plus, jamais une
+  condition : corrections après la revue de la vague 7).
 - **`G1_JETSON_IMAGE`** (`--local` seulement) : une autre image locale à lancer, par exemple une image d'essai
   dérivée de `g1-jetson:amd64` avec les fichiers à jour (le critère 48 la prend par `E2E_IMAGE_JETSON`).
 - **`g1-camera-tete`** reste pour essayer la caméra sans la navigation : `demarrer` dit que la capture tourne

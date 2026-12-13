@@ -1579,17 +1579,21 @@ def bilan_verification(champs, ip, heure_pc):
 
 
 def bilan_camera_tete(noeuds):
-    """(niveau, texte) de la caméra de la tête vue sur le Jetson (nœuds de SCRIPT_REALSENSE)."""
+    """(niveau, texte) de la caméra de la tête vue sur le Jetson (nœuds de SCRIPT_REALSENSE). Sans elle, le niveau
+    est « attention », jamais « probleme » : la mire est un plus, la navigation marche sans (décision D4 de la
+    vague 7) ; g1-jetson verifier dit quand même « Jetson prêt. » et g1-jetson demarrer démarre sans elle."""
     couleur = next((n for n in noeuds if n['yuyv']), None)
     if couleur is not None:
         return ('ok', f'caméra de la tête : RealSense {couleur["chemin"]} (couleur YUYV, groupe {couleur["gid"]}) ; '
                       'g1-jetson demarrer lance sa capture')
     if noeuds:
         vus = ', '.join(f'{n["chemin"]} ({"/".join(n["formats"]) or "aucun format"})' for n in noeuds)
-        return ('probleme', f'caméra de la tête : la RealSense est vue, mais aucun de ses nœuds ne donne d\'image '
-                            f'couleur YUYV ({vus}) : redémarrez le robot ; sans elle, pas de recalage sur les mires')
-    return ('probleme', 'caméra de la tête : RealSense introuvable sur le Jetson : redémarrez le robot (la caméra est '
-                        'dans sa tête) ; sans elle, pas de recalage sur les mires')
+        return ('attention', f'caméra de la tête : la RealSense est vue, mais aucun de ses nœuds ne donne d\'image '
+                             f'couleur YUYV ({vus}). La navigation marche sans elle ; seul le recalage sur les mires '
+                             'est coupé. Pour la retrouver : redémarrez le robot')
+    return ('attention', 'caméra de la tête : RealSense introuvable sur le Jetson. La navigation marche sans elle ; '
+                         'seul le recalage sur les mires est coupé. Pour la retrouver : redémarrez le robot (la '
+                         'caméra est dans sa tête)')
 
 
 def commande_verification_robot():
@@ -1616,10 +1620,12 @@ def verifier(args, executeur):
         raise Erreur(f'vérification impossible sur le Jetson : {r.stderr.strip()[-300:]}')
     champs, ip = lire_verification(r.stdout)
     lignes = bilan_verification(champs, ip, (heure_pc + time.time()) / 2)
-    marques = {'ok': 'OK      ', 'probleme': 'PROBLÈME', 'info': 'info    '}
+    marques = {'ok': 'OK      ', 'probleme': 'PROBLÈME', 'attention': 'ATTENTION', 'info': 'info    '}
     for niveau, texte in lignes:
         dire(f'  {marques[niveau]} {texte}')
     problemes = sum(1 for niveau, _ in lignes if niveau == 'probleme')
+    # « attention » : à savoir, mais rien n'empêche de lancer la navigation (caméra de la tête absente, D4)
+    attentions = sum(1 for niveau, _ in lignes if niveau == 'attention')
     if champs.get('image') and champs.get('docker_ok') == 'oui':
         dire(f'Conteneur de vérification : il doit voir {" et ".join(SUJETS_ROBOT)} (20 s au plus)')
         r = executeur.lancer(commande_verification_robot(), delai=180)
@@ -1645,7 +1651,8 @@ def verifier(args, executeur):
     if problemes:
         dire(f'{problemes} problème(s) : voir ci-dessus et docs/jetson.md')
         return 1
-    dire('Jetson prêt.')
+    dire('Jetson prêt.' if not attentions else
+         f'Jetson prêt ({attentions} point(s) « ATTENTION » ci-dessus : la navigation marche quand même).')
     return 0
 
 

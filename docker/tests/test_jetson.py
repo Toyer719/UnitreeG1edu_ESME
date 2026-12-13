@@ -629,7 +629,8 @@ def test_bilan_de_verification():
     assert 'eth0 (192.168.123.164)' in textes and 'Docker 24.0.7' in textes
     assert 'image g1-jetson:arm64 : absente' in textes and '+0.20 s' in textes
     assert ('info', 'caméra See3CAM : non branchée (le conteneur démarrera sans caméra)') in lignes
-    # vague 7 : la RealSense de la tête, son nœud couleur (OK) ; absente ou sans YUYV : PROBLÈME
+    # vague 7 : la RealSense de la tête, son nœud couleur (OK) ; absente ou sans YUYV : ATTENTION, jamais PROBLÈME
+    # (corrections après revue, décision D4 : la navigation marche sans la caméra de la tête)
     assert champs['cameras_tete'][1] == {'chemin': '/dev/video6', 'gid': 44, 'formats': ['YUYV'],
                                          'nom': 'Intel(R) RealSense(TM) Depth Ca', 'yuyv': True}
     assert 'camera_tete' not in champs
@@ -638,8 +639,11 @@ def test_bilan_de_verification():
                             ('\n'.join(x for x in SORTIE_JETSON.splitlines() if 'camera_tete' not in x),
                              'RealSense introuvable')):
         champs_tete, ip_tete = jetson.lire_verification(sortie)
-        problemes = [t for n, t in jetson.bilan_verification(champs_tete, ip_tete, 1000.0) if n == 'probleme']
-        assert len(problemes) == 1 and morceau in problemes[0] and 'recalage' in problemes[0], problemes
+        bilan_tete = jetson.bilan_verification(champs_tete, ip_tete, 1000.0)
+        assert [t for n, t in bilan_tete if n == 'probleme'] == []
+        attentions = [t for n, t in bilan_tete if n == 'attention']
+        assert len(attentions) == 1 and morceau in attentions[0] and 'recalage' in attentions[0], attentions
+        assert 'La navigation marche sans elle' in attentions[0]
     assert "python3 - <<'FIN_REALSENSE'" in jetson.SCRIPT_VERIFIER and 'VIDIOC_ENUM_FMT' in jetson.SCRIPT_VERIFIER
     # vague 5 : la See3CAM en USB 3 (OK), en USB 2 (PROBLÈME)
     avec = SORTIE_JETSON.replace('---ip', 'camera=/dev/v4l/by-id/usb-See3CAM-video-index0|/dev/video0|44|5000\n---ip')
@@ -661,6 +665,35 @@ def test_bilan_de_verification():
     assert any('usermod -aG docker' in t for t in problemes)
     assert any('il en faut 4' in t for t in problemes)
     assert any('aucune interface en 192.168.123.x' in t for t in problemes)
+
+
+def test_verifier_sans_camera_de_la_tete_le_jetson_est_pret(capsys, monkeypatch):
+    """Corrections après revue (décision D4) : sans RealSense, g1-jetson verifier affiche ATTENTION, rend 0 et dit
+    « Jetson prêt » (avant : PROBLÈME et code 1) ; un vrai problème rend toujours 1."""
+    import types
+
+    class FauxExecuteur:
+        a_blanc = False
+
+        def __init__(self, sortie):
+            self.sortie = sortie
+
+        def lancer(self, cmd, **autres):
+            script = autres.get('entree')
+            return types.SimpleNamespace(returncode=0, stdout=self.sortie if script else '', stderr='')
+
+    monkeypatch.setattr(jetson.time, 'time', lambda: 1000.0)
+    sans_tete = '\n'.join(x for x in SORTIE_JETSON.splitlines() if 'camera_tete' not in x) + '\n'
+    assert jetson.verifier(None, FauxExecuteur(sans_tete)) == 0
+    sortie = capsys.readouterr().out
+    assert 'ATTENTION caméra de la tête : RealSense introuvable' in sortie and 'PROBLÈME' not in sortie
+    assert 'Jetson prêt (1 point(s) « ATTENTION »' in sortie and 'la navigation marche quand même' in sortie
+    assert jetson.verifier(None, FauxExecuteur(SORTIE_JETSON)) == 0
+    sortie = capsys.readouterr().out
+    assert 'Jetson prêt.' in sortie and 'ATTENTION' not in sortie
+    assert jetson.verifier(None, FauxExecuteur(sans_tete.replace('docker_ok=oui', 'docker_ok=non'))) == 1
+    sortie = capsys.readouterr().out
+    assert '1 problème(s)' in sortie and 'Jetson prêt' not in sortie
 
 
 # --- Vague 7 : la caméra de la tête (RealSense du Jetson, section 14.5 du plan) ---------------------

@@ -84,7 +84,7 @@ avant les commandes.
 g1-jetson verifier
 ```
 
-Chaque ligne dit `OK`, `PROBLÈME` ou `info` :
+Chaque ligne dit `OK`, `PROBLÈME`, `ATTENTION` (à savoir, mais rien n'empêche de lancer la navigation) ou `info` :
 
 | Ligne | Si c'est un PROBLÈME |
 |---|---|
@@ -97,7 +97,7 @@ Chaque ligne dit `OK`, `PROBLÈME` ou `info` :
 | Internet depuis le Jetson | information : oui permet le plan B (construire sur le Jetson) |
 | image g1-jetson:arm64 | absente avant `envoyer`, c'est normal |
 | caméra See3CAM | `OK` : branchée, en USB 3 (5000 Mbit/s) ; `PROBLÈME` : en USB 2 (480), changez de port (un port bleu) ; `info` : pas branchée, le conteneur démarrera sans elle |
-| caméra de la tête | `OK` : la RealSense et son nœud couleur (`/dev/videoN`, YUYV) ; `PROBLÈME` : RealSense introuvable, ou sans image couleur : redémarrez le robot (sans elle, pas de recalage sur les mires) |
+| caméra de la tête | `OK` : la RealSense et son nœud couleur (`/dev/videoN`, YUYV) ; `ATTENTION` : RealSense introuvable, ou sans image couleur : la navigation marche sans elle, seul le recalage sur les mires est coupé (la commande dit quand même « Jetson prêt ») ; pour la retrouver, redémarrez le robot |
 
 Une fois l'image envoyée (étape 4), `verifier` lance aussi un conteneur jetable qui doit voir les
 sujets du robot `/state_estimator/odom_pelvis` et `/lf/sportmodestate` depuis ROS 2 Humble. C'est
