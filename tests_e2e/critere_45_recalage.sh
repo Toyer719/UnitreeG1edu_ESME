@@ -9,8 +9,12 @@
 #     automatique part après fini ; au retour à l'accueil, un recalage fini (déclencheur retour) ;
 #   - « Y aller » cdi (arrêt sur la mire) : fini, le robot à 0,1 m du centre de la mire, tourné comme sa flèche,
 #     aveugle_m au moins 0,7 ;
-#   - « Recaler maintenant » (accueil) : fini ; /recalage/etat conforme tout du long ; dans Firefox, le petit état de la
-#     barre d'état dit « Recalé » ; aucun processus restant.
+#   - « Recaler maintenant » (accueil) : fini ;
+#   - la mire de b204 écrite avec une orientation fausse de 29,3° dans salles.yaml (la feuille de Gazebo ne bouge pas) :
+#     « Y aller » b204 : refuse (ecart_enorme), aucune correction du repérage demandée, le robot reste repéré, le
+#     retour automatique part quand même et le robot rentre à l'accueil (corrections après revue) ;
+#   - /recalage/etat conforme tout du long ; dans Firefox, le petit état de la barre d'état dit « Recalé » ; aucun
+#     processus restant.
 # La caméra de la tête de Gazebo est celle de l'agent Caméra de la tête : sans elle, « en attente » (77), sauf avec
 # E2E_CAMERA_TETE=fabriquee (une caméra fabriquée par projection depuis la vérité, pour essayer la chaîne).
 source "$(dirname "$0")/commun.sh"
@@ -36,7 +40,7 @@ serveur_pid=$(pgrep -f "uvicorn atelier.serveur.main:app .*--port $PORT" | tr '\
 sleep 3
 "$PY" "$OUTILS18" restes --lieux "$ATELIER_LIEUX" --sauf $serveur_pid || echoue "des processus restent après « Arrêter »"
 case $code in
-  0) reussi "recalage en répétition : repérage décalé de 0,36 m corrigé, b204 à moins de 0,1 m, cdi sur la mire, retour recalé, « Recaler maintenant »" ;;
+  0) reussi "recalage en répétition : repérage décalé de 0,36 m corrigé, b204 à moins de 0,1 m, cdi sur la mire, retour recalé, « Recaler maintenant » ; mire faussée de 29° : refusé, le robot reste repéré et la visite continue" ;;
   77) en_attente "$(grep 'EN ATTENTE' "$TRAVAIL/journaux/critere_45.log" | tail -n 1)" ;;
   *) echoue "$(grep -E 'ÉCHEC|Error|Traceback' "$TRAVAIL/journaux/critere_45.log" | tail -n 1 | cut -c1-500)" ;;
 esac

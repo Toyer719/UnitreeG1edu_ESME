@@ -12,8 +12,11 @@ Recalage.
       0,087) ; « Y aller » b204 : observation → correction (/reperage/demander près de la vérité) → placement →
       fini en moins de 90 s, TF et robot (vérité /g1_jumeau/odom) à 0,1 m de la vérité et de b204, précision
       cohérente, retour automatique seulement après le recalage ; recalage au retour (déclencheur retour) ; « Y
-      aller » cdi : le robot finit sur la mire (fin à l'aveugle) ; « Recaler maintenant » ; /recalage/etat conforme
-      tout du long ; le petit état de la barre d'état dit « Recalé » (Firefox sans fenêtre) ;
+      aller » cdi : le robot finit sur la mire (fin à l'aveugle) ; « Recaler maintenant » ; la mire de b204 écrite
+      avec une orientation fausse de 29,3° dans salles.yaml : refuse (ecart_enorme), aucune correction du
+      repérage demandée, le robot reste repéré, le retour automatique part quand même et le robot rentre à
+      l'accueil ; /recalage/etat conforme tout du long ; le petit état de la barre d'état dit « Recalé »
+      (Firefox sans fenêtre) ;
   outils_recalage_e2e.py critere-46 --api URL --lieu ID
       même montage, une visite à chaque cas : ARRÊT pendant le placement, « Bloquer », faux G1 assis, pilotage :
       annule, robot arrêté, 15 s sans mouvement après la levée et aucun nouveau recalage ; mire absente ; écart
@@ -650,6 +653,43 @@ def critere_45(args):
         demandes = [x for _, x in obs.messages('/recalage/demande', t)]
         verifier(demandes and demandes[-1].get('source') == 'atelier', f'/recalage/demande : {demandes}')
         ok(f'« Recaler maintenant » (accueil) : {fin["message"]}')
+
+        # 5 bis (corrections après revue, le défaut bloquant). La mire de b204 est écrite dans salles.yaml avec une
+        # orientation fausse de 29,3° (la feuille a tourné, ou la valeur a été mal saisie ; la feuille de Gazebo n'a
+        # pas bougé). Avant : la correction du repérage demandée par le recalage échouait, le robot n'était plus
+        # repéré et restait à b204. Maintenant : refuse (ecart_enorme), aucune correction demandée, le robot reste
+        # repéré, le retour automatique part quand même et le robot rentre à l'accueil (décisions D1 et D2).
+        from atelier.tests.test_recalage_communs import poser_mires
+        juste = dict(b204.mire)
+        fausse = dict(juste, pose=dict(juste['pose'], theta=round(juste['pose']['theta'] + math.radians(29.3), 4)))
+        poser_mires(dossier, {'b204': fausse})
+        try:
+            time.sleep(6.0)                          # le nœud recalage relit salles.yaml (toutes les 2 s)
+            t = y_aller(args, obs, 'b204')
+            attendre_arrivee(obs, t, 'b204')
+            t_arrivee = time.monotonic()
+            fin = obs.attendre_fin_recalage(t, 120, 'mire faussée : le recalage de b204 ne finit pas', 'b204')
+            verifier(fin.get('etat') == 'refuse' and fin.get('probleme') == 'ecart_enorme', f'mire faussée : {fin}')
+            verifier('continue' in fin.get('message', ''), f'mire faussée : message {fin.get("message")}')
+            verifier(demande_reperage_apres(obs, t) is None,
+                     'mire faussée : une correction du repérage a été demandée quand même')
+            t_retour = obs.attendre(retour_parti, 60, 'mire faussée : le retour automatique ne part pas (le robot '
+                                                      'reste à b204)')
+            reperage = obs.dernier('/reperage/etat') or {}
+            verifier(reperage.get('etat') == 'repere', f'mire faussée : le robot n\'est plus repéré : {reperage}')
+            verifier(obs.tf() is not None and ecart_a(obs.tf(), obs.verite())[0] < 0.1,
+                     f'mire faussée : TF map → base_link {obs.tf()} loin de la vérité {obs.verite()}')
+            attendre_arrivee(obs, t_retour, 'accueil')
+            fin_retour = obs.attendre_fin_recalage(t_retour, 120, 'mire faussée : pas de recalage au retour à '
+                                                                  'l\'accueil', 'accueil')
+            verifier(fin_retour.get('etat') == 'fini', f'mire faussée : recalage au retour : {fin_retour}')
+            e_a = ecart_a(obs.verite(), (accueil.pose.x, accueil.pose.y, accueil.pose.theta))
+            verifier(e_a[0] < TOLERANCE_M, f'mire faussée : robot à {e_a[0]:.2f} m de l\'accueil au retour')
+        finally:
+            poser_mires(dossier, {'b204': juste})
+        ok(f'mire de b204 faussée de 29,3° dans salles.yaml : refuse (ecart_enorme, écart {fin["ecart"]}), aucune '
+           f'correction du repérage demandée, robot toujours repéré ; le retour automatique part '
+           f'{t_retour - t_arrivee:.1f} s après l\'arrivée et le robot rentre à {e_a[0] * 100:.1f} cm de l\'accueil')
 
         # 6. /recalage/etat conforme tout du long ; le petit état de la barre d'état
         n = len(obs.messages('/recalage/etat'))
