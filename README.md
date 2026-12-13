@@ -544,10 +544,11 @@ caméra de la tête (hauteur, inclinaison, avance, champ, avec une petite aide p
 la navigation. En ligne de commande : `g1-guide navigation … --course oui|non|auto`.
 
 Les seuils de marche en course sont encore inconnus (le 27/10, à 0,1 m/s en course : aucun pas) : on garde
-ceux du pont et on les mesure à la séance 3 :
+ceux du pont et on les mesure à la séance 3, au portique, pont en consignes brutes (étape M de
+`docs/tutoriel-seance-3.md`, qui donne aussi les mesures de côté et en rotation) :
 
 ```bash
-python3 -m g1_bridge.mesure seuil --axe vx --de 0.1 --a 0.3 --pas 0.05 --mode course --enregistrer seuils_course.jsonl
+python3 -m g1_bridge.mesure seuil --axe vx --de 0.1 --a 0.3 --pas 0.05 --mode course --enregistrer ~/robot-g1-donnees/mesures/course.jsonl
 ```
 
 ### Les fichiers d'un lieu
@@ -693,6 +694,9 @@ navigation sont ceux de l'Atelier G1 (section ci-dessus : `g1-monde simuler`,
 4. Câble branché, `source ~/robot-g1/setup/robot.sh`, `g1-atelier`, puis **Vérifier le robot**
    (ci-dessous) : tout doit être OK avant de lancer quoi que ce soit.
 
+Le pas-à-pas de la prochaine séance (la veille, le matin, chaque étape avec ses commandes) :
+`docs/tutoriel-seance-3.md`, et sa feuille de résultats `docs/releves/seance-3.md`.
+
 ### Vérifier le robot (diagnostic en un clic)
 
 Sur l'accueil de l'Atelier (carte **Robot réel**), dans la barre d'outils et dans **Naviguer**, le bouton
@@ -821,12 +825,19 @@ le PC) :
   Unitree en repères pour Nav2.
 
 **État** : tout est prêt et répété sans robot, contre un faux G1 dans Gazebo (critères 16 à 20, 34
-et 36 de `tests_e2e/tout.sh`). La séance n° 1 avec le robot (27/10) a validé le scan et l'ordre de
+et 36 de `tests_e2e/tout.sh` ; 45 à 48 pour le recalage, sa sécurité, le mode course et la caméra de
+la tête). La séance n° 1 avec le robot (27/10) a validé le scan et l'ordre de
 marche 7105 du pont ; elle a montré que le G1 ne fait **aucun pas à 0,1 m/s** (il marche à 0,2) et
 que le mode lu par 7001 vaut 0, 3, 501 ou 802 : le pont en tient compte depuis la vague 5 (voir
-« Les sécurités »). Le conteneur, le repérage et le premier trajet restent à essayer sur le vrai
-robot : suivez **`docs/tutoriel-seance-2.md`** (brouillon de la séance n° 2, avec sa feuille
-`docs/releves/seance-2.md`) ; le déroulé de référence est `docs/seance-robot.md`.
+« Les sécurités »). La séance n° 2 (10/11, 30 minutes) a mesuré les seuils en marche normale
+(0,12 m/s en avant et de côté, 0,15 à 0,20 rad/s en rotation) et mis l'image du conteneur sur le
+Jetson ; le 19/11, la caméra de la tête a vu une mire. Le conteneur, le repérage, le premier trajet,
+le recalage sur les mires et le mode course restent à essayer sur le vrai robot : suivez
+**`docs/tutoriel-seance-3.md`** (séance n° 3, la dernière avant la démo du 18/12), avec sa feuille
+de résultats `docs/releves/seance-3.md`. Les deux existent aussi en Word, à imprimer :
+`docs/word/Seance3_A_faire.docx` et `docs/word/Seance3_A_remplir.docx` (`docs/word/LISEZMOI.md`).
+`docs/tutoriel-seance-2.md` (la séance n° 2) et `docs/seance-robot.md` (le déroulé d'origine) sont
+gardés comme référence.
 
 #### 1. Installer le conteneur sur le Jetson
 
@@ -950,7 +961,8 @@ robot-g1/
 ├── lieux/          paquets de lieu (demo : le lycée d'exemple)
 ├── tests_e2e/      critères de recette de l'Atelier (tout.sh)
 ├── docker/         conteneur de la navigation pour le Jetson du robot (g1-jetson)
-├── docs/           plan de l'Atelier, journal, séance robot, installation du Jetson, relevés
+├── docs/           plan de l'Atelier, journal, tutoriels des séances robot (tutoriel-seance-3.md : la prochaine),
+│                   installation du Jetson, relevés (feuilles de résultats), word/ (fiches et documents Word)
 ├── setup/          installation et environnement (env.sh, robot.sh)
 ├── third_party/    dépôts Unitree, versions dans VERSIONS.txt
 ├── ws/            espace de travail ROS 2 : pilote LiDAR, FAST-LIO2, g1_sim, g1_nav, g1_bridge (pont), g1_jumeau (faux G1),

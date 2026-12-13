@@ -1516,3 +1516,51 @@ Travail de l'agent Passants, coupé par la limite d'utilisation juste avant la f
 - **À la fin** : plus aucun processus de la recette (Atelier, Gazebo, Nav2, faux G1, nœud recalage, Firefox), aucun conteneur (`docker ps -a` vide) ; `git status` propre sauf `lieux/seance` (hors Git).
 - **À vérifier sur le robot** (séance 3 ; 14.10) : rien de la vague 7 n'a tourné sur le vrai G1 depuis les essais de `g1-mire` et `g1-camera-tete` du 19/11. **Avant la séance : remettre le pilote NVIDIA (ci-dessus) et envoyer les images refaites (`g1-jetson envoyer`)** : le relais du repérage et le guide corrigés tournent dans le conteneur. Puis : la caméra de la tête lancée par `g1-jetson demarrer` (10 images/s sur le PC, avec la See3CAM) et sa position réelle dans « Réglages du robot » (les seuils de cohérence de 3° et 5 cm avec la vraie D435i) ; un PDF imprimé à 100 % (carré de 150 mm, trait de 10 cm) ; une mire au sol vue de 0,6 à 1,5 m, une mire murale à 30 et 50 cm ; la relance du repérage (1804) robot debout et la garde du relais quand elle échoue ; un recalage complet sur un point libre, puis lié, puis sur la mire (0 m) : avec le modèle des pas du vrai robot, la simulation finit au pire à 18 cm de la pose visée, à mesurer en vrai (régler `recalage.tolerance_m` si « Recalé au mieux ») ; les petits pas à travers la surveillance des obstacles ; le cap à l'arrivée (Nav2 arrive avec jusqu'à 0,4 rad d'écart : la mire peut sortir de l'image) ; en course : 7001 = 802, les seuils (`g1_bridge.mesure … --mode course`), le glissement pendant les petits pas, la pastille, une danse refusée.
 - **Reste** : la séance 3 (ci-dessus) ; les documents de la séance 3 (agent Documents) ; `corriger_reperage` reste vrai par défaut et la fenêtre du recalage ne se ferme pas seule (notés par le correcteur) ; une coupure du Wi-Fi pendant `tout.sh` fait échouer le critère en cours (il suffit de le relancer ; aucune ce soir) ; marge proche du seuil, comme aux vagues 5 et 6 : critère 26 (ralenti à 57 % pour 60 % au plus) ; l'arrêt sans trace des autres nœuds (pont, pilotage, personnes, faux G1… : même course de rclpy, pas vue chez eux). L'Atelier lancé en arrière-plan par un script (SIGINT ignoré) arrête ses programmes plus lentement : sans effet en usage normal (terminal), à durcir un jour (rendre SIGINT aux programmes lancés).
+
+## 14/12/2026, 0 h 30 : fin de la vague 7 (documents)
+
+- **Montage** : agent Documents, domaine 169, partition `v7_documents`, port 8169 (`ROS_LOCALHOST_ONLY=1` pour les
+  mesures contre le faux G1 ; 0 pour la répétition avec Nav2, exception de 12.11 comme `tests_e2e/commun.sh`) ;
+  dossier de travail `~/robot-g1-donnees/vague7/travail/documents/` (`avancement.md` tient le fil). `lieux/demo`, `lieux/seance` et
+  `lieux/bomboclat` n'ont pas été touchés (la répétition a tourné sur une copie de `seance`) ; rien n'a été envoyé au
+  vrai robot ; l'Atelier de l'utilisateur (port 8000) n'a pas été touché ; rien n'a été poussé sur GitHub.
+- **Documents écrits et commités** (b930691, puis le commit de ce journal) : `docs/tutoriel-seance-3.md` (918 lignes)
+  et sa feuille `docs/releves/seance-3.md` ; les fiches Word `docs/word/Seance3_A_faire.docx` (28 pages) et
+  `Seance3_A_remplir.docx` (16 pages), avec leurs sources (`docs/word/sources/fiches/`) et `docs/word/LISEZMOI.md` ;
+  le README (état du vrai robot, mode course, contenu du dossier) ; un renvoi vers la séance 3 en tête de
+  `docs/tutoriel-seance-2.md` et de `docs/seance-robot.md`. Le rapport technique et le document du logiciel ne sont
+  pas refaits.
+- **Ce que la séance 3 reprend** : le 10/11 (séance 2, 30 minutes), seules les étapes A et M ont été faites, en
+  marche normale ; aucun repérage, aucun trajet. La séance 3 reprend donc la sécurité du pont (C4, C5), le repérage
+  (E) et le premier trajet (F), et ajoute la vague 7 : D (envoyer les images refaites le 13/12), M (les seuils en mode
+  course), T (la caméra de la tête au mètre ruban), K (premier recalage, à la main), R (recalage à l'arrivée : à 1 m
+  de la mire, sur la mire, ARRÊT pendant un recalage, mire cachée), N (plusieurs points, un trajet en course), et
+  deux options (P : une danse refusée en course ; V : la démo complète). 2 h 50 sans les options, plus 1 h la veille
+  et 30 minutes le matin.
+- **Essais sans robot** (journaux dans le dossier de travail) : les commandes de mesure en mode course contre le faux
+  G1 (`essai_mesures_course.log` ; le pont refuse `vy_max` au-dessus de 0,25 : le tutoriel met 0,3 / 0,25 / 0,5) ; le
+  déroulé du recalage sur une copie du lieu « seance » avec ses trois mires (`repetition_seance3.log`) : accueil recalé
+  à 1 cm (à la main), « Essai à 2,5 m » à 2 cm (arrêt lié à 1 m, 1 petit pas), accueil au retour à 5 puis 4 cm
+  (2 petits pas), « 1 » posé sur sa mire à 2 cm après 0,7 m sans la voir (3 petits pas). Les commandes des fiches
+  sont celles du tutoriel (comparées par un script).
+- **Avancement du projet recalculé** (mêmes poids que le 31/10 et le 10/11) : **environ 63 %** (63,0 % pondéré) pour
+  92 % du temps (jour 54 sur 59). Le logiciel en simulation est à 97 %, la liaison avec le vrai robot à 45 % et le
+  guide réel à 10 % : ce qui reste se fait avec le robot.
+- **Constats, non corrigés (hors du périmètre de l'agent)** :
+  - l'horloge du Jetson : « Vérifier le robot » conseille de le remettre à l'heure (`atelier/diagnostic/verdicts.py`)
+    et `g1-jetson verifier` compte un problème au-delà d'une seconde (`docker/jetson.py`), alors que l'écart d'environ
+    50 s avec le PC est connu depuis le 10/11 et sans effet (le Jetson est d'accord avec le PC1 du robot). Le tutoriel
+    dit de ne pas y toucher ; il faudrait comparer le Jetson au robot, pas au PC ;
+  - la carte du lieu « seance » a deux petites taches occupées, à 40 cm de la croix et à 36 cm de « Essai à 2,5 m » :
+    dans Gazebo, la répétition sur ce lieu ne part pas de l'accueil (la tache devient un mur dans le cercle d'arrêt).
+    Sans effet connu sur le vrai robot ; à regarder sur place (ligne B3 de la feuille) ; l'Atelier n'a pas d'outil pour
+    effacer une tache de la carte ;
+  - sur cette carte, le couloir « 1 »–« 2 » traverse des tables et « 3 » est à 28 cm d'un obstacle : le tutoriel ne
+    relie que l'accueil, « Essai à 2,5 m » et « 1 » ;
+  - `g1_bridge.mesure` écrit « à gauche de le robot » (faute de français, sans effet) ; dans « Réglages du robot », le
+    bouton « Inclinaison d'après une mire à 1,00 m » donne une valeur approchée : le tutoriel lit plutôt
+    l'inclinaison mesurée par le recalage (étape K3).
+- **À la fin** : aucun processus de l'agent, aucun conteneur ; `git status` propre sauf `lieux/seance` (hors Git).
+- **Reste** : la séance 3 elle-même. Avant : remettre le pilote NVIDIA (il faut `sudo`), la répétition de la veille
+  (`tests_e2e/tout.sh 16 19 20 36 45 46 47 48`), placer et imprimer les trois mires (section 1.4 du tutoriel). Le
+  document du logiciel (82 pages) décrit encore les vagues 5 et 6.

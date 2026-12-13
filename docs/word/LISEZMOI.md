@@ -2,9 +2,67 @@
 
 | Fichier | Contenu | Pages |
 |---|---|---|
+| `Seance3_A_faire.docx` | Séance robot n° 3 (les mires, le recalage, le mode course ; dernière séance avant la démo du 18/12) : ce qu'il faut faire, pas à pas (la veille, le matin, les étapes A à V, commandes exactes, cases à cocher, dépannage, lexique), avec l'avancement du projet au 13/12 | 28 |
+| `Seance3_A_remplir.docx` | Séance robot n° 3 : feuille de résultats à remplir (mêmes lignes que `docs/releves/seance-3.md`, seuils en mode course, caméra de la tête, tableau des recalages, messages d'erreur, notes) | 16 |
 | `Seance2_A_faire.docx` | Séance robot n° 2 : ce qu'il faut faire (préparation, étapes, commandes, cases à cocher), avec l'avancement du projet | 26 |
 | `Seance2_A_remplir.docx` | Séance robot n° 2 : feuille de résultats à remplir (mêmes lignes que `docs/releves/seance-2.md`, mesures des seuils, voix, notes) | 14 |
 | `Atelier_G1_documentation_logiciel.docx` | Document complet sur le logiciel : technologies, code, sécurité, construction, revues et recettes des vagues 5 et 6, interface (vague 5) et chapitre de la vague 6, avec leurs captures | 82 |
+
+**Fiches de la séance n° 3 : vague 7, nuit du 13 au 14/12/2026**, après la recette (48 / 48) ; agent Documents.
+Les deux fiches `Seance3_…` sont nouvelles. Celles de la séance n° 2 et le document du logiciel ne sont pas refaits
+(le document du logiciel décrit les vagues 5 et 6 ; pour les mires, le recalage et la nouvelle interface, voir le
+rapport technique, à la fin de ce fichier).
+
+- **la fiche « à faire »** (28 pages) suit `docs/tutoriel-seance-3.md`, écrit la même nuit : où en est le projet ; ce
+  qu'on sait depuis le 27/10, le 10/11 et le 19/11, ce que la vague 7 a ajouté, le but de la séance ; les 9 règles
+  d'or ; **la veille** (charger, remettre le pilote NVIDIA, la répétition `tests_e2e/tout.sh 16 19 20 36 45 46 47 48`,
+  l'image du Jetson, les trois mires du lieu « Séance robot » à placer dans l'Atelier, à imprimer à 100 % et à mesurer
+  à la règle) ; **le matin** (la croix, la place libre, les deux taches de la carte à regarder, poser les mires au
+  mètre ruban) ; **la séance**, 13 étapes, 2 h 50 sans les deux options : A (brancher, « Vérifier le robot », ouvrir la
+  séance), D (`g1-jetson envoyer` : les images refaites le 13/12), M (les seuils en mode course, pont en consignes
+  brutes, au portique), C (la sécurité du pont, en course puis en marche normale), P (une danse refusée en course, en
+  option), T (la caméra de la tête au mètre ruban, « Réglages du robot »), E (le repérage, la caméra de la tête), F (le
+  premier trajet, à 0,2 m/s), K (le premier recalage, à la main, sur la croix), R (le recalage à l'arrivée : à 1 m de
+  la mire, sur la mire, ARRÊT pendant un recalage, une mire cachée), N (plusieurs points à la suite, un trajet en
+  course), V (la démo d'accueil complète, en option), Fin ; « Si ça ne marche pas » (32 lignes et le plan B au câble) ;
+  ce qu'il faut me rapporter ; un lexique de 23 mots ;
+- **la feuille « à remplir »** (16 pages) a les lignes de `docs/releves/seance-3.md` (B0 à B3, A1 à A3, D1, D2, M0 à
+  M5, C1, C4 à C6, P1, P2, T1 à T3, E1 à E4, F1 à F5, K1 à K5, R1 à R7, N1 à N3, V1 à V3, Fin, Z1, Z2), les tableaux
+  des mesures (les trois mires, les lignes de « Vérifier le robot », les seuils en course, la caméra de la tête, la
+  précision du repérage, la rotation finale, les réglages lus sur la mire), **le tableau des recalages** (une ligne
+  par recalage des étapes K, R et N), les messages d'erreur et les notes ;
+- **l'avancement du projet** est recalculé avec les mêmes poids que le 31/10 et le 10/11 : **environ 63 %** du travail
+  pour 92 % du temps (jour 54 sur 59) ; le logiciel est fait et vérifié sans robot, c'est le travail avec le vrai
+  robot qui est en retard (aucun repérage ni trajet sur le vrai G1 à ce jour) ;
+- **les images** : deux schémas Graphviz (qui parle à qui ; le sol vu de dessus avec la croix, la flèche et les trois
+  mires) et trois morceaux de captures de la **nouvelle** interface (le panneau « Mire ArUco » avec une feuille de
+  mire, la fenêtre « Réglages du robot », la fenêtre « Recalage sur les mires ») : captures de la recette et du
+  rapport technique, prises sur le lieu d'essai « Lycée démo » (les légendes le disent) ; aucune capture de l'ancienne
+  interface ;
+- **vérifications** : les commandes sont celles du tutoriel (comparées par un script, commentaires retirés : sur les
+  68 lignes des blocs du tutoriel, 62 sont dans la fiche à l'identique ; les 6 autres sont un exemple d'affichage,
+  résumé en une phrase, et les deux `ros2 param set /guide …`, où la fiche écrit D et T à la place des valeurs à
+  calculer), elles-mêmes vérifiées dans le dépôt et essayées contre le faux G1 ; les deux fichiers passent le validateur OOXML du skill docx (« All validations
+  PASSED! ») ; **chaque page** du PDF de contrôle a été regardée (planches de 6 pages) et la mise en page corrigée
+  (aucun tableau coupé dans la feuille à remplir, aucune page presque vide, le lexique sur une page) ;
+- **ce que ces fiches ne peuvent pas garantir** : elles sont écrites sans le robot. Rien de la vague 7 n'a tourné sur
+  le vrai G1, sauf la caméra de la tête et une mire le 19/11 : les durées et les « Attendu » viennent de la
+  simulation. En cas d'écart entre la fiche et le tutoriel, suivre le tutoriel.
+
+Sources des fiches de la séance n° 3 : `sources/fiches/generer_fiches_seance3.py` (à lancer),
+`seance3_commun.py` (schémas, avancement), `seance3_a_faire.py`, `seance3_a_remplir.py`, `images_seance3.py`
+(découpe des captures, avec Pillow), `schemas_seance3/`, `rendu/rendre_seance3.sh` et `rendu/planches.py` ; la mise en
+page vient de `generer_fiches.py` (le générateur de la séance n° 2, importé tel quel, non modifié). Dossier de
+travail : `~/robot-g1-donnees/vague7/travail/documents/fiches/` (les captures sont lues dans
+`~/robot-g1-donnees/vague7/captures/` et `~/robot-g1-donnees/rapport_technique/captures/`, hors du dépôt). Pour les
+refaire, puis recopier les deux `.docx` ici :
+
+```bash
+~/robot-g1/.venv-projet/bin/python ~/robot-g1-donnees/vague7/travail/documents/fiches/images_seance3.py
+~/robot-g1-donnees/vague7/travail/documents/fiches/rendu/rendre_seance3.sh
+~/robot-g1/.venv-projet/bin/python ~/robot-g1-donnees/vague7/travail/documents/fiches/rendu/planches.py Seance3_A_faire Seance3_A_remplir
+cp ~/robot-g1-donnees/vague7/travail/documents/fiches/Seance3_A_*.docx ~/robot-g1/docs/word/
+```
 
 **Version de la vague 6, du 10/11/2026**, après la recette (42 / 42, 2 885 tests réussis, 0 échec) ; agent Documents :
 

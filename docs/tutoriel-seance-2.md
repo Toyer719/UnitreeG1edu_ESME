@@ -1,5 +1,12 @@
 # Séance robot n° 2 : brouillon (date à fixer)
 
+> **Séance faite en partie le 10/11** (30 minutes : les étapes A et M seulement ; les seuils en marche
+> normale sont mesurés, le repérage et le premier trajet n'ont pas été faits). Ce tutoriel est gardé tel
+> quel, comme trace. Depuis la vague 7 (13/12), l'interface de l'Atelier a une nouvelle allure (mêmes
+> boutons, menu « Avancé » à droite de chaque ruban), le pont accepte le mode course, et un point peut
+> avoir une mire sur laquelle le robot se recale. Pour la séance suivante, qui reprend le repérage et le
+> premier trajet : **`docs/tutoriel-seance-3.md`**.
+
 Ce tutoriel suit toute la journée, dans l'ordre :
 
 1. la veille au soir ;

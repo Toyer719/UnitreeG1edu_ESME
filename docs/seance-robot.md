@@ -23,6 +23,13 @@ C'est ce qu'on vérifie ici, dans cet ordre : le pont au portique, puis le repé
 > séance n° 2, pas à pas, est dans `docs/tutoriel-seance-2.md`** (mesures des seuils, Jetson, repérage,
 > premier trajet, caméra See3CAM, carte d'Unitree, nouveau scan, pilotage et une danse sûre).
 
+> **Mise à jour de la vague 7 (13/12/2026).** La séance n° 2 (10/11, 30 minutes) a mesuré les seuils en
+> marche normale ; le repérage et le premier trajet n'ont pas encore été faits sur le vrai robot. Depuis
+> la vague 7, le pont accepte aussi le **mode course** (choisi à la télécommande), la caméra de la tête
+> démarre avec la navigation et le robot se **recale sur des mires** à l'arrivée. **Le déroulé de la
+> séance n° 3, pas à pas, est dans `docs/tutoriel-seance-3.md`** (feuille de résultats :
+> `docs/releves/seance-3.md`).
+
 ## Les règles de la séance
 
 - **Deux personnes.** L'une tient la télécommande officielle pendant toute la séance, le doigt
