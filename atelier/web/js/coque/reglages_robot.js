@@ -1,6 +1,6 @@
 // Les réglages du robot dans le lieu (vague 7, sections 14.5 à 14.7 du plan) : module de l'agent Mode course.
 //
-// Contrat (les outils de la coque, comme js/coque/diagnostic.js : {mode, repetition, lieu, etage, api,
+// Contrat (les outils de la coque, comme js/coque/diagnostic.js : {mode, repetition, lieu, nomLieu, etage, api,
 // message(texte, genre, details), confirmer(texte, options), ouvrirCommande(id)}) :
 //   ouvrirReglagesRobot(outils) → promesse
 //       la fenêtre « Réglages du robot » dans la page ([data-role=reglages-robot], data-ferme-echap), sous la barre
@@ -14,7 +14,9 @@
 //       et « Recalage » ([data-reglage=automatique|tolerance|ecart-max]) ;
 //       ✓ Enregistrer ([data-role=enregistrer-reglages]) : PUT /api/lieux/{id}/reglages-robot {robot, recalage} ;
 //       un changement compte au prochain lancement de la navigation (la fenêtre le dit) ; Annuler, ✗ et Échap la
-//       ferment sans rien écrire ;
+//       ferment sans rien écrire ; le retour ([data-role=reglages-robot-retour], data-genre succes | erreur | info)
+//       est un cadre de la couleur de l'état avec son icône ; une valeur refusée : son champ est marqué
+//       (aria-invalid, bord rouge), montré et prend le curseur ; le sous-titre dit le nom du lieu ;
 //   executer(nom, valeur, outils)
 //       les commandes du ruban simulation.reglages-robot et navigation.reglages-robot (nom « reglages-robot »).
 // Données : GET /api/lieux/{id}/reglages-robot (routes/reglages_robot.py). Textes simples, sans jargon ROS ; aucune
@@ -25,11 +27,15 @@ import { abonner } from '../direct.js';
 import { fenetreOuverte } from './confirmation.js';
 import { icone } from './icones.js';
 
-// Bornes des champs de la fenêtre (unités de la fenêtre), dans celles du schéma lieu (robot, recalage)
+// Bornes des champs de la fenêtre (unités de la fenêtre), dans celles du schéma lieu (robot, recalage). L'écart
+// accepté s'arrête à 0,9 m (atelier.lieu.recalage.ECART_MAX_PLAFOND_M : sous la limite du repérage, 1,0 m ; une
+// valeur plus grande ne compterait que pour 0,9 m)
 export const BORNES = {
   cameraZ: [30, 200], cameraTangage: [0, 89], cameraX: [-100, 100], cameraChamp: [30, 120],
-  tolerance: [2, 30], ecartMax: [0.2, 2],
+  tolerance: [2, 30], ecartMax: [0.2, 0.9],
 };
+// L'icône du retour, par genre (DESIGN.md : un état = un cadre de sa couleur avec son icône)
+export const ICONES_RETOUR = { succes: 'coche', erreur: 'alerte', info: 'info' };
 export const LIBELLES = {
   cameraZ: 'Hauteur de la caméra', cameraTangage: 'Inclinaison vers le bas', cameraX: 'Avance de la caméra',
   cameraChamp: 'Champ de vision', tolerance: 'Précision visée', ecartMax: 'Écart accepté',
@@ -96,20 +102,25 @@ export function valeursFenetre(reglages) {
   };
 }
 
-// Les problèmes des valeurs tapées, en français (liste vide : tout va bien)
-export function verifierValeurs(v) {
-  const erreurs = [];
+// Les problèmes des valeurs tapées : [{cle, message}], dans l'ordre des champs (liste vide : tout va bien)
+export function problemesValeurs(v) {
+  const problemes = [];
   Object.keys(BORNES).forEach((cle) => {
     const x = v[cle];
     const b = BORNES[cle];
     if (typeof x !== 'number' || !isFinite(x)) {
-      erreurs.push(LIBELLES[cle] + ' : un nombre est attendu.');
+      problemes.push({ cle: cle, message: LIBELLES[cle] + ' : un nombre est attendu.' });
     } else if (x < b[0] || x > b[1]) {
-      erreurs.push(LIBELLES[cle] + ' : de ' + nombreFr(b[0], 2) + ' à ' + nombreFr(b[1], 2) + ' ' + UNITES[cle]
-        + ', pas ' + nombreFr(x, 2) + '.');
+      problemes.push({ cle: cle, message: LIBELLES[cle] + ' : de ' + nombreFr(b[0], 2) + ' à ' + nombreFr(b[1], 2)
+        + ' ' + UNITES[cle] + ', pas ' + nombreFr(x, 2) + '.' });
     }
   });
-  return erreurs;
+  return problemes;
+}
+
+// Les mêmes, en phrases seulement (liste vide : tout va bien)
+export function verifierValeurs(v) {
+  return problemesValeurs(v).map((p) => p.message);
 }
 
 // Le corps de PUT …/reglages-robot : la caméra complète (y, roulis, lacet, largeur et hauteur de l'image gardés),
@@ -226,7 +237,10 @@ function construireFenetre(outils) {
   const h2 = el('h2', 'reglages-robot-titre', 'Réglages du robot');
   h2.id = 'reglages-robot-titre';
   titres.appendChild(h2);
-  titres.appendChild(el('span', 'reglages-robot-sous-titre', 'Lieu « ' + (outils.lieu || '') + ' »'));
+  // le nom du lieu, comme dans la barre d'outils (pas son identifiant)
+  const sousTitre = el('span', 'reglages-robot-sous-titre', outils.nomLieu || outils.lieu || '');
+  sousTitre.setAttribute('data-role', 'reglages-robot-lieu');
+  titres.appendChild(sousTitre);
   entete.appendChild(titres);
   const fermer = el('button', 'bouton-icone petit reglages-robot-fermer');
   fermer.type = 'button';
@@ -310,6 +324,10 @@ function construireFenetre(outils) {
     // une confirmation ouverte au-dessus se ferme d'abord ; la coque reçoit aussi Échap (l'ARRÊT si le robot bouge)
     if (ev.key === 'Escape' && !fenetreOuverte()) fermerFenetre();
   };
+  // une frappe dans un champ refusé retire sa marque (elle revient au prochain « Enregistrer » s'il est encore faux)
+  corps.addEventListener('input', (ev) => {
+    if (ev.target && ev.target.removeAttribute) ev.target.removeAttribute('aria-invalid');
+  });
   fermer.addEventListener('click', fermerFenetre);
   annuler.addEventListener('click', fermerFenetre);
   enregistrer.addEventListener('click', () => enregistrerFenetre(f));
@@ -326,17 +344,41 @@ function construireFenetre(outils) {
   return f;
 }
 
+// Le retour : un cadre de la couleur de son genre (succes, erreur, info), son icône, le texte et la liste des refus
 function dessinerRetour(f, texte, genre, erreurs) {
+  const g = ICONES_RETOUR[genre] ? genre : 'info';
   f.retour.hidden = !texte;
   f.retour.textContent = '';
-  f.retour.setAttribute('data-genre', genre || 'info');
+  f.retour.setAttribute('data-genre', g);
   if (!texte) return;
-  f.retour.appendChild(el('p', 'reglages-robot-retour-texte', texte));
+  f.retour.appendChild(icone(ICONES_RETOUR[g], 16));
+  const corps = el('div', 'reglages-robot-retour-corps');
+  corps.appendChild(el('p', 'reglages-robot-retour-texte', texte));
   if (erreurs && erreurs.length) {
     const liste = el('ul', 'reglages-robot-erreurs');
     erreurs.forEach((m) => liste.appendChild(el('li', '', m)));
-    f.retour.appendChild(liste);
+    corps.appendChild(liste);
   }
+  f.retour.appendChild(corps);
+}
+
+// Marque les champs refusés (aria-invalid, bord rouge par la feuille de style) ; cles vide : plus aucune marque.
+// Le premier champ refusé est montré (la fenêtre défile) et prend le curseur.
+function marquerChampsFautifs(f, cles) {
+  Object.keys(BORNES).forEach((cle) => {
+    const e = f.champs[cle];
+    if (cles.indexOf(cle) >= 0) e.setAttribute('aria-invalid', 'true');
+    else e.removeAttribute('aria-invalid');
+  });
+  if (!cles.length) return;
+  const premier = f.champs[cles[0]];
+  try {
+    premier.scrollIntoView({ block: 'center' });
+    premier.focus({ preventScroll: true });
+  } catch (e) {
+    premier.focus();
+  }
+  if (premier.select) premier.select();
 }
 
 function remplir(f, reglages) {
@@ -349,6 +391,7 @@ function remplir(f, reglages) {
   });
   f.modeActuel.textContent = phraseModeRobot(reglages.maintenant);
   f.racine.setAttribute('data-occupe', 'non');
+  marquerChampsFautifs(f, []);
 }
 
 function lireValeurs(f) {
@@ -362,11 +405,15 @@ function lireValeurs(f) {
 async function enregistrerFenetre(f) {
   if (!f.reglages) return null;
   const v = lireValeurs(f);
-  const erreurs = verifierValeurs(v);
-  if (erreurs.length) {
-    dessinerRetour(f, 'Rien n\'est enregistré : corrigez ces valeurs.', 'erreur', erreurs);
+  const problemes = problemesValeurs(v);
+  if (problemes.length) {
+    dessinerRetour(f, 'Rien n\'est enregistré : corrigez ' + (problemes.length > 1 ? 'ces valeurs.' : 'cette valeur.'),
+      'erreur', problemes.map((p) => p.message));
+    // après le retour (il prend de la place dans la fenêtre) : le champ fautif est montré
+    marquerChampsFautifs(f, problemes.map((p) => p.cle));
     return null;
   }
+  marquerChampsFautifs(f, []);
   f.enregistrer.disabled = true;
   f.racine.setAttribute('data-occupe', 'oui');
   const avant = f.reglages.course;

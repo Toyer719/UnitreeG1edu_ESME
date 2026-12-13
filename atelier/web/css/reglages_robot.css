@@ -1,11 +1,13 @@
 /* Vague 7 (section 14.7 du plan) : la fenêtre « Réglages du robot », styles de js/coque/reglages_robot.js (agent
    Mode course). Seulement les jetons de css/theme.css, aucune couleur en dur. Posée sous la barre d'outils, à droite,
    comme la fenêtre du diagnostic : elle ne couvre jamais l'ARRÊT (z-index sous les confirmations, 5000, et sous
-   l'ARRÊT, 6000) ; elle défile seule si la page est basse (1366 × 768, 1024 × 768). */
+   l'ARRÊT, 6000) ni la barre d'état (l'état du recalage, « Ce qui tourne ») ; elle défile seule si la page est basse
+   (1366 × 768, 1024 × 768). */
 
 .reglages-robot-fenetre {
   position: fixed; z-index: 4000; top: calc(var(--h-barre-outils) + 10px); right: 12px;
-  width: min(520px, calc(100% - 24px)); max-height: calc(100% - var(--h-barre-outils) - 22px);
+  width: min(520px, calc(100% - 24px));
+  max-height: calc(100% - var(--h-barre-outils) - var(--h-barre-etat) - 20px);
   display: flex; flex-direction: column; min-height: 0; overflow: hidden;
   background: var(--surface); color: var(--texte); border: 1px solid var(--bord-fort); border-radius: var(--rayon);
   box-shadow: var(--ombre-forte); outline: none;
@@ -40,6 +42,10 @@
 .reglages-robot-champ { margin: 6px 0; }
 .reglages-robot-champ .champ-libelle { min-width: 170px; }
 .reglages-robot-champ input { max-width: 110px; flex: 0 1 110px; font-variant-numeric: tabular-nums; }
+/* une valeur refusée : le bord du champ de la couleur de l'erreur (et aria-invalid pour les lecteurs d'écran) */
+.reglages-robot-champ input[aria-invalid="true"] {
+  border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger);
+}
 .reglages-robot-case { margin: 6px 0; }
 .reglages-robot-aide { margin: 4px 0 0; font-size: 0.87rem; line-height: 1.35; color: var(--texte-doux); }
 .reglages-robot-mode {
@@ -49,13 +55,21 @@
 .reglages-robot-mode:empty { display: none; }
 .reglages-robot-calcul { margin: 2px 0 4px; }
 
-/* le retour d'un enregistrement (succès ou erreurs en français) */
+/* le retour d'un enregistrement (succès, erreurs en français, information) : un cadre complet de la couleur de
+   l'état, avec son icône (DESIGN.md) ; le texte reste de la couleur du texte */
 .reglages-robot-retour {
+  display: flex; align-items: flex-start; gap: 8px;
   margin: 0 14px 8px; padding: 8px 12px; border-radius: var(--rayon-petit); font-size: 0.9rem; flex: 0 0 auto;
-  background: var(--surface-3); max-height: 30vh; overflow-y: auto;
+  background: var(--surface-2); color: var(--texte); border: 1px solid var(--bord-fort);
+  max-height: 30vh; overflow-y: auto;
 }
-.reglages-robot-retour[data-genre="succes"] { color: var(--succes); font-weight: 600; }
-.reglages-robot-retour[data-genre="erreur"] { color: var(--danger-texte); }
+.reglages-robot-retour[hidden] { display: none; }
+.reglages-robot-retour > svg { flex: 0 0 auto; margin-top: 2px; color: var(--texte-doux); }
+.reglages-robot-retour-corps { flex: 1 1 auto; min-width: 0; }
+.reglages-robot-retour[data-genre="succes"] { border-color: var(--succes); }
+.reglages-robot-retour[data-genre="succes"] > svg { color: var(--succes); }
+.reglages-robot-retour[data-genre="erreur"] { border-color: var(--danger); }
+.reglages-robot-retour[data-genre="erreur"] > svg { color: var(--danger-texte); }
 .reglages-robot-retour-texte { margin: 0; font-weight: 600; }
 .reglages-robot-erreurs { margin: 4px 0 0; padding-left: 18px; }
 
