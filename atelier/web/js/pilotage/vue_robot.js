@@ -397,8 +397,10 @@ export class VueRobot {
     this.geste = { source, genre, id, nom, t0, numero, depart: Object.assign({}, this.qAffiche), fini: false };
   }
 
+  // this.choregraphies[id] : undefined (jamais demandée), false (en cours de lecture), null (introuvable sur ce PC),
+  // ou la chorégraphie
   async chargerChoregraphie(id) {
-    this.choregraphies[id] = null;
+    this.choregraphies[id] = false;
     try {
       const r = await api.lire('/api/pilotage/choregraphies/' + encodeURIComponent(id));
       this.choregraphies[id] = r.choregraphie || null;
@@ -450,7 +452,8 @@ export class VueRobot {
       const poids = typeof this.chor.poids_bras === 'number' ? this.chor.poids_bras : 0;
       cible = this.dernierChor ? P.melanger(qPosture, this.dernierChor, poids) : qPosture;
       activite = 'Chorégraphie « ' + (this.chor.nom || this.chor.id) + ' »' + (this.chor.arret ? ' : arrêt, bras relâchés' : '');
-      note = d === undefined || d === null ? 'Chorégraphie absente de ce PC : posture seulement.' : '';
+      // « absente » seulement quand la lecture a fini sans la trouver : pendant la lecture (false), rien n'est dit
+      note = d === null ? 'Chorégraphie absente de ce PC : posture seulement.' : '';
     } else if (this.geste) {
       const g = this.geste;
       const r = P.poseGeste(g.genre, g.id, (now - g.t0) / 1000, g.depart, qPosture);
