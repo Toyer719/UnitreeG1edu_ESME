@@ -29,8 +29,8 @@ import * as G from '../geometrie.js';
 import { Historique } from '../historique.js';
 import { afficherErreur, afficherMessage, afficherRapport } from '../messages.js';
 import { creerPlan, iconeOrientee, ll, suivrePointeur } from '../plan.js';
-import { appliquerArretLie, commandeMire, demanderBlocMire, iconeMire2D, mireComplete, oublierMires, panneauMire,
-  poseArriveeLiee, poseArretLiee } from '../mires/mires.js';
+import { appliquerArretLie, commandeMire, coteEtiquette, decalageEtiquette, demanderBlocMire, iconeMire2D,
+  mireComplete, oublierMires, panneauMire, poseArriveeLiee, poseArretLiee } from '../mires/mires.js';
 
 const L = window.L;
 const PAS = 0.05;      // m : les salles s'accrochent aux 5 cm
@@ -239,7 +239,10 @@ export function ouvrir(racine, options) {
         title: estPrincipale ? s.nom + ' (point principal)' : s.nom,
         zIndexOffset: estPrincipale ? 500 : 0,
       });
-      m.bindTooltip(etiquetteSalle(s.nom, estPrincipale), { permanent: true, direction: 'right', offset: [14, 0], className: 'etiquette' });
+      // le nom à droite du point ; au-dessus ou à gauche quand sa mire est à droite (elle en cacherait le début)
+      const cote = coteEtiquette(s);
+      m.bindTooltip(etiquetteSalle(s.nom, estPrincipale), { permanent: true, direction: cote,
+        offset: decalageEtiquette(cote), className: 'etiquette' });
       m.on('click', () => choisir(s.id));
       m.on('dragstart', () => { etat.choisi = s.id; });
       m.on('dragend', () => {

@@ -776,6 +776,27 @@ export function panneauMire(element, salle, outils) {
 
 // ---------------------------------------------------------------- plan 2D
 
+// De quel côté d'un point écrire son nom dans le plan 2D ('right', 'top' ou 'left', les mots de Leaflet) : à droite,
+// sauf quand sa mire est de ce côté-là (à l'est du point, à 45° près) : dessinée par-dessus les noms, elle en cacherait
+// le début (l'accueil du lycée démo, tourné vers l'est, avec sa mire à 0,8 m devant lui). Le nom passe alors au-dessus
+// du point (il y tient même près du bord gauche du plan) ; à gauche si la mire monte vers le nord (elle toucherait le
+// nom écrit au-dessus).
+export function coteEtiquette(salle) {
+  const p = salle && salle.pose;
+  const m = salle && salle.mire && salle.mire.pose;
+  if (!p || !m) return 'right';
+  const dx = Number(m.x) - Number(p.x);
+  const dy = Number(m.y) - Number(p.y);
+  if (!(dx > 0 && Math.abs(dy) <= dx)) return 'right';
+  return dy <= 0.05 * dx ? 'top' : 'left';
+}
+
+// Le décalage (en pixels d'écran) qui écarte le nom du rond du point, selon le côté choisi par coteEtiquette.
+export function decalageEtiquette(cote) {
+  if (cote === 'top') return [0, -14];
+  return cote === 'left' ? [-14, 0] : [14, 0];
+}
+
 // Icône Leaflet d'une mire (window.L) : un petit carré noir et blanc tourné de theta (la flèche au sol, la normale au
 // mur), son numéro dessous. Construite en éléments (aucune donnée insérée en HTML).
 export function iconeMire2D(mire, classes) {

@@ -365,6 +365,30 @@ def test_corrections_apres_la_revue_bloc_plan_et_barre_d_etat(atelier_carte3d):
         assert plan["ombre"] != "none" and nav.js(JETON, "--succes") in plan["ombre"], plan
         assert plan["dessus"] and "leaflet-mires-pane" in plan["volet"], plan
         assert plan["z"] > plan["etiquettes"] >= plan["points"], plan
+        # … et elle n'en cache pas le début : la mire de l'accueil est à sa droite, son nom s'écrit donc au-dessus de
+        # lui (en entier dans le plan, même près du bord gauche) ; le nom de b204 (mire au nord du point) reste à
+        # droite (recette de la vague 7)
+        noms = nav.js("""
+          const touche = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+          const etiquette = (nom) => Array.from(
+            document.querySelectorAll('[data-role=vue-plan] .leaflet-tooltip.etiquette'))
+            .find((e) => e.textContent.indexOf(nom) >= 0);
+          const mire = (id) => Array.from(document.querySelectorAll('[data-role=vue-plan] [data-mire=' + id + '] '
+            + '.mire-2d-carre, [data-role=vue-plan] [data-mire=' + id + '] .mire-2d-numero'))
+            .map((e) => e.getBoundingClientRect());
+          const plan = document.querySelector('[data-role=vue-plan]').getBoundingClientRect();
+          const a = etiquette('Accueil');
+          const b = etiquette('Salle B204');
+          const ra = a.getBoundingClientRect();
+          return {accueil_dessus: a.classList.contains('leaflet-tooltip-top'),
+                  accueil_cache: mire('accueil').some((r) => touche(ra, r)), accueil: a.textContent,
+                  morceaux: mire('accueil').length,
+                  accueil_entier: ra.left >= plan.left && ra.right <= plan.right && ra.top >= plan.top,
+                  b204_droite: b.classList.contains('leaflet-tooltip-right'),
+                  b204_cache: mire('b204').some((r) => touche(b.getBoundingClientRect(), r))};""")
+        assert noms["accueil_dessus"] and not noms["accueil_cache"] and "principal" in noms["accueil"], noms
+        assert noms["accueil_entier"] and noms["morceaux"] == 2, noms
+        assert noms["b204_droite"] and not noms["b204_cache"], noms
         # --- une valeur refusée sur un document pas modifié : « Enregistrer » reste éteint ; le refus est encadré
         assert CM.choisir_point(nav, "infirmerie")
         assert nav.js(OK_PANNEAU) is False

@@ -268,6 +268,31 @@ def test_l_arbre_dit_l_alerte_d_une_mire_avec_les_mots_de_l_ecran(page_vide):
     assert r[3] == "salles.yaml, salle « b204 » : pose hors de la carte"
 
 
+def test_le_nom_du_point_s_ecrit_du_cote_ou_la_mire_n_est_pas(page_vide):
+    """Plan 2D : le nom d'un point s'écrit à sa droite ; la mire est dessinée par-dessus les noms, donc une mire à
+    droite du point (à l'est, à 45° près) en cacherait le début : le nom passe au-dessus du point, ou à sa gauche si
+    la mire monte vers le nord (elle toucherait le nom du dessus) (recette de la vague 7)."""
+    point = {"x": 2.5, "y": 10.0, "theta": 0.0}
+    cas = [(None, "right"),                                   # pas de mire
+           ({"x": 3.3, "y": 10.0}, "top"),                    # l'accueil du demo : mire à 0,8 m à l'est
+           ({"x": 3.3, "y": 10.0 + 1e-12}, "top"),            # la même, à une poussière près (cos et sin arrondis)
+           ({"x": 3.3, "y": 10.03}, "top"),                   # à l'est, à peine vers le nord
+           ({"x": 3.3, "y": 9.3}, "top"),                     # à l'est, de biais vers le sud
+           ({"x": 3.3, "y": 10.7}, "left"), ({"x": 3.3, "y": 10.1}, "left"),        # à l'est, de biais vers le nord
+           ({"x": 3.3, "y": 11.0}, "right"), ({"x": 3.3, "y": 9.0}, "right"),       # plutôt au nord, plutôt au sud
+           ({"x": 2.5, "y": 10.8}, "right"), ({"x": 2.5, "y": 9.2}, "right"),       # au nord, au sud
+           ({"x": 1.7, "y": 10.0}, "right"),                  # à l'ouest
+           ({"x": 2.5, "y": 10.0}, "right")]                  # sur le point (arrêt lié à 0 m, avant l'écriture)
+    salles = [{"id": "a", "pose": point, **({"mire": {"numero": 0, "pose": dict(m, theta=0.0)}} if m else {})}
+              for m, _ in cas]
+    r = appeler(page_vide, MJS, "return A[0].map((s) => M.coteEtiquette(s)).concat([M.coteEtiquette(null), "
+                                "M.coteEtiquette({id: 'x'})]);", salles)
+    assert r == [cote for _, cote in cas] + ["right", "right"]
+    # le décalage écarte le nom du rond du point, du côté choisi
+    r = appeler(page_vide, MJS, "return ['right', 'top', 'left', undefined].map((c) => M.decalageEtiquette(c));")
+    assert r == [[14, 0], [0, -14], [-14, 0], [14, 0]]
+
+
 def test_le_fantome_de_l_arret_se_dessine_par_dessus_la_mire(page_vide):
     """Arrêt lié à 0 m sur une mire au sol : le fantôme de la pose d'arrêt est au milieu de la feuille. Il est dessiné
     après la feuille et sa flèche (sinon on ne le voit pas), avant l'anneau du choix et la poignée, et translucide."""
