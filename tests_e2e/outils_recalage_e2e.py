@@ -17,7 +17,9 @@ Recalage.
   outils_recalage_e2e.py critere-46 --api URL --lieu ID
       même montage, une visite à chaque cas : ARRÊT pendant le placement, « Bloquer », faux G1 assis, pilotage :
       annule, robot arrêté, 15 s sans mouvement après la levée et aucun nouveau recalage ; mire absente ; écart
-      énorme ; un « Y aller » pendant un recalage ; trop près d'une mire murale ; jamais d'erreur 500.
+      énorme ; un « Y aller » pendant un recalage ; « Annuler » pendant une visite (le retour automatique part
+      quand même) ; quelqu'un tout près du robot (une colonne posée dans Gazebo) : aucun petit pas n'arrive au faux
+      G1 ; trop près d'une mire murale ; jamais d'erreur 500.
 
 La caméra de la tête : celle de Gazebo (agent Caméra de la tête, /camera_tete/image/compressed) ; si elle ne publie
 pas, le critère est « en attente » (77), sauf avec E2E_CAMERA_TETE=fabriquee : une caméra fabriquée ici (la vue des
@@ -51,6 +53,10 @@ DECALAGE = {'x': 0.30, 'y': -0.20, 'theta': 0.087}
 CODES_HTTP = []
 ETATS_FIN = ('fini', 'echec', 'refuse', 'annule')
 MUR_INFIRMERIE_Y = 8.425                 # face sud du bloc du milieu (bloc_sud, y = 8,5, épaisseur 0,15)
+OBSTACLE = 'obstacle_e2e'                # la colonne posée près du robot (critère 46, cas E ter)
+OBSTACLE_COTE_M = 0.25                   # sa section carrée ; 1,8 m de haut : quelqu'un debout
+OBSTACLE_DISTANCE_M = 0.46               # du centre du robot à son centre : sa face est à 0,34 m, dans le cercle
+#                                          d'arrêt de la surveillance des obstacles (0,4 m), hors de l'emprise du robot
 
 
 class Echec(Exception):
@@ -181,11 +187,30 @@ class CameraFabriquee:
         self._fil.join(timeout=2)
 
 
-def retirer_mire_gazebo(numero, etage='rdc'):
-    """Retire le modèle mire_<numero> du monde de Gazebo (service /world/<etage>/remove)."""
+def retirer_modele_gazebo(nom, etage='rdc'):
+    """Retire un modèle du monde de Gazebo (service /world/<etage>/remove)."""
     r = subprocess.run(['ign', 'service', '-s', f'/world/{etage}/remove', '--reqtype', 'ignition.msgs.Entity',
                         '--reptype', 'ignition.msgs.Boolean', '--timeout', '5000', '--req',
-                        f'name: "mire_{numero}" type: MODEL'], capture_output=True, text=True, timeout=20)
+                        f'name: "{nom}" type: MODEL'], capture_output=True, text=True, timeout=20)
+    return r.returncode == 0 and 'true' in r.stdout, (r.stdout + r.stderr).strip()
+
+
+def retirer_mire_gazebo(numero, etage='rdc'):
+    """Retire le modèle mire_<numero> du monde de Gazebo."""
+    return retirer_modele_gazebo(f'mire_{numero}', etage)
+
+
+def poser_obstacle_gazebo(x, y, etage='rdc', nom=OBSTACLE):
+    """Pose une colonne fixe (OBSTACLE_COTE_M de côté, 1,8 m de haut : quelqu'un debout) en (x, y) dans le monde de
+    Gazebo (service /world/<etage>/create) : le lidar du faux G1 la voit, donc la surveillance des obstacles aussi."""
+    boite = f'<geometry><box><size>{OBSTACLE_COTE_M} {OBSTACLE_COTE_M} 1.8</size></box></geometry>'
+    sdf = (f"<sdf version='1.7'><model name='{nom}'><static>true</static><link name='corps'>"
+           f"<collision name='contact'>{boite}</collision><visual name='vue'>{boite}</visual></link></model></sdf>")
+    r = subprocess.run(['ign', 'service', '-s', f'/world/{etage}/create', '--reqtype',
+                        'ignition.msgs.EntityFactory', '--reptype', 'ignition.msgs.Boolean', '--timeout', '5000',
+                        '--req', f'sdf: "{sdf}" name: "{nom}" allow_renaming: false '
+                                 f'pose: {{position: {{x: {x:.3f}, y: {y:.3f}, z: 0.9}}}}'],
+                       capture_output=True, text=True, timeout=20)
     return r.returncode == 0 and 'true' in r.stdout, (r.stdout + r.stderr).strip()
 
 
@@ -647,11 +672,12 @@ def critere_45(args):
 
 # ---------------------------------------------------------------- critère 46
 
-def lancer_recalage_en_placement(args, obs, cible='b204'):
-    """Décalage du repérage, « Y aller » sans retour, puis attend un petit pas du recalage (placement)."""
+def lancer_recalage_en_placement(args, obs, cible='b204', retour=False):
+    """Décalage du repérage, « Y aller » sans retour (retour=None : la visite, avec le retour automatique du lieu),
+    puis attend un petit pas du recalage (placement)."""
     obs.decaler(DECALAGE)
     time.sleep(1.0)
-    t = y_aller(args, obs, cible, retour=False)
+    t = y_aller(args, obs, cible, retour=retour)
     attendre_arrivee(obs, t, cible)
 
     t_arrivee = time.monotonic()
@@ -762,6 +788,90 @@ def critere_46(args):
         obs.attendre_fin_recalage(t, 120, 'le recalage à l\'accueil ne finit pas', 'accueil')
         obs.decaler({})
 
+        # E bis (corrections après revue). « Annuler » pendant le placement d'une visite : ce n'est pas un ARRÊT ;
+        # le recalage est annulé (demande), sa phrase dit que la visite continue, il ne publie plus rien, et le
+        # retour automatique à l'accueil part quand même (décision D2)
+        lancer_recalage_en_placement(args, obs, retour=None)
+        t = time.monotonic()
+        code, r = appel(args.api, 'POST', '/api/recalage/annuler', {})
+        verifier(code == 200 and r.get('envoye'), f'« Annuler » : {code} {r}')
+        verifier('est arrêté' not in r.get('detail', ''), f'« Annuler » : la réponse dit encore « arrêté » : {r}')
+        fin = obs.attendre(lambda: obs.recalage() if obs.recalage().get('etat') == 'annule' else None, 2.0,
+                           '« Annuler » : le recalage n\'est pas annulé', pas=0.02)
+        verifier(fin.get('probleme') == 'demande', f'« Annuler » : problème {fin.get("probleme")} (demande attendu)')
+        verifier('repartira pas' not in fin.get('message', '') and 'continue' in fin.get('message', ''),
+                 f'« Annuler » : la phrase ne dit pas que la visite continue : {fin.get("message")}')
+        compteur = fin['cmd_vel']['non_nuls']
+        obs.attendre(lambda: obs.guide().get('etat') == 'retour', 30,
+                     '« Annuler » : le retour automatique à l\'accueil ne part pas')
+        duree_retour = time.monotonic() - t
+        verifier(obs.cmd_vel()['non_nuls'] == compteur, '« Annuler » : le recalage a encore publié des vitesses')
+        attendre_arrivee(obs, t, 'accueil')
+        obs.attendre_fin_recalage(t, 120, 'le recalage à l\'accueil ne finit pas', 'accueil')
+        obs.decaler({})
+        ok(f'« Annuler » pendant le placement : annule (demande), « {fin["message"]} » ; le retour automatique part '
+           f'{duree_retour:.1f} s après, le robot rentre à l\'accueil')
+
+        # E ter (corrections après revue). Quelqu'un tout près du robot pendant un recalage : les petits pas passent
+        # par la surveillance des obstacles de la navigation (/cmd_vel_smoothed), qui les retient. Le robot arrive à
+        # b204 et s'y recale ; il recule de 0,3 m (flèches de la répétition) ; une colonne est posée à sa gauche,
+        # dans le cercle d'arrêt (hors de l'image de la caméra de la tête : la mire reste vue) ; « Recaler
+        # maintenant » : le nœud publie ses pas, aucun n'arrive au faux G1, le robot ne bouge pas, fin « obstacle »
+        # (la visite continue). Colonne retirée : le même « Recaler maintenant » remet le robot à sa place.
+        t = y_aller(args, obs, 'b204', retour=False)
+        attendre_arrivee(obs, t, 'b204')
+        obs.attendre_fin_recalage(t, 120, 'obstacle : le recalage de l\'arrivée à b204 ne finit pas', 'b204')
+        fin_recul = time.monotonic() + 1.6
+        while time.monotonic() < fin_recul:
+            appel(args.api, 'POST', '/api/simulation/teleop', {'vx': -0.2, 'vy': 0.0, 'wz': 0.0})
+            time.sleep(0.2)
+        appel(args.api, 'POST', '/api/simulation/teleop', {'vx': 0.0, 'vy': 0.0, 'wz': 0.0})
+        time.sleep(2.5)
+        place = salles['b204'].pose
+        place = (place.x, place.y, place.theta)
+        x, y, cap = obs.verite()
+        recul = ecart_a((x, y, cap), place)[0]
+        verifier(recul > 0.15, f'obstacle : le robot n\'a reculé que de {recul:.2f} m, il n\'aurait aucun pas à faire')
+        reussi, sortie = poser_obstacle_gazebo(x - OBSTACLE_DISTANCE_M * math.sin(cap),
+                                               y + OBSTACLE_DISTANCE_M * math.cos(cap))
+        verifier(reussi, f'obstacle : la colonne n\'a pas pu être posée dans Gazebo : {sortie}')
+        try:
+            time.sleep(4.0)                  # le lidar la voit, la surveillance des obstacles la compte
+            t = time.monotonic()
+            avant = obs.cmd_vel()['non_nuls']
+            code, r = appel(args.api, 'POST', '/api/recalage/recaler', {'salle': 'b204'})
+            verifier(code == 200, f'obstacle : « Recaler maintenant » : {code} {r}')
+            fin = obs.attendre_fin_recalage(t, 120, 'obstacle : le recalage ne finit pas', 'b204')
+            verifier(fin.get('etat') == 'echec' and fin.get('probleme') == 'obstacle', f'obstacle : {fin}')
+            verifier('continue' in fin.get('message', '') and 'repartira pas' not in fin.get('message', ''),
+                     f'obstacle : la phrase ne dit pas que la visite continue : {fin.get("message")}')
+            time.sleep(1.0)
+            essais = obs.cmd_vel()['non_nuls'] - avant
+            verifier(essais > 0, 'obstacle : le recalage n\'a publié aucun petit pas (rien n\'est prouvé)')
+            arrives = obs.ordres_non_nuls(t)
+            verifier(not arrives, f'obstacle : {len(arrives)} ordres de marche non nuls sont arrivés au faux G1')
+            bouge = obs.deplacement(t)
+            verifier(bouge < IMMOBILE_M, f'obstacle : le robot a bougé de {bouge:.2f} m')
+        finally:
+            reussi, sortie = retirer_modele_gazebo(OBSTACLE)
+        verifier(reussi, f'obstacle : la colonne n\'a pas pu être retirée de Gazebo : {sortie}')
+        time.sleep(4.0)
+        t = time.monotonic()
+        code, r = appel(args.api, 'POST', '/api/recalage/recaler', {'salle': 'b204'})
+        verifier(code == 200, f'obstacle retiré : « Recaler maintenant » : {code} {r}')
+        libre = obs.attendre_fin_recalage(t, 120, 'obstacle retiré : le recalage ne finit pas', 'b204')
+        verifier(libre.get('etat') == 'fini', f'obstacle retiré : {libre}')
+        time.sleep(1.0)
+        reste = ecart_a(obs.verite(), place)[0]
+        verifier(reste < TOLERANCE_M, f'obstacle retiré : le robot est à {reste:.2f} m de b204')
+        ok(f'colonne à {OBSTACLE_DISTANCE_M:g} m du robot (reculé de {recul:.2f} m) : echec (obstacle), '
+           f'« {fin["message"]} » ; {essais} vitesses non nulles publiées par le recalage, aucun ordre de marche '
+           f'au faux G1, robot déplacé de {bouge * 100:.1f} cm ; colonne retirée : recalé à {reste * 100:.0f} cm')
+        t = y_aller(args, obs, 'accueil', retour=False)
+        attendre_arrivee(obs, t, 'accueil')
+        obs.attendre_fin_recalage(t, 120, 'le recalage à l\'accueil ne finit pas', 'accueil')
+        obs.decaler({})
+
         # F. mire absente : retirée du monde, « Y aller » b204 : echec, aucun ordre de marche après l'arrivée
         numero = int(salles['b204'].mire['numero'])
         if camera is not None:
@@ -781,13 +891,14 @@ def critere_46(args):
         verifier(not obs.ordres_non_nuls(t_arrivee + 0.5), 'mire absente : ordres de marche non nuls après l\'arrivée')
         ok(f'mire absente ({comment}) : echec (mire_absente), « {fin["message"]} », aucun ordre de marche')
 
-        # G. écart énorme : à l'accueil, relocalisation décalée de 1,5 m, « Recaler maintenant »
+        # G. écart énorme : à l'accueil, relocalisation décalée de 1,2 m (plus que le plafond de 0,9 m, moins que
+        # les 1,5 m au-delà desquels « Recaler maintenant » est refusé « loin »), « Recaler maintenant »
         t = y_aller(args, obs, 'accueil', retour=False)
         attendre_arrivee(obs, t, 'accueil')
         obs.attendre_fin_recalage(t, 120, 'le recalage de l\'accueil ne finit pas', 'accueil')
-        obs.decaler({'x': 1.5, 'y': 0.0, 'theta': 0.0})
-        obs.attendre(lambda: obs.tf() is not None and ecart_a(obs.tf(), obs.verite())[0] > 1.3, 15,
-                     'le décalage de 1,5 m ne se voit pas')
+        obs.decaler({'x': 1.2, 'y': 0.0, 'theta': 0.0})
+        obs.attendre(lambda: obs.tf() is not None and ecart_a(obs.tf(), obs.verite())[0] > 1.05, 15,
+                     'le décalage de 1,2 m ne se voit pas')
         time.sleep(1.0)
         t = time.monotonic()
         code, r = appel(args.api, 'POST', '/api/recalage/recaler', {'salle': 'accueil'})
@@ -796,7 +907,7 @@ def critere_46(args):
         verifier(fin.get('etat') == 'refuse' and fin.get('probleme') == 'ecart_enorme', f'écart énorme : {fin}')
         verifier(demande_reperage_apres(obs, t) is None, 'écart énorme : /reperage/demander envoyée quand même')
         verifier(not obs.ordres_non_nuls(t), 'écart énorme : ordres de marche non nuls')
-        ok(f'écart énorme (1,5 m) : refuse (ecart_enorme, écart {fin["ecart"]}), aucune demande de repérage, aucun '
+        ok(f'écart énorme (1,2 m) : refuse (ecart_enorme, écart {fin["ecart"]}), aucune demande de repérage, aucun '
            'ordre de marche')
         obs.decaler({})
         obs.attendre(lambda: ecart_a(obs.tf(), obs.verite())[0] < 0.1, 15, 'le décalage ne s\'efface pas')
