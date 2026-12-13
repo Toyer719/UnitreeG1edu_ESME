@@ -89,6 +89,30 @@ le robot** (le diagnostic) et son menu Avancé a **Terminer la séance** et **Ra
   point a son bloc « Mire ArUco » ; la vue 3D a le calque **Mires ArUco** (menu Calques) et l'outil `mire` ; le Plan 2D
   montre les mires ; l'arbre met « Mire n° N » sous chaque point qui en a une ; la barre d'état montre le dernier
   recalage (« Recalé à 4 cm (Salle B204) »), et un clic ouvre la fenêtre du recalage.
+- **Corrections après la revue de la vague 7** (section 14.14 du plan) :
+  - un recalage pas fait (`echec`, `refuse`, `annule`) est un cadre **orange** avec son icône, jamais rouge
+    (`genreRecalage` rend `attention`) ; le texte dit « … : on continue sans recalage » ; une seule forme pour
+    l'état court : « Mire pas vue (Infirmerie) » ;
+  - la fenêtre du recalage est posée **sur la vue** (`placerFenetre` : en bas à gauche de `main.vue`, à côté de la
+    boussole), elle ne couvre ni le panneau ni la barre d'état ; « Annuler » n'est pas un ARRÊT (la visite continue) ;
+    **Échap pendant un recalage fait l'ARRÊT** (`arret.js` : `recalageEnCours`, un recalage en cours compte comme un
+    mouvement) et ne ferme pas la fenêtre ;
+  - « Recaler maintenant » du ruban est grisé tant que rien n'est lancé (`raisonSansRecaler`, `lancement` : « la
+    simulation », « la répétition », « la navigation ») ; les outils de la coque (`outilsCoque`) ont en plus
+    `griser(id, raison)`, `modeActuel()`, `enRepetition()` et `nomLieu` ;
+  - la pastille du robot dit le mode (`textePastilleRobot` : « Robot prêt, marche », « Robot prêt, course », « En
+    course ») ;
+  - mires : numéros en sombre sur `--repere-mire` (4,5:1 au moins dans les deux thèmes) ; plan 2D : contour vert
+    dessiné, volet Leaflet `mires` au-dessus des étiquettes des points, fantôme de l'arrêt au-dessus de la mire (en
+    3D aussi : `ORDRE_FANTOME` de `mires3d.js`) ; la consigne de l'outil suit le montage (`AIDES.mireMur`,
+    `CONSIGNES_OUTILS.mireMur`), `MESSAGE_PASSE_AU_MUR` et `MESSAGE_PASSE_AU_SOL` quand le montage change ;
+  - bloc de la mire : `[data-role=mire-vue]` (`data-etat` : `oui`, `non`, `inconnu`) et `[data-role=mire-refus]`
+    sont des cadres avec leur icône ; « (à 1,5 m de la caméra) » ; « Enregistrez pour savoir… » tant que la mire
+    affichée n'est pas enregistrée ; une valeur refusée n'allume plus ✓ (`apresRefus`) ; l'arbre dit les alertes
+    d'une mire avec le nom du point (`alerteDeMire`) ;
+  - « Réglages du robot » : retour encadré avec icône (`ICONES_RETOUR`), champ refusé marqué (`aria-invalid`,
+    `problemesValeurs`), nom du lieu (`[data-role=reglages-robot-lieu]`), fenêtre au-dessus de la barre d'état, écart
+    accepté de 0,2 à 0,9 m.
 
 ## Fichiers
 

@@ -2975,8 +2975,8 @@ Fichiers que personne ne touche dans cette vague (tous s'en servent ; un besoin 
 **Le recalage** (14.4, agent Recalage) :
 - le nœud n'est lancé avec la navigation que si l'étage a au moins une mire (les lieux sans mire, dont le demo et les critères 1 à 42, ne changent pas) ; `POST /api/recalage/demarrer` le lance à la main ;
 - un pas qui laisserait plus de 0,8 fois l'écart n'est jamais fait (il ferait osciller le vrai robot, 11 à 22 cm de glissement mesurés le 10/11) : on finit en `fini` avec la précision réelle et « Recalé au mieux : … cm » ; la vitesse atteinte et le glissement s'apprennent pas à pas par l'odométrie (paramètre ROS `modele` : `robot` avec le vrai robot, `simulation` sinon) ;
-- la vitesse nulle trois fois (fin, annulation, Ctrl+C, SIGTERM) n'est publiée que si ce recalage a fait bouger le robot (le nœud ne publie jamais `/cmd_vel` hors d'un recalage) ;
-- les refus d'avant le départ prennent l'état de `FIN_DU_PROBLEME` (un verrou : `annule`) ; « Annuler » (`/recalage/demande annuler`) donne le problème `arret` avec « Recalage annulé à la demande » ;
+- la vitesse nulle trois fois (fin, annulation, Ctrl+C, SIGTERM) n'est publiée que si ce recalage a fait bouger le robot (le nœud ne publie jamais de vitesse hors d'un recalage ; **depuis 14.14**, il publie sur `/cmd_vel_smoothed`, pas sur `/cmd_vel`) ;
+- les refus d'avant le départ prennent l'état de `FIN_DU_PROBLEME` (un verrou : `annule`) ; « Annuler » (`/recalage/demande annuler`) donne le problème `arret` avec « Recalage annulé à la demande » (**changé en 14.14** : problème `demande`, la visite continue) ;
 - ajouts permis par le schéma : `cmd_vel {publies, non_nuls, age_s}` de `/recalage/etat` (le témoin des critères 45 et 46), `numero`, `declencheur` et `pas` dans `dernier` ; `GET /api/recalage/etat` donne en plus `tourne`, `points`, `lieu`, `etage` ;
 - **cap à l'arrivée** : Nav2 arrive avec jusqu'à 0,4 rad d'écart de cap (`yaw_goal_tolerance`) ; à b204, 22° ont mis la mire au bord de l'image, encore vue. Décision : accepté tel quel ; pas de rotation de recherche dans le recalage (B3 : mire pas vue, rien ne bouge). Marge : avec la mire à 0,8 m devant le point, le marqueur reste dans le champ de 55° tant que l'écart de cap est sous 23° environ ; la vraie D435i a un champ plus large (environ 69°). À regarder à la séance 3 ; si la mire sort de l'image, le remède sera une rotation finale du guide aux points qui ont une mire (comme au point principal), pas un mouvement du recalage.
 
@@ -2984,7 +2984,7 @@ Fichiers que personne ne touche dans cette vague (tous s'en servent ; un besoin 
 - Gazebo ne publie pas `/camera_tete/etat` (l'énumération `source` d'`etat_camera` n'a pas de valeur pour la simulation) : en répétition, « Vérifier le robot » juge sur la cadence des images ;
 - les mires sont posées dans le monde même avec `camera_tete:=false` ; la face imprimée d'une mire murale est à 5 mm devant sa pose, le long de sa normale ;
 - sur le robot, `g1-jetson demarrer` arrête le conteneur de `g1-camera-tete` s'il tient la RealSense (sinon la caméra serait occupée) ;
-- une RealSense absente est un PROBLÈME dans `g1-jetson verifier`, une Attention dans « Vérifier le robot » ;
+- une RealSense absente est un PROBLÈME dans `g1-jetson verifier` (**changé en 14.14** : « ATTENTION », la commande dit « Jetson prêt »), une Attention dans « Vérifier le robot » ;
 - ajouts : `G1_JETSON_IMAGE` (avec `--local`), `G1_CAMERA_TETE_FICHIER` (source fichier, `--local`), `E2E_IMAGE_JETSON` (critère 48), champ `repere` de `/camera_tete/etat`, champ `noeud_tete` de `GET /api/camera/etat` ; le conteneur du critère 48 tourne en `--veille`.
 
 **Le mode course** (14.6, agent Mode course) :
@@ -2994,3 +2994,55 @@ Fichiers que personne ne touche dans cette vague (tous s'en servent ; un besoin 
 - l'écran Piloter ne grise pas encore les danses en course : le refus (409, `MESSAGE_DANSE_EN_COURSE`) s'affiche au clic ; `GET /api/pilotage/config` donne `modes_course` et `message_danse_en_course` pour le faire plus tard.
 
 **Le build et les images** : `ws/install` compilé normalement (`colcon build --symlink-install`, 9 paquets ; exécutable `camera_tete` de `g1_sim` installé par copie : à recompiler après un changement de `scripts/camera_tete.py`) ; plus aucun dossier `ws/build_v7_*`, `ws/install_v7_*`, `ws/log_v7_*`. Les images du Jetson sont refaites (le pont, le faux G1, la capture de la tête, `demarrer.sh`, `presence.py`, le guide qui attend la fin du recalage, `atelier/lieu`) : **à envoyer au Jetson avant la séance 3** (`g1-jetson envoyer`), sinon le guide du conteneur n'attend pas la fin du recalage (le retour automatique l'annulerait : cas sûr, annulé « guide ») et l'ancien pont refuserait la course.
+
+### 14.14 Corrections après les deux revues (vague 7)
+
+Les deux revues du 13/12/2026 (interface : 17 défauts ; code et sécurité du recalage : 14 défauts) ont été reprises une par une (reproduites par un test, par une mesure, ou par la lecture du code cité quand la preuve du relecteur suffisait), puis corrigées à la cause, avec un test pour chacune. Aucune n'a été écartée. Ce paragraphe complète 14.2 à 14.13 ; en cas de doute, il fait foi. La règle de sécurité ne change pas ; la décision D (« la mire est un plus, jamais une condition ») est maintenant tenue partout : un recalage qui ne se fait pas ne bloque rien, ne fait rien perdre, et ne s'affiche jamais comme une alarme.
+
+**Le repérage n'est plus jamais perdu par le recalage** (défaut bloquant) :
+- le relais du repérage (`g1_nav/reperage.py`) garde le repérage d'avant quand une correction demandée par le recalage (identifiant `recalage-…`, `atelier.lieu.robot.PREFIXE_DEMANDE_RECALAGE`) n'aboutit pas : pose refusée, cartographie muette, pose trouvée ailleurs. `/reperage/etat` reste `repere`, avec `garde: true` et `raison_garde`. « Repérer le robot » de l'Atelier garde son comportement (un échec retire le repérage : l'utilisateur l'a demandé) ;
+- une correction qui n'a pas tenu n'est plus annoncée « corrigée » (`reperage_corrige` faux) ;
+- `ecart_max_m` et `ecart_max_deg` : défauts et plafonds 0,9 m et 25° (`ECART_MAX_PLAFOND_M`, `ECART_MAX_PLAFOND_DEG`), sous les limites du relais (1,0 m, 28,6°). Une valeur plus grande dans `lieu.yaml` compte pour le plafond ; la fenêtre « Réglages du robot » accepte 0,2 à 0,9 m ;
+- **le relais tourne dans le conteneur du Jetson** : les images sont à refaire et à renvoyer (`g1-jetson construire`, `g1-jetson envoyer`) avant la séance 3.
+
+**Les petits pas passent par la surveillance des obstacles** :
+- le nœud publie ses vitesses sur `/cmd_vel_smoothed` (`atelier.lieu.recalage.SUJET_VITESSE`, paramètre ROS `sujet_vitesse`), l'entrée du `collision_monitor` de la navigation : un obstacle à moins de 0,4 m arrête le pas, comme pendant un trajet. Avant, il publiait droit sur `/cmd_vel` ;
+- deux pas de suite sans effet (le robot ne bouge pas) finissent le recalage : problème `obstacle`, « Recalage arrêté : obstacle », la visite continue ;
+- prouvé dans Gazebo (critère 46, cas E ter) : une colonne posée à 0,46 m du robot (dans le cercle d'arrêt de 0,4 m, à côté de lui pour que la caméra de la tête voie toujours la mire) ; le nœud publie ses pas (68 vitesses non nulles), aucun ordre de marche n'arrive au faux G1, le robot ne bouge pas (0,0 cm), fin `obstacle` ; colonne retirée, le même « Recaler maintenant » place le robot à 1 cm ;
+- conséquence : sans la navigation (pas de `collision_monitor`), le recalage ne fait plus bouger le robot. `g1-recalage` seul sert à regarder la mire, pas à se placer.
+
+**Justesse du placement** :
+- arrêt lié « sur la mire » (0 m) ou à 0,3 m : avec le modèle des pas du vrai robot, la grille d'arrivées du relecteur (210 arrivées par réglage) ne donne plus aucun `trop_de_pas` (avant : environ 1 sur 4) ; il reste 8 arrivées sur 210 où la mire sort du champ (`mire_absente`, rien ne bouge, la visite continue). La fin à l'aveugle se fait en deux temps quand le robot tourne le dos à la mire ; le pré-placement est sauté quand il reste moins de 0,35 m à faire à l'aveugle ; le modèle des pas apprend une fois par pas, robot immobile ;
+- **caméra mal réglée ou feuille pas imprimée à 100 %** : la vision rend la « cohérence » de chaque vue (la hauteur et l'inclinaison que la pose tirée de la mire donnerait au robot, qui devraient être nulles). Au-delà de 3° ou de 5 cm : ni correction du repérage ni pas, problème `reglages`, « Réglages de la caméra à vérifier : on continue sans recalage » ;
+- mire murale : la limite de 0,45 m est tenue sur l'odométrie réelle (le pas est coupé si le robot glisse) ; un arrêt lié dos à une mire murale à moins de 0,8 m est refusé (contrat `atelier.lieu.mires`, panneau du point) ; « Vérifier le lieu » avertit d'un point libre à moins de 0,6 m de sa mire murale (le robot ne s'y placerait jamais) ;
+- « Recaler maintenant » : refusé sans position sur la carte ou à plus de 1,5 m du point (problème `loin`) ; le nœud ne prend la position sur la carte que tant qu'elle avance (`FraicheurTf`, 1 s) ;
+- `POST /api/recalage/demarrer` sans navigation lancée par l'Atelier : réglages du vrai robot (pont suivi, modèle `robot`), plus ceux de la simulation.
+
+**« Annuler » n'est pas un ARRÊT, et un recalage pas fait n'est pas une alarme** (D2, D3) :
+- « Annuler » donne le problème `demande` : le robot ne se replace plus, la visite continue (le retour automatique part). L'écran le dit : « Recalage annulé : le robot ne se replace plus. Pour arrêter le robot, cliquez sur ARRÊT. » ;
+- seuls `arret`, `verrou` et `pas_en_marche` bloquent (`PROBLEMES_QUI_BLOQUENT`) et disent « ne repartira pas seul » ;
+- problèmes nouveaux de `/recalage/etat` : `demande`, `reglages`, `obstacle`, `loin` (schéma `etat_recalage`) ;
+- dans l'interface, un recalage pas fait (`echec`, `refuse`, `annule`) est un cadre orange avec son icône, jamais rouge ; le texte dit « … : on continue sans recalage » quand la visite continue ; une seule forme pour l'état court : « Mire pas vue (Infirmerie) » ; « Dernier recalage : pas fait » ;
+- la touche Échap pendant un recalage fait l'ARRÊT (elle ne ferme plus la fenêtre du recalage) ;
+- `g1-jetson verifier` : une RealSense absente est « ATTENTION », pas « PROBLÈME » ; la commande rend 0 et dit « Jetson prêt (1 point(s) « ATTENTION »…) » (D4).
+
+**L'interface** (décision E : même allure, `DESIGN.md`) :
+- la pastille du robot dit le mode : « Robot prêt, marche », « Robot prêt, course », « En course » (`textePastilleRobot`, décision C4 : l'Atelier montre le mode, il ne le change pas) ;
+- la fenêtre du recalage se pose sur la vue (en bas à gauche, à côté de la boussole) : elle ne couvre plus le panneau ni ses boutons « Y aller » ; sa liste « Point » a l'allure des autres champs ; une réponse ancienne s'efface quand l'état change ;
+- « Recaler maintenant » du ruban est grisé tant que rien n'est lancé, avec la raison dans les mots de l'onglet (« Lancez d'abord la simulation », « la répétition », « la navigation ») ; outils de la coque nouveaux pour les modules : `griser(id, raison)`, `modeActuel()`, `enRepetition()`, `nomLieu` ;
+- les numéros des mires (panneau, plan 2D, carte 3D) sont écrits en sombre sur le vert `--repere-mire` (contraste de 4,5:1 au moins dans les deux thèmes, 12 px) ; dans le plan 2D, le contour vert de la mire est dessiné (la règle `box-shadow` était invalide) et les mires sont dans un volet au-dessus des étiquettes des points ;
+- le fantôme de la pose d'arrêt est dessiné par-dessus la mire, en 3D comme en 2D (avec l'arrêt « sur la mire », il était caché dessous) ;
+- la consigne de l'outil « Mire ArUco » suit le montage (au mur : « glissez la mire contre un mur ; sa flèche sort du mur, le robot lui fait face ») ; passer « au mur » ou « au sol » le dit aussi dans la barre d'état ; la barre d'état n'est plus coupée à 1366 px ;
+- dans le bloc de la mire : « La caméra de la tête voit la mire depuis le point (à 1,5 m de la caméra). » ; cette ligne et le refus d'une valeur sont des cadres de la couleur de l'état avec leur icône ; tant que la mire affichée n'est pas enregistrée, la ligne dit « Enregistrez pour savoir si la caméra de la tête voit la mire depuis le point. » ; une valeur refusée n'allume plus « Enregistrer » ;
+- l'info-bulle d'un avertissement dans l'arbre parle avec les mots de l'écran : « Infirmerie : la caméra… » (plus « salles.yaml, salle « infirmerie »… ») ;
+- « Réglages du robot » : le retour est un cadre de la couleur de l'état avec son icône, le champ refusé est marqué (bord rouge, `aria-invalid`), montré et prend le curseur, le sous-titre dit le nom du lieu, la fenêtre s'arrête au-dessus de la barre d'état ;
+- le PDF des mires : deux cellules noires voisines sont toujours sous un même rectangle (une suite par ligne, une suite par colonne) ; les fins traits gris du lecteur de PDF de Firefox ont disparu (niveau de gris 63 avant, 0 après) et rien ne déborde : le côté imprimé reste exact.
+
+**Ce qui n'a pas été fait, et pourquoi** :
+- `corriger_reperage` reste vrai par défaut. Le relecteur proposait de le couper avec le vrai robot tant que la commande de relocalisation (1804) sur place n'a pas été essayée. Avec le relais qui garde le repérage d'avant, un échec ne coûte plus rien ; la décision reste à prendre à la séance 3 (le réglage est dans `lieu.yaml`, section `recalage`) ;
+- la fenêtre du recalage ne se ferme pas seule à la fin d'un recalage : elle a été déplacée pour ne plus gêner ;
+- le rendu de pdftoppm ne montre pas les traits gris du PDF : c'est le test dans Firefox (`test_mires_navigateur`) qui les montre.
+
+**Critères** : le critère 46 a deux cas de plus (E bis : « Annuler » pendant le placement d'une visite : annulé, plus aucune vitesse, le retour automatique part, le robot rentre à l'accueil ; E ter : quelqu'un tout près du robot, une colonne posée dans Gazebo par le service `/world/<etage>/create` : aucun petit pas n'arrive au robot, `obstacle`, puis recalage normal une fois la colonne retirée) ; son cas G décale le repérage de 1,2 m (1,5 m tomberait sur le refus `loin`). Il dure maintenant 13 minutes environ (766 s mesurés). Les critères 45 et 46 passent avec les vitesses sur `/cmd_vel_smoothed`.
+
+**À vérifier sur le robot (séance 3)**, en plus de 14.10 : la relocalisation 1804 sur place et ce que répond le relais (`garde`) ; les petits pas à travers le `collision_monitor` avec les vrais minimums du pont (0,2 m/s : le ralentissement à moitié près d'un obstacle peut donner un pas plus court que prévu) ; les seuils de cohérence (3°, 5 cm) avec la vraie D435i et une mire imprimée ; « Robot prêt, course » sur la pastille quand la télécommande met le robot en course.

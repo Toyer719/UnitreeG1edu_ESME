@@ -513,10 +513,13 @@ dit « Recalé à 4 cm (Salle B204) » ou le problème ; un clic ouvre la fenêt
 « Recaler maintenant », « Annuler »). Le retour automatique attend la fin du recalage.
 
 **Sécurité** : le recalage ne bouge le robot qu'à l'arrivée, robot arrêté, à petits pas, un axe à la fois,
-1,5 m au plus en tout, jamais à moins de 45 cm d'une mire murale ni à l'aveugle vers un mur. Mire pas vue
-ou écart énorme avec la carte (plus de 1 m ou 30°) : **rien ne bouge**, l'Atelier le dit. Un ARRÊT,
-« Bloquer », le robot assis, le pilotage ou un nouveau « Y aller » l'annulent tout de suite, et **rien ne
-repart seul**.
+1,5 m au plus en tout, jamais à moins de 45 cm d'une mire murale ni à l'aveugle vers un mur. Ses pas passent
+par la surveillance des obstacles de la navigation : un obstacle tout près les arrête. Mire pas vue, caméra
+mal réglée ou écart énorme avec la carte (plus de 0,9 m ou 25°) : **rien ne bouge** et **la visite continue
+sans recalage** (la mire est un plus, jamais une condition) ; l'Atelier le dit en orange, pas en rouge. Un
+ARRÊT, « Bloquer » ou le robot assis l'annulent tout de suite, et **rien ne repart seul**. « Annuler » dans
+la fenêtre du recalage n'est pas un ARRÊT : le robot ne se replace plus, la visite continue. La touche Échap
+pendant un recalage fait l'ARRÊT.
 
 ```bash
 g1-mire imprimer --lieu demo                    # le PDF de toutes les mires du lieu (~/mires_demo.pdf)
