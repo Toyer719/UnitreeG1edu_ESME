@@ -61,6 +61,16 @@ export function alertesParId(rapport, ids) {
 }
 
 // Un identifiant rendu lisible : « couloir_sud_1 » → « Couloir sud 1 »
+// Un message de vérification d'une mire, dit avec les mots de l'écran (revue de la vague 7) : le rapport écrit
+// « salles.yaml, salle « infirmerie », mire n° 12 : la caméra… » (un fichier et un identifiant) ; l'info-bulle de
+// l'arbre dit « Infirmerie : la caméra… » sur la ligne de la mire, « Mire n° 12 : la caméra… » sur celle du point.
+// Un message qui n'a pas cette forme est rendu tel quel.
+export function alerteDeMire(message, nom) {
+  const m = /^salles\.yaml, salle « [^»]* », (mire n° \d+) : ([\s\S]*)$/.exec(String(message));
+  if (!m) return String(message);
+  return (nom ? String(nom) : 'M' + m[1].slice(1)) + ' : ' + m[2];
+}
+
 export function nomLisible(id) {
   const t = String(id === undefined || id === null ? '' : id).replace(/[_-]+/g, ' ').trim();
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
@@ -243,7 +253,8 @@ export function construireArbre(element, options) {
       tries.forEach((x) => {
         const s = x.salle;
         noeud(dansPoints, 'salle:' + s.id, s.nom, s === p ? 'etoile' : 'salle', {
-          niveau: 3, couleur: s === p ? 'accueil' : 'salle', alertes: alertes[s.id], note: s === p ? 'accueil' : '',
+          niveau: 3, couleur: s === p ? 'accueil' : 'salle', note: s === p ? 'accueil' : '',
+          alertes: alertes[s.id] ? alertes[s.id].map((m) => alerteDeMire(m, '')) : alertes[s.id],
           numero: x.numero, titre: s.nom + (s === p ? ' (accueil)' : ' (épingle ' + x.numero + ')') + ' — id ' + s.id,
         });
         // vague 7 : la mire du point
@@ -251,7 +262,8 @@ export function construireArbre(element, options) {
           const mur = s.mire.montage === 'mur';
           noeud(dansPoints, 'mire:' + s.id, 'Mire n° ' + s.mire.numero, 'mire', {
             niveau: 4, couleur: 'mire', note: mur ? 'au mur' : 'au sol',
-            alertes: (alertes[s.id] || []).filter((m) => m.indexOf('mire n° ') >= 0),
+            alertes: (alertes[s.id] || []).filter((m) => m.indexOf('mire n° ') >= 0)
+              .map((m) => alerteDeMire(m, s.nom)),
             titre: 'Mire ArUco n° ' + s.mire.numero + ' de « ' + s.nom + ' » (' + (mur ? 'au mur' : 'au sol')
               + ') : un clic ouvre son bloc dans le panneau du point',
             choix: { genre: 'salle', id: s.id }, avant: () => demanderBlocMire(s.id),

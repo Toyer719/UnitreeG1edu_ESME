@@ -240,3 +240,59 @@ def test_recalage_possible_et_dernier_recalage(page_vide):
     assert r[5] is None                                     # en cours sur b204 : pas encore de « dernier » pour b204
     assert r[6]["etat"] == "fini" and r[6]["precision"]["m"] == pytest.approx(0.03)
     assert r[7]["etat"] == "fini" and r[8] is None
+
+
+# ---------------------------------------------------------------- corrections après la revue de la vague 7
+
+def test_le_montage_change_dit_ou_poser_la_feuille(page_vide):
+    """Passer « au mur » ou « au sol » : une phrase dit où poser la feuille et le sens de sa flèche."""
+    r = appeler(page_vide, MJS, "return [M.MESSAGE_PASSE_AU_MUR, M.MESSAGE_PASSE_AU_SOL];")
+    assert "contre un mur" in r[0] and "flèche" in r[0] and "face" in r[0]
+    assert "à plat" in r[1] and "flèche" in r[1]
+    for texte in r:
+        assert " · " not in texte and "ArUco" not in texte, texte
+
+
+def test_l_arbre_dit_l_alerte_d_une_mire_avec_les_mots_de_l_ecran(page_vide):
+    """L'info-bulle de l'arbre ne cite ni le fichier ni l'identifiant : le nom affiché du point (ligne de la mire),
+    « Mire n° 12 » (ligne du point) ; un message d'une autre forme reste tel quel."""
+    brut = ("salles.yaml, salle « infirmerie », mire n° 12 : la caméra de la tête ne voit pas la mire depuis la pose "
+            "d'arrivée : trop près")
+    r = appeler(page_vide, "/js/coque/arbre.js", """
+      return [M.alerteDeMire(A[0], 'Infirmerie'), M.alerteDeMire(A[0], ''), M.alerteDeMire('nœud « 1 » : relié à rien',
+        'Infirmerie'), M.alerteDeMire('salles.yaml, salle « b204 » : pose hors de la carte', 'B204')];""", brut)
+    assert r[0] == "Infirmerie : la caméra de la tête ne voit pas la mire depuis la pose d'arrivée : trop près"
+    assert r[1] == "Mire n° 12 : la caméra de la tête ne voit pas la mire depuis la pose d'arrivée : trop près"
+    assert "salles.yaml" not in r[0] + r[1] and "«" not in r[0] + r[1]
+    assert r[2] == "nœud « 1 » : relié à rien"
+    assert r[3] == "salles.yaml, salle « b204 » : pose hors de la carte"
+
+
+def test_le_fantome_de_l_arret_se_dessine_par_dessus_la_mire(page_vide):
+    """Arrêt lié à 0 m sur une mire au sol : le fantôme de la pose d'arrêt est au milieu de la feuille. Il est dessiné
+    après la feuille et sa flèche (sinon on ne le voit pas), avant l'anneau du choix et la poignée, et translucide."""
+    # mires3d.js importe « three » par l'importmap de la page : un import() lancé par le pilote ne la suit pas, on
+    # charge donc le module par une balise <script type="module"> de la page
+    page_vide.js("""
+      const s = document.createElement('script');
+      s.type = 'module';
+      s.textContent = "import * as M from '/js/carte3d/mires3d.js'; window.mires3dEssai = M;";
+      document.head.appendChild(s);""")
+    page_vide.attendre("return !!window.mires3dEssai", message="mires3d.js chargé")
+    r = page_vide.js("""
+      const M = window.mires3dEssai;
+      const ordres = (o) => { const l = []; o.traverse((x) => { if (x.isMesh) l.push(x.renderOrder); }); return l; };
+      const g = M.creerMire3D(arguments[0], { mire: 0x00aa00, choisi: 0xffffff });
+      const f = M.creerFantomeArret({ x: 1, y: 2, theta: 0.5 }, 0x00aa00);
+      const opacites = [];
+      f.traverse((x) => { if (x.isMesh) opacites.push(x.material.opacity); });
+      return { fantome: ordres(f), feuille: ordres(g.getObjectByName('feuille')), fleche: ordres(g.getObjectByName('fleche')),
+        anneau: ordres(g.getObjectByName('anneau')), poignee: ordres(g.getObjectByName('poignee')), opacites: opacites,
+        constante: M.ORDRE_FANTOME, pose: [f.position.x, f.position.y, f.rotation.z] };""",
+                     {"numero": 3, "montage": "sol", "pose": {"x": 1.0, "y": 2.0, "theta": 0.5}, "arret": "lie",
+                      "distance_m": 0.0})
+    assert r["fantome"] and set(r["fantome"]) == {r["constante"]}
+    assert min(r["fantome"]) > max(r["feuille"] + r["fleche"]), r
+    assert max(r["fantome"]) < min(r["anneau"] + r["poignee"]), r
+    assert all(0.3 < o < 0.8 for o in r["opacites"]), r["opacites"]          # translucide : le marqueur reste lisible
+    assert r["pose"] == pytest.approx([1.0, 2.0, 0.5])

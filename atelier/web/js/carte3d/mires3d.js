@@ -10,7 +10,9 @@
 // conversion). La poignée (disque blanc au bout de la flèche) tourne la mire ; l'anneau la montre choisie.
 // Comme les repères des points, les mires sont dessinées par-dessus le nuage (depthTest faux).
 // Le trait pointillé va de la mire à son point ; pour un arrêt lié qui finit ailleurs que la pose d'arrivée, un
-// fantôme (anneau et flèche translucides) montre où le robot s'arrête.
+// fantôme (anneau et flèche translucides) montre où le robot s'arrête. Il est dessiné PAR-DESSUS la feuille et sa
+// flèche (revue de la vague 7 : avec l'arrêt « sur la mire », à 0 m, il restait caché dessous), sous l'anneau du
+// choix et la poignée ; translucide, il laisse voir le marqueur.
 
 import * as THREE from 'three';
 import { cellulesMarqueur, mireComplete } from '../mires/mires.js';
@@ -19,7 +21,10 @@ export const LARGEUR_FEUILLE = 0.21;   // m : A4 portrait
 export const HAUTEUR_FEUILLE = 0.297;
 export const LONGUEUR_FLECHE_MIRE = 0.6;          // m : du centre (sol) ou du pied (mur) au bout de la flèche
 const PX_PAR_M = 1400;                             // résolution de la texture de la feuille (≈ 1,4 px par mm)
-const Z = { trait: 0.04, fantome: 0.041, feuille: 0.047, fleche: 0.048, anneau: 0.05, poignee: 0.052 };
+const Z = { trait: 0.04, feuille: 0.047, fleche: 0.048, fantome: 0.049, anneau: 0.05, poignee: 0.052 };
+// Ordres de dessin (renderOrder ; depthTest est faux, c'est l'ordre qui décide) : trait 14, pied 15, feuille 16,
+// flèche 17, fantôme 17,5, anneau 18, poignée 19
+export const ORDRE_FANTOME = 17.5;
 
 function materiau(couleur, options) {
   const o = options || {};
@@ -212,8 +217,8 @@ export function creerTraitMire(a, b, couleur) {
 // Fantôme de la pose d'arrêt d'un arrêt lié : anneau et flèche translucides au sol, en (x, y), tourné de theta
 export function creerFantomeArret(p, couleur) {
   const g = new THREE.Group();
-  g.add(aPlat(new THREE.RingGeometry(0.17, 0.22, 36), couleur, Z.fantome, 13, { opacite: 0.55 }));
-  const f = fleche(0.0, 0.5, 0.05, couleur, 13, 0.55);
+  g.add(aPlat(new THREE.RingGeometry(0.17, 0.22, 36), couleur, Z.fantome, ORDRE_FANTOME, { opacite: 0.55 }));
+  const f = fleche(0.0, 0.5, 0.05, couleur, ORDRE_FANTOME, 0.55);
   f.position.z = Z.fantome;
   g.add(f);
   g.position.set(p.x, p.y, 0);

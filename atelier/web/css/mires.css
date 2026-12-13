@@ -23,9 +23,11 @@
   to { box-shadow: 0 0 0 3px transparent; }
 }
 .bloc-mire-entete { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+/* le numéro d'une mire (badge du panneau, plan 2D, carte 3D) : --vue-fond sur --repere-mire, 8,5:1 dans les deux
+   thèmes (sur --succes, le thème clair ne donnait que 2,5:1 : revue de la vague 7) */
 .badge-mire {
-  display: inline-block; padding: 1px 9px; border-radius: var(--rayon-pilule); font-weight: 600; font-size: 0.87rem;
-  line-height: 1.6; background: var(--succes); color: var(--vue-fond);
+  display: inline-block; padding: 1px 9px; border-radius: var(--rayon-petit); font-weight: 600; font-size: 0.87rem;
+  line-height: 1.6; background: var(--repere-mire); color: var(--vue-fond);
 }
 .bloc-mire-place { font-size: 0.9rem; color: var(--texte-doux); min-width: 0; overflow-wrap: anywhere; }
 .champs-mire { display: flex; flex-wrap: wrap; gap: 0 14px; }
@@ -39,10 +41,21 @@
   border: 1px solid var(--bord);
 }
 .bloc-mire-resume { margin: 4px 0 6px; }
-.bloc-mire-refus {
-  margin: 6px 0; padding: 6px 10px; border-radius: var(--rayon-petit); font-size: 0.9rem;
-  color: var(--danger-texte); border: 1px solid var(--danger); background: var(--surface-2);
+/* un état = un cadre complet de sa couleur, avec son icône (DESIGN.md) : le refus d'une valeur, et « la caméra voit
+   (ou ne voit pas) la mire » */
+.bloc-mire-refus, .bloc-mire-vue {
+  display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; padding: 6px 10px;
+  border-radius: var(--rayon-petit); font-size: 0.9rem; border: 1px solid var(--bord-fort); overflow-wrap: anywhere;
 }
+.bloc-mire-refus[hidden], .bloc-mire-vue[hidden] { display: none; }
+.bloc-mire-refus svg, .bloc-mire-vue svg { flex: 0 0 auto; margin-top: 2px; color: var(--texte-doux); }
+.bloc-mire-refus { color: var(--danger-texte); border-color: var(--danger); background: var(--surface-2); }
+.bloc-mire-refus svg { color: var(--danger-texte); }
+.bloc-mire-vue { color: var(--texte); }
+.bloc-mire-vue[data-etat="oui"] { border-color: var(--succes); }
+.bloc-mire-vue[data-etat="oui"] svg { color: var(--succes); }
+.bloc-mire-vue[data-etat="non"] { border-color: var(--avertissement); }
+.bloc-mire-vue[data-etat="non"] svg { color: var(--avertissement); }
 .bloc-mire-actions .bouton { flex: 1 1 auto; }
 .bouton-danger-discret { color: var(--danger-texte); }
 .bloc-mire-dernier { margin-top: 8px; }
@@ -55,7 +68,8 @@
 .mire-2d-corps { position: relative; width: 20px; height: 20px; }
 .mire-2d-carre {
   position: absolute; inset: 1px; border-radius: 3px; background: var(--vue-texte);
-  box-shadow: 0 0 0 2px var(--succes), 0 1px 4px var(--ombre);
+  /* --ombre est déjà une ombre entière : « 0 1px 4px var(--ombre) » était invalide, le contour n'était pas dessiné */
+  box-shadow: 0 0 0 2px var(--succes), var(--ombre);
   transform-origin: 50% 50%;
 }
 /* le motif du marqueur, le haut de la feuille vers la droite de l'icône (theta = 0) */
@@ -75,10 +89,12 @@
   background: var(--texte-doux);
 }
 .mire-2d-numero {
-  position: absolute; left: 50%; top: 21px; transform: translateX(-50%); white-space: nowrap; padding: 0 4px;
-  border-radius: var(--rayon-pilule); font-size: 9px; line-height: 13px; font-weight: 600;
-  background: var(--succes); color: var(--vue-fond); pointer-events: none;
+  position: absolute; left: 50%; top: 23px; transform: translateX(-50%); white-space: nowrap; padding: 0 5px;
+  border-radius: var(--rayon-petit); font-size: 12px; line-height: 16px; font-weight: 600;
+  background: var(--repere-mire); color: var(--vue-fond); pointer-events: none;
 }
+/* les mires au-dessus des étiquettes des points (volet « mires » créé par js/ecrans/salles.js) */
+.leaflet-mires-pane { z-index: 660; }
 .icone-mire.choisi .mire-2d-carre { box-shadow: 0 0 0 2px var(--succes), 0 0 0 5px var(--accent-actif); }
 .icone-mire.trace { opacity: 0.6; }
 .trait-mire { stroke: var(--succes); stroke-width: 2; stroke-dasharray: 5 5; fill: none; }
@@ -89,12 +105,12 @@
 
 /* ------------------------------------------------------------------ carte 3D : le numéro de chaque mire */
 .carte3d-etiquette.carte3d-mire {
-  margin: 10px 0 0 -16px;
+  margin: 18px 0 0 -18px;        /* sous le marqueur, sans mordre dessus */
   padding: 0 7px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
   font-weight: 600;
-  background: var(--succes);
+  background: var(--repere-mire);
   color: var(--vue-fond);
 }
 .carte3d-etiquette.carte3d-mire.choisi { box-shadow: 0 0 0 2px var(--repere-choisi); }
@@ -110,4 +126,3 @@
 }
 .option-arret-mire:hover { background: var(--survol); }
 .option-arret-mire input { accent-color: var(--succes); margin: 0; }
-.bloc-mire-vue-non { color: var(--avertissement); }

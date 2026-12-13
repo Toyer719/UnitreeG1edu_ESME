@@ -630,9 +630,11 @@ li[aria-expanded="true"] > .arbre-ligne > .arbre-fleche::before { transform: rot
   position: relative; display: flex; align-items: center; gap: 10px; padding: 0 8px; min-width: 0;
   background: var(--barre); border-top: 1px solid var(--bord-fort); font-size: 0.87rem; color: var(--texte-doux);
 }
-.etat-outil { flex: 0 1 auto; max-width: 62%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* le dernier message garde 30 % de la barre (une erreur doit rester lisible) : la consigne de l'outil, plus courte
+   (45 % au plus, le texte entier en infobulle), et le petit état du recalage cèdent la place d'abord */
+.etat-outil { flex: 0 1 auto; max-width: 45%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .etat-message {
-  flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px;
+  flex: 1 1 0; min-width: 30%; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px;
   border: 0; border-radius: var(--rayon-petit); background: transparent; color: var(--texte); cursor: pointer; text-align: left;
 }
 .etat-message:hover { background: var(--survol); }

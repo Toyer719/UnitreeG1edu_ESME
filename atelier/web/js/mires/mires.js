@@ -35,6 +35,7 @@
 // donnée insérée en HTML (textContent, value).
 
 import { api } from '../api.js';
+import { icone } from '../coque/icones.js';
 import { abonner } from '../direct.js';
 import * as F from '../formulaire.js';
 
@@ -65,6 +66,10 @@ export const MESSAGE_MUR_TROP_PRES = 'Une mire murale demande un arrêt à 0,6 m
 // Dos à une mire murale : le robot arrive face à elle, puis fait demi-tour sur place (contrat : distance_arret_min)
 export const MESSAGE_MUR_DOS_TROP_PRES = 'Dos à une mire murale, l\'arrêt se fait à 0,8 m au moins (le robot arrive '
   + 'face à la mire, puis fait demi-tour sur place) : augmentez la distance, ou choisissez « face à la mire ».';
+// Ce qu'on dit quand le montage change : où poser la feuille, et le sens de sa flèche (revue de la vague 7)
+export const MESSAGE_PASSE_AU_MUR = 'Mire au mur : glissez-la contre un mur ; sa flèche sort du mur, le robot lui '
+  + 'fait face.';
+export const MESSAGE_PASSE_AU_SOL = 'Mire au sol : posez-la à plat près du point, sa flèche dans le sens du robot.';
 // Motif des 50 marqueurs (recopié d'atelier.lieu.mires.BITS_DICT_4X4_50) : 16 bits ligne par ligne, 1 = blanc
 export const BITS_DICT_4X4_50 = [
   46386, 3994, 13101, 39238, 21662, 31181, 40494, 50418, 65242, 53078, 63889, 4519, 3767, 10767, 9393,
@@ -520,10 +525,14 @@ export function panneauMire(element, salle, outils) {
   entete.appendChild(resumePlace);
   bloc.appendChild(entete);
 
+  // le refus d'une valeur : un cadre de la couleur de l'erreur, avec son icône (DESIGN.md : un état = un cadre)
   refus = F.el('p', 'bloc-mire-refus');
   refus.setAttribute('data-role', 'mire-refus');
   refus.setAttribute('role', 'alert');
   refus.hidden = true;
+  refus.appendChild(icone('alerte', 16));
+  const texteRefus = F.el('span', '');
+  refus.appendChild(texteRefus);
 
   // Applique un changement de la mire, ou le refuse (la phrase sous les champs et dans la barre d'état) ; vrai si
   // accepté
@@ -532,9 +541,12 @@ export function panneauMire(element, salle, outils) {
     change(brute);
     const r = refusMire(o.salles || [], salle, brute);
     if (r) {
-      refus.textContent = r;
+      texteRefus.textContent = r;
       refus.hidden = false;
       coque.message(r, 'erreur');
+      // rien n'a changé : « Enregistrer » et « Annuler » du panneau reviennent à l'état du document (la frappe les
+      // avait allumés)
+      if (o.apresRefus) o.apresRefus();
       return false;
     }
     refus.hidden = true;
@@ -575,7 +587,9 @@ export function panneauMire(element, salle, outils) {
       const r = changerMontage(b, v);
       Object.keys(b).forEach((k) => delete b[k]);
       Object.assign(b, r.mire);
-      if (r.message) setTimeout(() => coque.message(r.message, 'info'), 0);
+      // le montage a changé : où poser la feuille maintenant (et la distance d'arrêt remontée, s'il y a lieu)
+      const consigne = mireComplete(r.mire).montage === 'mur' ? MESSAGE_PASSE_AU_MUR : MESSAGE_PASSE_AU_SOL;
+      setTimeout(() => coque.message(r.message ? consigne + ' ' + r.message : consigne, 'info'), 0);
     });
   bloc.appendChild(ligneMontage);
   const place = F.el('div', 'champs-pose champs-mire-pose');
@@ -678,21 +692,40 @@ export function panneauMire(element, salle, outils) {
   retirer.setAttribute('data-role', 'retirer-mire');
   bloc.appendChild(actions);
 
-  // la caméra de la tête voit-elle la mire depuis la pose d'arrivée du point ? (GET …/mires : la version enregistrée)
+  // la caméra de la tête voit-elle la mire depuis la pose d'arrivée du point ? (GET …/mires : la version
+  // enregistrée). Un état dans son cadre, avec son icône : réussite, avertissement, ou « enregistrez pour savoir »
+  // tant que la mire affichée n'est pas celle du fichier (la réponse parlerait de l'ancienne place)
   const ligneVue = F.el('p', 'panneau-note bloc-mire-vue');
   ligneVue.setAttribute('data-role', 'mire-vue');
   ligneVue.hidden = true;
   bloc.appendChild(ligneVue);
-  if (o.lieu) {
+  const ecrireVue = (etatVue, nomIcone, texte) => {
+    ligneVue.textContent = '';
+    ligneVue.setAttribute('data-etat', etatVue);
+    ligneVue.appendChild(icone(nomIcone, 16));
+    ligneVue.appendChild(F.el('span', '', texte));
+    ligneVue.hidden = false;
+    // la ligne arrive après le défilement vers le bloc : on le refait pour qu'elle ne reste pas sous le bord
+    if (bloc.classList.contains('bloc-mire-montre')) {
+      try {
+        ligneVue.scrollIntoView({ block: 'nearest' });
+      } catch (e) {
+        ligneVue.scrollIntoView();
+      }
+    }
+  };
+  if (o.modifie && o.modifie()) {
+    ecrireVue('inconnu', 'info', 'Enregistrez pour savoir si la caméra de la tête voit la mire depuis le point.');
+  } else if (o.lieu) {
     lireMires(o.lieu).then((r) => {
       const x = r && (r.mires || []).find((v) => v.salle === salle.id);
       if (!x || !bloc.isConnected) return;
-      const aJour = !(o.modifie && o.modifie());
-      ligneVue.hidden = false;
-      ligneVue.classList.toggle('bloc-mire-vue-non', !x.visible);
-      ligneVue.textContent = (x.visible ? 'La caméra de la tête voit la mire depuis le point (' + nombre(x.distance_m, 1)
-        + ' m).' : 'Depuis le point, la caméra de la tête ne voit pas la mire : ' + x.raison + '.')
-        + (aJour ? '' : ' (version enregistrée)');
+      if (x.visible) {
+        ecrireVue('oui', 'coche', 'La caméra de la tête voit la mire depuis le point (à ' + nombre(x.distance_m, 1)
+          + ' m de la caméra).');
+      } else {
+        ecrireVue('non', 'alerte', 'Depuis le point, la caméra de la tête ne voit pas la mire : ' + x.raison + '.');
+      }
     }).catch(() => {});
   }
 
@@ -711,7 +744,7 @@ export function panneauMire(element, salle, outils) {
       ligneDernier.textContent = 'Dernier recalage : à ' + Math.round(Number(dernier.precision.m) * 100) + ' cm et '
         + nombre(dernier.precision.deg, 0) + '° de sa place' + (dernier.fin ? ', à ' + heure(dernier.fin) : '') + '.';
     } else {
-      ligneDernier.textContent = 'Dernier recalage : ' + ({ echec: 'échoué', refuse: 'refusé', annule: 'annulé' }[dernier.etat]
+      ligneDernier.textContent = 'Dernier recalage : ' + ({ echec: 'pas fait', refuse: 'refusé', annule: 'annulé' }[dernier.etat]
         || dernier.etat) + (dernier.fin ? ', à ' + heure(dernier.fin) : '') + '.';
     }
   }

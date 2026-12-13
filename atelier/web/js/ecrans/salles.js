@@ -41,8 +41,10 @@ const AIDES = {
   choisir: 'Cliquez sur un point pour le modifier ; glissez-le pour le déplacer, sa poignée pour le tourner.',
   salle: 'Cliquez sur le sol devant la porte, puis tirez vers la salle.',
   accueil: 'Cliquez là où le robot attend les visiteurs, puis tirez dans le sens où il regarde.',
-  mire: 'Glissez la mire pour la déplacer, sa poignée blanche pour la tourner ; ou cliquez sur le sol pour l\'y poser, '
-    + 'puis tirez dans le sens de sa flèche (le sens du robot). Échap : fini.',
+  // courtes (la barre d'état tient à 1366 px, le dernier message reste lisible) ; une consigne par montage : au
+  // mur, la flèche sort du mur et le robot lui fait face (revue de la vague 7)
+  mire: 'Glissez la mire ; sa poignée la tourne. Clic au sol : la poser. Échap : fini.',
+  mireMur: 'Glissez la mire contre un mur ; sa flèche sort du mur, le robot lui fait face. Échap : fini.',
 };
 const LONGUEUR_POIGNEE_MIRE = 0.6;    // m : la poignée de rotation d'une mire, au bout de sa flèche (comme en 3D)
 const MESSAGE_POINT_LIE = 'Ce point suit sa mire (« Le robot s\'arrête par rapport à la mire ») : déplacez la mire, '
@@ -110,6 +112,10 @@ export function ouvrir(racine, options) {
   const carte = plan.carte;
   const calque = L.layerGroup().addTo(carte);
   const calqueMires = L.layerGroup().addTo(carte);      // vague 7 : les mires des points
+  // les mires passent au-dessus des étiquettes des points (volet des infobulles de Leaflet, 650) : une mire posée
+  // devant un point tourné vers la droite restait cachée sous son étiquette (revue de la vague 7 ; css/mires.css)
+  const VOLET_MIRES = 'mires';
+  if (!carte.getPane(VOLET_MIRES)) carte.createPane(VOLET_MIRES);
   const calqueTrace = L.layerGroup().addTo(carte);
   let panneau = null;
 
@@ -264,6 +270,8 @@ export function ouvrir(racine, options) {
   // du point choisi a sa poignée de rotation (outil « choisir » ou « mire »)
   function dessinerMires() {
     calqueMires.clearLayers();
+    // la consigne de l'outil suit le montage de la mire choisie (elle change quand on passe « Au mur »)
+    if (etat.outil === 'mire') coque.aide(aideOutil('mire'));
     sallesEtage().forEach((s) => {
       if (!s.mire || !s.mire.pose) return;
       const mire = mireComplete(s.mire);
@@ -273,13 +281,16 @@ export function ouvrir(racine, options) {
       if (mire.arret === 'lie') {
         const a = poseArretLiee(mire);
         if (Math.hypot(a.x - s.pose.x, a.y - s.pose.y) > 0.01) {
-          L.marker(ll(a.x, a.y), { icon: iconeOrientee('fantome-arret', a.theta), interactive: false, keyboard: false })
-            .addTo(calqueMires);
+          // au-dessus de la mire (arrêt « sur la mire », à 0 m : il resterait caché dessous) ; translucide, il ne
+          // prend pas les clics
+          L.marker(ll(a.x, a.y), { icon: iconeOrientee('fantome-arret', a.theta), interactive: false, keyboard: false,
+            pane: VOLET_MIRES, zIndexOffset: 400 }).addTo(calqueMires);
         }
       }
       const deplacable = etat.outil === 'choisir' || (etat.outil === 'mire' && choisie);
       const m = L.marker(ll(q.x, q.y), { icon: iconeMire2D(mire, choisie ? 'choisi' : ''), draggable: deplacable,
-        keyboard: false, zIndexOffset: 300, title: 'Mire n° ' + mire.numero + ' de « ' + s.nom + ' »' });
+        keyboard: false, zIndexOffset: 300, pane: VOLET_MIRES,
+        title: 'Mire n° ' + mire.numero + ' de « ' + s.nom + ' »' });
       m.on('click', () => {
         demanderBlocMire(s.id);
         choisir(s.id, true);
@@ -297,7 +308,8 @@ export function ouvrir(racine, options) {
         const r = LONGUEUR_POIGNEE_MIRE;
         const poignee = L.marker(ll(q.x + r * Math.cos(t), q.y + r * Math.sin(t)), {
           icon: L.divIcon({ className: 'poignee poignee-mire', iconSize: [18, 18], iconAnchor: [9, 9] }),
-          draggable: true, keyboard: false, zIndexOffset: 400, title: 'Glisser pour tourner la mire (sa flèche)' });
+          draggable: true, keyboard: false, zIndexOffset: 400, pane: VOLET_MIRES,
+          title: 'Glisser pour tourner la mire (sa flèche)' });
         const ligne = L.polyline([ll(q.x, q.y), poignee.getLatLng()], { className: 'ligne-poignee ligne-poignee-mire',
           interactive: false });
         poignee.on('drag', () => {
@@ -512,9 +524,16 @@ export function ouvrir(racine, options) {
       carte3d.choisir(etat.choisi ? (id === 'mire' || etat.surLaMire ? 'mire' : 'salle') : null, etat.choisi || null);
     }
     coque.activer(id === 'choisir' ? null : id);
-    coque.aide(AIDES[id]);
+    coque.aide(aideOutil(id));
     dessiner();
     majPanneau();
+  }
+
+  // La consigne de l'outil dans la barre d'état ; pour une mire, celle de son montage (au sol, au mur)
+  function aideOutil(id) {
+    if (id !== 'mire') return AIDES[id];
+    const s = salle(etat.choisi);
+    return s && s.mire && mireComplete(s.mire).montage === 'mur' ? AIDES.mireMur : AIDES.mire;
   }
 
   // surLaMire : on a cliqué la mire du point (carte 3D, plan 2D, arbre) : c'est elle qui est choisie dans la vue 3D
@@ -563,7 +582,9 @@ export function ouvrir(racine, options) {
   function outilsMire() {
     return { lieu: lieu, choisi: etat.choisi, coque: coque, carte3d: carte3d, salles: etat.salles,
       modifier: (f) => modifier(f), outil: etat.outil, choisirOutil: choisirOutil, modifie: () => etat.modifie,
-      enregistrer: enregistrer, vue: () => coque.vue() };
+      enregistrer: enregistrer, vue: () => coque.vue(),
+      // une valeur refusée ne change rien : ✓ et ✗ du panneau reviennent à l'état du document
+      apresRefus: () => { if (panneau && panneau.activer) panneau.activer(etat.modifie, etat.modifie); } };
   }
 
   function actionsEdition() {

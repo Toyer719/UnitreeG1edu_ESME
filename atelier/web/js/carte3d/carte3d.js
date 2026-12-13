@@ -100,6 +100,8 @@ const CONSIGNES_OUTILS = {
   accueil: 'Cliquez où le robot attend, puis tirez dans le sens où il regarde',
   noeud: 'Cliquez pour poser le nœud',
   mire: 'Glissez la mire, ou cliquez sur le sol pour l\'y poser, puis tirez dans le sens de sa flèche',
+  // au mur, la flèche sort du mur et le robot lui fait face (revue de la vague 7)
+  mireMur: 'Glissez la mire contre un mur, ou cliquez pour l\'y poser ; sa flèche sort du mur',
 };
 const COULEUR_PIETON = '#9fb4d8';
 
@@ -1340,7 +1342,9 @@ export function creerCarte3D(conteneur, options) {
     const cible = cibleOutil();
     const principal = etat.outil === 'accueil';
     if (cible.genre === 'mire') {
-      bulle.textContent = CONSIGNES_OUTILS.mire;
+      const repereMire = repereDe('mire', cible.id);
+      bulle.textContent = repereMire && repereMire.userData.montage === 'mur' ? CONSIGNES_OUTILS.mireMur
+        : CONSIGNES_OUTILS.mire;
       const t = taille();
       const x = Math.min(p[0] + 18, Math.max(8, t.l - bulle.offsetWidth - 8));
       const y = p[1] + 22 + bulle.offsetHeight > t.h - 8 ? p[1] - 16 - bulle.offsetHeight : p[1] + 22;

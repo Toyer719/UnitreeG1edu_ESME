@@ -223,6 +223,37 @@ def test_imprimer_arbre_et_recaler(atelier_carte3d, firefox_sans_webgl):
     _sans_erreur(nav)
 
 
+@pytest.mark.skipif(CM.cv2_aruco() is None, reason="OpenCV avec ArUco absent (.venv-projet)")
+def test_le_pdf_dans_le_lecteur_du_navigateur_sans_trait_gris(atelier_carte3d, firefox_sans_webgl, tmp_path):
+    """Revue de la vague 7 : « Imprimer sa mire » ouvre le PDF dans le lecteur de Firefox, où de fins traits gris
+    coupaient le noir du marqueur entre deux rangées de cellules (niveaux 32 à 63). On ouvre le PDF de deux mires à
+    plusieurs zooms, on capture la page et on regarde le bord commun de chaque paire de cellules noires voisines."""
+    import numpy as np
+    from PIL import Image
+
+    from .test_mires_pdf import coutures_du_marqueur
+    nav = firefox_sans_webgl
+    CM.lieu_avec_mires(atelier_carte3d["dossier"])
+    vus = 0
+    for salle, zoom in (("cdi", "page-fit"), ("cdi", "80"), ("b204", "page-fit"), ("accueil", "70")):
+        nav.ouvrir("about:blank")
+        nav.ouvrir(atelier_carte3d["adresse"] + f"/api/lieux/demo/mires/{salle}.pdf#zoom={zoom}")
+        fin = time.monotonic() + 20
+        pire = None
+        while pire is None and time.monotonic() < fin:
+            time.sleep(1.0)
+            nav.capture(tmp_path / "pdf.png")
+            image = np.array(Image.open(tmp_path / "pdf.png").convert("L"))
+            if len(CM.marqueurs(image)) == 1:                # la page est rendue et le marqueur tient dans la fenêtre
+                time.sleep(0.5)
+                nav.capture(tmp_path / "pdf.png")
+                pire = coutures_du_marqueur(np.array(Image.open(tmp_path / "pdf.png").convert("L")))
+        assert pire is not None, f"le PDF de {salle} ne s'affiche pas dans le lecteur (zoom {zoom})"
+        assert pire <= 8, f"trait gris (niveau {pire}) dans le noir du marqueur de {salle}, zoom {zoom}"
+        vus += 1
+    assert vus == 4
+
+
 # ---------------------------------------------------------------- Simulation, sans WebGL, 1366 px
 
 def test_en_simulation_les_memes_commandes(atelier_carte3d, firefox):
@@ -275,6 +306,121 @@ def test_sans_webgl_le_plan_2d_suffit(atelier_carte3d, firefox_sans_webgl):
         (CM.salle_du_fichier(dossier, "b204") or {}).get("mire")))
     assert s2 and s2["pose"]["y"] == pytest.approx(14.0, abs=0.06)
     _sans_erreur(nav)
+
+
+# Contraste (WCAG) du texte d'un élément sur son propre fond, et son cadre
+CONTRASTE = r"""
+function rgb(t) { const m = /rgba?\(([^)]+)\)/.exec(t || ''); return m ? m[1].split(',').map(parseFloat) : null; }
+function lum(c) { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); }
+function contraste(e) { const s = getComputedStyle(e); const a = lum(rgb(s.color)); const b = lum(rgb(s.backgroundColor));
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }
+const sonde = document.createElement('div');
+sonde.className = 'carte3d-etiquette carte3d-mire';
+sonde.textContent = 'n° 2';
+document.body.appendChild(sonde);
+const r = { plan: contraste(document.querySelector('[data-role=vue-plan] .mire-2d-numero')),
+  badge: contraste(document.querySelector('[data-role=badge-mire]')), carte3d: contraste(sonde),
+  taille: parseFloat(getComputedStyle(document.querySelector('[data-role=vue-plan] .mire-2d-numero')).fontSize) };
+sonde.remove();
+return r;
+"""
+# Une ligne d'état du bloc de la mire : son état, son cadre, son icône, son texte
+CADRE = """
+const e = document.querySelector(arguments[0]);
+if (!e || e.hidden) return null;
+const s = getComputedStyle(e);
+return {etat: e.getAttribute('data-etat'), bords: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth,
+  s.borderLeftWidth], icone: !!e.querySelector('svg'), texte: e.textContent, couleur: s.borderTopColor};
+"""
+JETON = ("const x = document.createElement('span'); x.style.color = 'var(' + arguments[0] + ')';"
+         "document.body.appendChild(x); const c = getComputedStyle(x).color; x.remove(); return c;")
+OK_PANNEAU = "const b = document.querySelector('[data-role=panneau] [data-role=ok]'); return b ? !b.disabled : null;"
+
+
+def test_corrections_apres_la_revue_bloc_plan_et_barre_d_etat(atelier_carte3d):
+    """Les défauts de la revue de la vague 7 sur les mires, à 1366 × 768, sans WebGL (le plan 2D) :
+    numéros lisibles en clair et en sombre ; contour vert de la mire dessiné et mire de l'accueil au-dessus de
+    l'étiquette du point ; « Enregistrer » reste éteint après une valeur refusée, le refus est un cadre avec son icône ;
+    la ligne « la caméra voit la mire » est un cadre avec son icône, dit la distance « de la caméra », et demande
+    d'enregistrer dès que la mire affichée n'est plus celle du fichier ; la consigne de l'outil suit le montage et la
+    barre d'état n'est pas coupée ; passer « au mur » dit où poser la feuille."""
+    CM.lieu_avec_mires(atelier_carte3d["dossier"])
+    nav, gecko = C.ouvrir_firefox({"webgl.disabled": True}, largeur=1366, hauteur=768)
+    try:
+        _ouvrir(nav, atelier_carte3d)
+        assert CM.attendre_vrai(nav, "return !!document.querySelector('[data-role=vue-plan] [data-mire=accueil]')")
+        assert CM.attendre_plan_stable(nav)
+        # --- le plan 2D : le contour vert est dessiné ; la mire de l'accueil n'est pas sous l'étiquette du point
+        plan = nav.js("""
+          const m = document.querySelector('[data-role=vue-plan] [data-mire=accueil]');
+          const c = m.querySelector('.mire-2d-carre');
+          const r = c.getBoundingClientRect();
+          const dessus = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          const volet = m.closest('.leaflet-pane');
+          const z = (sel) => { const e = document.querySelector(sel); return e ? Number(getComputedStyle(e).zIndex) : null; };
+          return {ombre: getComputedStyle(c).boxShadow, dessus: !!dessus && m.contains(dessus),
+                  volet: volet.className, z: Number(getComputedStyle(volet).zIndex),
+                  etiquettes: z('.leaflet-tooltip-pane'), points: z('.leaflet-marker-pane')};""")
+        assert plan["ombre"] != "none" and nav.js(JETON, "--succes") in plan["ombre"], plan
+        assert plan["dessus"] and "leaflet-mires-pane" in plan["volet"], plan
+        assert plan["z"] > plan["etiquettes"] >= plan["points"], plan
+        # --- une valeur refusée sur un document pas modifié : « Enregistrer » reste éteint ; le refus est encadré
+        assert CM.choisir_point(nav, "infirmerie")
+        assert nav.js(OK_PANNEAU) is False
+        assert CM.champ_mire(nav, "mire-numero", "14")
+        refus = CM.attendre_vrai(nav, CADRE, "[data-role=mire-refus]")
+        assert refus and "réservés" in refus["texte"] and refus["icone"] and refus["bords"] == ["1px"] * 4, refus
+        assert refus["couleur"] == nav.js(JETON, "--danger")
+        assert nav.js(OK_PANNEAU) is False, "« Enregistrer » s'allume après une valeur refusée"
+        # --- les numéros des mires : lisibles (4,5:1 au moins) en clair comme en sombre, 12 px au moins
+        for theme in ("clair", "sombre"):
+            if nav.js("return document.documentElement.getAttribute('data-theme')") != theme:
+                nav.js("document.querySelector('[data-role=theme]').click()")
+                assert CM.attendre_vrai(nav, "return document.documentElement.getAttribute('data-theme') === arguments[0]",
+                                        theme)
+            k = nav.js(CONTRASTE)
+            assert min(k["plan"], k["badge"], k["carte3d"]) >= 4.5 and k["taille"] >= 12, (theme, k)
+        nav.js("document.querySelector('[data-role=theme]').click()")
+        # --- « la caméra voit la mire » : la version enregistrée, dans un cadre avec son icône, la distance « de la
+        # caméra » ; au mur, sans mur… la mire de l'infirmerie est vue ou pas, mais toujours encadrée
+        assert CM.choisir_point(nav, "b204")
+        vue = CM.attendre_vrai(nav, CADRE, "[data-role=mire-vue]")
+        assert vue and vue["etat"] == "oui" and vue["icone"] and vue["bords"] == ["1px"] * 4, vue
+        assert "voit la mire depuis le point (à " in vue["texte"] and "m de la caméra)." in vue["texte"], vue
+        assert "version enregistrée" not in vue["texte"]
+        assert vue["couleur"] == nav.js(JETON, "--succes")
+        # la mire change (pas encore enregistrée) : la ligne ne parle plus de l'ancienne place
+        assert CM.champ_mire(nav, "mire-cote", "120")
+        vue = CM.attendre_vrai(nav, "const e = document.querySelector('[data-role=mire-vue]');"
+                                    "return e && e.getAttribute('data-etat') === 'inconnu' ? e.textContent : null;")
+        assert vue == "Enregistrez pour savoir si la caméra de la tête voit la mire depuis le point.", vue
+        assert nav.js(OK_PANNEAU) is True
+        # --- l'outil « mire » : la consigne suit le montage, la barre d'état n'est pas coupée à 1366 px
+        assert CM.commande(nav, "salles.mire")
+        consigne = CM.attendre_vrai(nav, "const e = document.querySelector('[data-role=etat-outil]');"
+                                         "return e && e.textContent.indexOf('Glissez la mire') >= 0 ? e.textContent : null;")
+        assert consigne and "Clic au sol" in consigne and "mur" not in consigne, consigne
+        barre = "const b = document.querySelector('[data-role=barre-etat]'); const o = document.querySelector(" \
+                "'[data-role=etat-outil]'); return [b.scrollWidth <= b.clientWidth + 1, o.scrollWidth <= o.clientWidth + 1," \
+                " document.documentElement.scrollWidth <= innerWidth + 1];"
+        assert nav.js(barre) == [True, True, True]
+        # passer « au mur » : la consigne de l'outil change, un message dit où poser la feuille
+        assert CM.champ_mire(nav, "mire-montage", "mur")
+        consigne = CM.attendre_vrai(nav, "const e = document.querySelector('[data-role=etat-outil]');"
+                                         "return e && e.textContent.indexOf('contre un mur') >= 0 ? e.textContent : null;")
+        assert consigne and "sa flèche sort du mur, le robot lui fait face" in consigne, consigne
+        message = CM.attendre_vrai(nav, "const e = document.querySelector('[data-role=etat-message]');"
+                                        "return e && e.textContent.indexOf('Mire au mur') >= 0 ? e.textContent : null;")
+        assert message and "glissez-la contre un mur" in message, message
+        assert nav.js(barre) == [True, True, True]
+        assert CM.champ_mire(nav, "mire-montage", "sol")
+        message = CM.attendre_vrai(nav, "const e = document.querySelector('[data-role=etat-message]');"
+                                        "return e && e.textContent.indexOf('Mire au sol') >= 0 ? e.textContent : null;")
+        assert message and "à plat" in message, message
+        _sans_erreur(nav)
+    finally:
+        C.fermer_firefox(nav, gecko)
 
 
 def test_le_ruban_et_la_barre_d_etat_tiennent_a_1366(atelier_carte3d):
