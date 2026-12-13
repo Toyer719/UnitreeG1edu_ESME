@@ -33,6 +33,16 @@ const MESSAGE_SANS_REPONSE = 'ARRÊT : le serveur de l\'Atelier ne répond pas :
 export const ETATS_EN_MISSION = ['en_route', 'retour', 'bloque', 'detour', 'attente_passage', 'attente_visiteur', 'perdu'];
 // Commandes lancées par l'Atelier qui font (ou peuvent faire) bouger le robot
 const ROLES_QUI_BOUGENT = ['simulation', 'navigation', 'faux_slam', 'pilotage', 'scan'];
+// États de /recalage/etat où le robot se recale à petits pas (atelier.lieu.recalage.ETATS_EN_COURS)
+export const ETATS_RECALAGE_EN_COURS = ['observation', 'correction', 'placement', 'verification'];
+
+// Un recalage sur une mire est en cours, d'après le dernier /recalage/etat (de moins de 3 s) : le robot marche à
+// petits pas. Entre deux pas le pont dit « prêt » et le guide « arrivé » : sans ce signe, Échap ne voyait pas le
+// robot bouger (revue de la vague 7).
+export function recalageEnCours(r) {
+  if (!r || typeof r !== 'object' || r.age_recu_s > 3) return false;
+  return ETATS_RECALAGE_EN_COURS.indexOf(r.etat) >= 0;
+}
 
 // Le guide peut faire bouger le robot d'un instant à l'autre, d'après son /guide/etat : mission en cours, mais aussi
 // retour automatique prévu (retour_dans_s) ou départ qui attend la navigation (attente avec une mission). Champ
@@ -47,7 +57,7 @@ export function guideActif(g) {
 // Ce qui peut bouger, d'après un message de /ws/etat (d, ou null s'il n'y en a pas encore) et les flèches
 // tenues dans la page (local) : {connu, enMouvement, tourne: [noms]}. enMouvement : le robot bouge ou peut
 // repartir à l'instant (guide en mission, retour prévu ou départ en attente, pont qui envoie des consignes,
-// pilotage qui a la main, flèches).
+// pilotage qui a la main, flèches, recalage sur une mire en cours).
 export function etatMouvement(d, local) {
   const tourne = [];
   const noter = (nom) => { if (tourne.indexOf(nom) < 0) tourne.push(nom); };
@@ -69,6 +79,10 @@ export function etatMouvement(d, local) {
   }
   if (d.maitre && d.maitre.maitre === 'pilotage') {
     noter('pilotage');
+    enMouvement = true;
+  }
+  if (recalageEnCours(d.recalage)) {
+    noter('recalage');
     enMouvement = true;
   }
   return { connu: true, enMouvement: enMouvement, tourne: tourne };

@@ -4,12 +4,19 @@ Un vrai serveur (g1-atelier avec son pont ROS 2, dans le domaine du test) et un 
 recalage : il publie /recalage/etat (2 fois par seconde, comme le vrai) et note les /recalage/demande.
 
 - le petit état de la barre d'état : caché tant que rien n'est publié, puis « Recalé à 4 cm (Salle B204) »,
-  « Recalage en cours… », le problème en clair (« Mire pas vue »), caché de nouveau quand le nœud se tait ;
+  « Recalage en cours… », le problème en clair (« Mire pas vue : on continue sans recalage »), caché de nouveau
+  quand le nœud se tait ;
 - la fenêtre du recalage (clic sur le petit état, ou Naviguer › Recaler maintenant) : l'état, le détail, le dernier
   recalage, « Recaler maintenant » (une demande conforme, source atelier ; le point choisi), « Annuler » permis
   seulement pendant un recalage ; Échap la ferme ; elle tient dans la page à 1366 × 768 sans couvrir l'ARRÊT ;
   aucun nom de sujet ROS à l'écran ; aucune fenêtre native, window.erreursAtelier vide ;
-- les fonctions pures (resumeRecalage, phraseDernier) dans le navigateur.
+- les fonctions pures (resumeRecalage, phraseDernier, genreRecalage, raisonSansRecaler) dans le navigateur.
+
+Corrections après la revue de la vague 7 : un recalage qui ne se fait pas est orange, jamais rouge, et dit « on
+continue sans recalage » (décision D3) ; une seule forme « … (le point) », sans point médian ; « (ARRÊT) » n'est plus
+écrit pour « Annuler » ; la fenêtre se pose sur la vue, sans couvrir le panneau ni ses « Y aller » ; la réponse d'un
+vieux clic s'efface quand l'état change ; « Recaler maintenant » est grisé avec sa raison tant que rien n'est lancé
+(« la simulation », « la répétition ») ; Échap pendant un recalage fait ARRÊT et laisse la fenêtre ouverte.
 """
 import json
 import os
@@ -44,9 +51,41 @@ if (a && a.offsetParent !== null) {
   const ra = a.getBoundingClientRect();
   couvre = !(r.bottom <= ra.top || r.top >= ra.bottom || r.right <= ra.left || r.left >= ra.right);
 }
+const touche = (x) => {
+  if (!x || x.offsetParent === null) return false;
+  const q = x.getBoundingClientRect();
+  return !(r.bottom <= q.top || r.top >= q.bottom || r.right <= q.left || r.left >= q.right);
+};
+const vue = document.querySelector('main.vue').getBoundingClientRect();
+const barre = document.querySelector('.barre-etat, [data-role=barre-etat]');
 return {dedans: r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1,
         couvre_arret: couvre, defile: document.documentElement.scrollHeight > window.innerHeight + 1
-          || document.documentElement.scrollWidth > window.innerWidth + 1};
+          || document.documentElement.scrollWidth > window.innerWidth + 1,
+        sur_la_vue: r.left >= vue.left - 1 && r.right <= vue.right + 1 && r.top >= vue.top - 1
+          && r.bottom <= vue.bottom + 1,
+        couvre_panneau: touche(document.querySelector('[data-role=panneau-corps]')),
+        couvre_arbre: touche(document.querySelector('[data-role=arbre]')),
+        couvre_barre_vue: touche(document.querySelector('.barre-vue')),
+        couvre_barre_etat: touche(barre)};
+"""
+COULEURS = f"""
+const b = document.querySelector('{PETIT}');
+const sonde = document.createElement('span');
+document.body.appendChild(sonde);
+const jeton = (nom) => {{ sonde.style.color = 'var(' + nom + ')'; return getComputedStyle(sonde).color; }};
+const d = {{orange: jeton('--avertissement'), rouge: jeton('--danger'), rouge_texte: jeton('--danger-texte'),
+  vert: jeton('--succes')}};
+sonde.remove();
+d.bord = getComputedStyle(b).borderTopColor;
+d.texte = getComputedStyle(b.querySelector('.recalage-etat-texte')).color;
+d.pastille = getComputedStyle(b.querySelector('.recalage-pastille')).backgroundColor;
+const f = document.querySelector('[data-role=recalage]');
+if (f) {{
+  d.fenetre_pastille = getComputedStyle(f.querySelector('.recalage-pastille')).backgroundColor;
+  d.fenetre_cadre = getComputedStyle(f.querySelector('.recalage-bandeau')).borderTopColor;
+  d.genre = f.getAttribute('data-genre');
+}}
+return d;
 """
 PURES = """
 const [fini] = arguments;
@@ -57,6 +96,28 @@ import('/js/coque/recalage.js').then((m) => {
     cours: m.resumeRecalage(Object.assign({}, e, {etat: 'placement'})),
     absente: m.resumeRecalage(Object.assign({}, e, {etat: 'echec', probleme: 'mire_absente', precision: null})),
     arret: m.resumeRecalage(Object.assign({}, e, {etat: 'annule', probleme: 'arret'})),
+    demande: m.resumeRecalage(Object.assign({}, e, {etat: 'annule', probleme: 'demande'})),
+    reglages: m.resumeRecalage(Object.assign({}, e, {etat: 'echec', probleme: 'reglages', precision: null})),
+    repos_echec: m.resumeRecalage({version: 1, etat: 'repos', dernier: {salle: 'cdi', nom: 'CDI', etat: 'echec',
+      probleme: 'mire_absente'}}),
+    courts: m.PROBLEMES_COURTS, titres: m.TITRES_ETATS,
+    genres: ['fini', 'placement', 'echec', 'refuse', 'annule', 'repos'].map(
+      (x) => m.genreRecalage(Object.assign({}, e, {etat: x}))),
+    raisons: [
+      m.raisonSansRecaler(null, null, 'la simulation'),
+      m.raisonSansRecaler(Object.assign({age_recu_s: 9}, e), null, 'la répétition'),
+      m.raisonSansRecaler(Object.assign({age_recu_s: 0.2}, e), {etat: 'arrive', age_s: 0.2}, 'la navigation'),
+      m.raisonSansRecaler(Object.assign({age_recu_s: 0.2}, e, {etat: 'placement'}), {etat: 'arrive', age_s: 0.2},
+        'la navigation'),
+      m.raisonSansRecaler(Object.assign({age_recu_s: 0.2}, e), {etat: 'en_route', age_s: 0.2}, 'la navigation'),
+      m.raisonSansRecaler(Object.assign({age_recu_s: 0.2}, e), {etat: 'retour', age_s: 0.2}, 'la navigation'),
+      m.raisonSansRecaler(Object.assign({age_recu_s: 0.2}, e), {etat: 'en_route', age_s: 30}, 'la navigation'),
+      m.raisonSansRecaler(Object.assign({age_recu_s: 0.2}, e), null, 'la navigation'),
+    ],
+    en_route: [m.guideEnRoute({etat: 'en_route'}), m.guideEnRoute({etat: 'arrive'}), m.guideEnRoute(null)],
+    lancements: [m.lancement({mode: 'simu'}), m.lancement({mode: 'repetition'}), m.lancement({mode: 'reel'}),
+      m.lancement({mode: 'reel', modeActuel: () => 'simu'}), m.lancement({mode: 'reel', enRepetition: () => true}),
+      m.lancement(null)],
     repos: m.resumeRecalage({version: 1, etat: 'repos', dernier: {salle: 'cdi', nom: 'CDI', etat: 'fini',
       precision: {m: 0.031}}}),
     pret: m.resumeRecalage({version: 1, etat: 'repos'}),
@@ -141,9 +202,31 @@ def test_fonctions_pures_dans_le_navigateur(serveur, navigateur, lieux):  # noqa
     d = nav.js_async(PURES)
     assert "erreur" not in d, d
     assert d["fini"] == "Recalé à 4 cm (Salle B204)" and d["vide"] == ""
-    assert d["cours"] == "Recalage en cours… (Salle B204)" and d["absente"] == "Mire pas vue · Salle B204"
-    assert d["arret"] == "Recalage annulé (ARRÊT) · Salle B204" and d["repos"] == "Recalé à 3 cm (CDI)"
+    assert d["cours"] == "Recalage en cours… (Salle B204)"
+    # corrections après revue : « on continue sans recalage », une seule forme « … (le point) », sans point médian
+    assert d["absente"] == "Mire pas vue : on continue sans recalage (Salle B204)"
+    assert d["repos_echec"] == "Mire pas vue : on continue sans recalage (CDI)"
+    assert d["reglages"] == "Réglages de la caméra à vérifier : on continue sans recalage (Salle B204)"
+    assert d["arret"] == "Recalage annulé par l'ARRÊT (Salle B204)" and d["repos"] == "Recalé à 3 cm (CDI)"
+    assert d["demande"] == "Recalage annulé (Salle B204)"               # « Annuler » n'est pas un ARRÊT
     assert d["pret"] == "Recalage prêt" and sorted(d["tous"]) == sorted(R.PROBLEMES_RECALAGE)
+    for probleme, court in d["courts"].items():
+        assert "·" not in court and "(" not in court, (probleme, court)
+        assert ("ARRÊT" in court) == (probleme == "arret"), (probleme, court)
+        if probleme in ("camera", "mire_absente", "ecart_enorme", "reperage", "reglages"):
+            assert court.endswith(": on continue sans recalage"), (probleme, court)
+    assert "Échec" not in d["titres"].values()
+    # jamais de rouge : un recalage qui ne se fait pas est une information orange (décision D3)
+    assert d["genres"] == ["ok", "en-cours", "attention", "attention", "attention", "aucun"]
+    r = d["raisons"]
+    assert r[0].startswith("Lancez d'abord la simulation (« Lancer »)") and "mire" in r[0]
+    assert r[1].startswith("Lancez d'abord la répétition (« Lancer »)")
+    assert r[2] is None and r[3] == "Un recalage est déjà en cours"
+    assert "en route" in r[4] and "en route" in r[5] and r[6] is None and r[7] is None
+    assert d["en_route"] == [True, False, False]
+    # ce que « Lancer » démarre, dans les mots de l'onglet (le mode de la coque : simu, repetition, reel)
+    assert d["lancements"] == ["la simulation", "la répétition", "la navigation", "la simulation", "la répétition",
+                               "la navigation"]
     assert d["dernier"] == "Salle B204 : recalé à 3 cm, position corrigée de 36 cm (14:01)"
     assert d["frais"] == [True, False]
     lignes = dict(d["lignes"])
@@ -175,6 +258,19 @@ def test_petit_etat_et_fenetre_du_recalage(serveur, navigateur, lieux, faux_noeu
     assert "/recalage" not in texte and "/camera" not in texte and "ros2" not in texte
     mesure = nav.js(MESURE)
     assert mesure["dedans"] and not mesure["couvre_arret"] and not mesure["defile"], mesure
+    # corrections après revue : posée sur la vue, elle ne couvre ni le panneau (les « Y aller »), ni l'arbre, ni la
+    # barre de la vue, ni la barre d'état
+    assert mesure["sur_la_vue"] and not mesure["couvre_panneau"] and not mesure["couvre_arbre"], mesure
+    assert not mesure["couvre_barre_vue"] and not mesure["couvre_barre_etat"], mesure
+    couleurs = nav.js(COULEURS)
+    assert couleurs["bord"] == couleurs["vert"] == couleurs["fenetre_cadre"] and couleurs["genre"] == "ok", couleurs
+    # la liste « Point » a l'allure des champs de l'application, pas celle du navigateur
+    liste = nav.js("const s = document.querySelector('[data-role=recalage-point]'); const sonde = "
+                   "document.createElement('span'); document.body.appendChild(sonde); sonde.style.color = "
+                   "'var(--champ)'; const fond = getComputedStyle(sonde).color; sonde.style.color = "
+                   "'var(--bord-fort)'; const bord = getComputedStyle(sonde).color; sonde.remove(); const c = "
+                   "getComputedStyle(s); return [c.backgroundColor === fond, c.borderTopColor === bord];")
+    assert liste == [True, True], liste
     assert not nav.js("return document.querySelector('[data-role=recaler]').disabled")
     assert nav.js("return document.querySelector('[data-role=annuler-recalage]').disabled")
     # « Recaler maintenant » : le point le plus proche (pas de salle), source atelier
@@ -190,14 +286,32 @@ def test_petit_etat_et_fenetre_du_recalage(serveur, navigateur, lieux, faux_noeu
     assert nav.js("return document.querySelector('[data-role=recaler]').disabled")
     nav.clic("[data-role=recalage] [data-role=annuler-recalage]")
     assert faux_noeud.attendre_demande("annuler")["source"] == "atelier"
+    retour = "const r = document.querySelector('[data-role=recalage-retour]'); "
+    nav.attendre(retour + "return r && !r.hidden && r.textContent.indexOf('ne se replace plus') >= 0",
+                 message="la réponse d'« Annuler » ne dit pas ce qui se passe")
+    assert "est arrêté" not in nav.js(retour + "return r.textContent")
+    assert nav.js(retour + "return !!r.querySelector('svg') && getComputedStyle(r).borderTopWidth") == "1px"
+    assert "ne repart pas seul" not in nav.js("return document.querySelector('[data-role=annuler-recalage]').title")
     # un échec : le problème en clair
     echec = dict(R.EXEMPLE_ETAT_RECALAGE, etat="echec", probleme="mire_absente", message=R.MESSAGES_RECALAGE[
         "mire_absente"], cible=None)
     assert valider_message("etat_recalage", echec) == []
     faux_noeud.poser(echec)
     nav.attendre(f"return document.querySelector('{PETIT}').getAttribute('data-etat') === 'echec'")
-    assert nav.js(TEXTE)[1] == "Mire pas vue · Salle B204"
-    assert "La mire n'est pas vue" in texte_page(nav)
+    assert nav.js(TEXTE)[1] == "Mire pas vue : on continue sans recalage (Salle B204)"
+    assert "La mire n'est pas vue : on continue sans recalage" in texte_page(nav)
+    # orange, jamais rouge (décision D3), dans la barre d'état comme dans la fenêtre
+    nav.attendre("return document.querySelector('[data-role=recalage]').getAttribute('data-genre') === 'attention'")
+    couleurs = nav.js(COULEURS)
+    assert couleurs["bord"] == couleurs["pastille"] == couleurs["orange"], couleurs
+    assert couleurs["fenetre_pastille"] == couleurs["fenetre_cadre"] == couleurs["orange"], couleurs
+    for cle in ("bord", "texte", "pastille", "fenetre_pastille", "fenetre_cadre"):
+        assert couleurs[cle] not in (couleurs["rouge"], couleurs["rouge_texte"]), (cle, couleurs)
+    # la réponse du vieux clic sur « Annuler » ne reste pas sous un état qui a changé
+    nav.attendre(retour + "return r.hidden && r.textContent === ''", message="la vieille réponse reste affichée")
+    # tout le texte de l'état tient dans la barre d'état à 1366 px (pas de « … »)
+    assert nav.js(f"const t = document.querySelector('{PETIT} .recalage-etat-texte'); "
+                  "return t.scrollWidth <= t.clientWidth + 1")
     # Échap ferme la fenêtre ; Naviguer › Recaler maintenant la rouvre après la demande
     nav.js("document.querySelector('[data-role=recalage]').focus();"
            "document.querySelector('[data-role=recalage]').dispatchEvent(new KeyboardEvent('keydown', "
@@ -218,16 +332,78 @@ def test_petit_etat_et_fenetre_du_recalage(serveur, navigateur, lieux, faux_noeu
     assert C.fenetres_natives(nav) == [] and nav.js("return window.erreursAtelier") == []
 
 
-def test_simulation_recaler_maintenant_sans_noeud(serveur, navigateur, lieux):  # noqa: F811
-    """En Simulation, sans nœud recalage : la commande dit quoi faire, la fenêtre aussi ; rien n'est grisé à tort."""
+BOUTON_RUBAN = ("const b = document.querySelector('[data-commande=\"' + arguments[0] + '\"]'); "
+                "return b ? [b.disabled, b.title] : null")
+
+
+def test_recaler_maintenant_grise_tant_que_rien_n_est_lance(serveur, navigateur, lieux, faux_noeud):  # noqa: F811
+    """Corrections après revue : sans nœud recalage, « Recaler maintenant » du ruban est grisé comme ses voisins, avec
+    la raison dans les mots de l'onglet (« la simulation », « la répétition ») ; il s'allume quand le recalage
+    tourne ; si le nœud se tait pendant que la fenêtre est ouverte, elle dit quoi lancer."""
     _, base = serveur
     nav = navigateur
     nav.taille(1366, 768)
     C.ouvrir_espace(nav, base, "simu")
-    nav.commande("simulation.recaler")
-    nav.attendre(FENETRE, message="fenêtre par le ruban")
-    nav.attendre("return document.querySelector('[data-role=recalage]').getAttribute('data-etat') === 'absent'")
+    nav.onglet("simuler")
+    nav.attendre("const b = document.querySelector('[data-commande=\"simulation.recaler\"]'); "
+                 "return b && b.disabled", message="« Recaler maintenant » reste allumé sans simulation")
+    grise, raison = nav.js(BOUTON_RUBAN, "simulation.recaler")
+    assert grise and raison.startswith("Lancez d'abord la simulation (« Lancer »)") and "navigation" not in raison
+    assert not nav.js(FENETRE)
+    C.ouvrir_espace(nav, base, "repetition")
+    nav.onglet("naviguer")
+    nav.attendre("const b = document.querySelector('[data-commande=\"navigation.recaler\"]'); "
+                 "return b && b.disabled", message="« Recaler maintenant » reste allumé sans répétition")
+    grise, raison = nav.js(BOUTON_RUBAN, "navigation.recaler")
+    assert grise and raison.startswith("Lancez d'abord la répétition (« Lancer »)"), raison
+    # le recalage tourne : la commande s'allume, avec son aide
+    faux_noeud.poser(dict(R.EXEMPLE_ETAT_FINI))
+    nav.attendre("const b = document.querySelector('[data-commande=\"navigation.recaler\"]'); "
+                 "return b && !b.disabled", delai=20.0, message="« Recaler maintenant » reste grisé")
+    assert "regarde la mire" in nav.js(BOUTON_RUBAN, "navigation.recaler")[1]
+    # en cours : grisé, « déjà en cours »
+    faux_noeud.poser(dict(R.EXEMPLE_ETAT_RECALAGE))
+    nav.attendre("const b = document.querySelector('[data-commande=\"navigation.recaler\"]'); "
+                 "return b && b.disabled && b.title.indexOf('déjà en cours') >= 0", delai=10.0,
+                 message="« Recaler maintenant » reste allumé pendant un recalage")
+    # la fenêtre ouverte, puis le nœud se tait : elle dit quoi lancer, dans les mots de l'onglet
+    nav.clic(PETIT)
+    nav.attendre(FENETRE, message="fenêtre du recalage")
+    faux_noeud.poser(None)
+    nav.attendre("return document.querySelector('[data-role=recalage]').getAttribute('data-etat') === 'absent'",
+                 delai=15.0)
     texte = texte_page(nav)
-    assert "Le recalage ne tourne pas" in texte and "Mire ArUco" in texte
+    assert "Le recalage ne tourne pas" in texte and "Il démarre avec la répétition" in texte and "Mire ArUco" in texte
     assert nav.js("return document.querySelector('[data-role=recaler]').disabled")
+    assert "Lancez d'abord la répétition" in nav.js("return document.querySelector('[data-role=recaler]').title")
     assert C.fenetres_natives(nav) == [] and nav.js("return window.erreursAtelier") == []
+
+
+def test_echap_pendant_un_recalage_fait_arret(serveur, navigateur, lieux, faux_noeud):  # noqa: F811
+    """Corrections après revue : pendant un recalage, Échap envoie l'ARRÊT (avant : elle fermait seulement la fenêtre
+    du recalage, le robot continuait) et la fenêtre reste ouverte pour montrer la suite."""
+    _, base = serveur
+    nav = navigateur
+    nav.taille(1366, 768)
+    C.ouvrir_espace(nav, base, "repetition")
+    faux_noeud.poser(dict(R.EXEMPLE_ETAT_RECALAGE))
+    nav.attendre(VISIBLE, delai=20.0, message="le petit état n'apparaît pas")
+    nav.clic(PETIT)
+    nav.attendre(FENETRE, message="fenêtre du recalage")
+    nav.attendre("return document.querySelector('[data-role=recalage]').getAttribute('data-etat') === 'placement'")
+    C.installer_espions(nav)
+    nav.js("document.querySelector('[data-role=recalage]').focus();"
+           "document.querySelector('[data-role=recalage]').dispatchEvent(new KeyboardEvent('keydown', "
+           "{key: 'Escape', bubbles: true}));")
+    fin = time.monotonic() + 5
+    while not C.requetes(nav, "POST", "/api/arret") and time.monotonic() < fin:
+        time.sleep(0.1)
+    assert C.requetes(nav, "POST", "/api/arret"), "Échap pendant un recalage n'a pas envoyé l'ARRÊT"
+    assert nav.js(FENETRE), "la fenêtre du recalage s'est fermée pendant le recalage"
+    # le recalage fini : Échap ferme la fenêtre
+    faux_noeud.poser(dict(R.EXEMPLE_ETAT_FINI))
+    nav.attendre("return document.querySelector('[data-role=recalage]').getAttribute('data-etat') === 'fini'")
+    nav.js("document.querySelector('[data-role=recalage]').dispatchEvent(new KeyboardEvent('keydown', "
+           "{key: 'Escape', bubbles: true}));")
+    nav.attendre("return !document.querySelector('[data-role=recalage]')", message="Échap ne ferme pas")
+    assert C.fenetres_natives(nav) == []

@@ -578,11 +578,18 @@ function construireEspace() {
 export function outilsCoque() {
   return {
     mode: modeCourant(), repetition: etat.repetition, lieu: contexte.lieu, etage: contexte.etage, api: api,
+    // le nom affiché du lieu (celui de la barre d'outils), pour les fenêtres qui le citent
+    nomLieu: (contexte.infoLieu && contexte.infoLieu.nom) || null,
     message: (texte, genre, details) => {
       if (etat.barreEtat) etat.barreEtat.message(texte, genre, details);
     },
     confirmer: (texte, options) => demanderConfirmation(texte, options),
     ouvrirCommande: (id, valeur) => ouvrirCommande(id, valeur),
+    // vague 7, corrections : un module grise sa commande du ruban avec la raison (« Recaler maintenant ») ; la
+    // répétition lue au moment de l'appel (elle se change sans remonter les modules)
+    griser: (id, raison) => { if (etat.ruban && commandeParId(id)) etat.ruban.griser(id, raison || null); },
+    enRepetition: () => !!etat.repetition,
+    modeActuel: () => modeCourant(),
   };
 }
 
@@ -1416,6 +1423,23 @@ const TEXTES_PONT = {
   pilotage: ['ok', 'Piloté'], pas_en_marche: ['ko', 'Pas en marche'],
 };
 
+// La pastille du robot d'après /pont/etat : [genre, texte court, infobulle]. Quand le robot peut marcher, le texte
+// dit aussi son mode, « marche » ou « course » (décision C4 de la vague 7 : le mode ne se change qu'à la
+// télécommande, l'Atelier le montre) : « Robot prêt, course », « En course ».
+export function textePastilleRobot(p) {
+  const t = TEXTES_PONT[p.etat] || ['attente', 'Robot : ' + p.etat];
+  let texte = t[1];
+  const mode = p.mode_robot;
+  if (mode && mode.en_marche !== false && typeof mode.fsm === 'number') {
+    const course = mode.fsm === 802;
+    if (p.etat === 'pret') texte += course ? ', course' : ', marche';
+    else if (p.etat === 'en_mouvement' && course) texte = 'En course';
+  }
+  let titre = p.message || texte;
+  if (titre.indexOf(texte) < 0 && texte !== t[1]) titre = texte + ' : ' + titre;
+  return [t[0], texte, titre];
+}
+
 function recevoirDirect(d) {
   if (!etat.espace) return;
   const ros = d.ros || {};
@@ -1424,8 +1448,8 @@ function recevoirDirect(d) {
   if (etat.mode === 'reel') {
     const p = d.pont;
     if (p && !p.perime) {
-      const t = TEXTES_PONT[p.etat] || ['attente', 'Robot : ' + p.etat];
-      majPastille('robot', t[0], t[1], p.message || t[1]);
+      const t = textePastilleRobot(p);
+      majPastille('robot', t[0], t[1], t[2]);
     } else {
       majPastille('robot', 'inconnu', 'Robot', d.mode ? 'Pas encore de nouvelles du robot' : 'Ni robot ni répétition en cours');
     }
