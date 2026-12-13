@@ -100,7 +100,8 @@ def test_disposition_marge_d_une_cellule_tant_que_la_feuille_le_permet():
 
 
 def test_cellules_dessinees_sans_lisere_et_au_bon_endroit():
-    """Les rectangles noirs couvrent exactement les cellules noires (au débord près, toujours sur du noir)."""
+    """Les rectangles noirs couvrent exactement les cellules noires : rien ne déborde sur du blanc ni hors du carré,
+    et chaque rectangle fait un nombre entier de cellules."""
     for numero in (0, 7, 23, 49):
         cote = 150.0
         c = cote / 6
@@ -110,8 +111,74 @@ def test_cellules_dessinees_sans_lisere_et_au_bon_endroit():
             grille[int(round(y * 4)):int(round((y + h) * 4)), int(round(x * 4)):int(round((x + lg) * 4))] = True
         attendu = np.kron(np.array(M.cellules_marqueur(numero), dtype=bool), np.ones((100, 100), dtype=bool))
         assert np.array_equal(grille, attendu), numero
-        assert all(abs(h - c) < 1e-9 or abs(h - c - P.CHEVAUCHEMENT_MM) < 1e-9 for _, _, _, h in
-                   P.rectangles_noirs(numero, cote))
+        for x, y, lg, h in P.rectangles_noirs(numero, cote):
+            for v in (x, y, lg, h):
+                assert abs(v / c - round(v / c)) < 1e-9, (numero, x, y, lg, h)
+            assert abs(lg - c) < 1e-9 or abs(h - c) < 1e-9          # une suite d'une ligne, ou d'une colonne
+
+
+def coutures_du_marqueur(image):
+    """Le niveau de gris le plus clair trouvé ENTRE deux cellules noires voisines du marqueur d'une page rendue
+    (0 = noir parfait). On repère le carré noir (OpenCV), on lit son motif dans l'image, puis on regarde la bande
+    qui chevauche le bord commun de chaque paire de cellules noires voisines (à deux pixels des bords du carré et des
+    cellules blanches, qui sont lissés)."""
+    vus = C.marqueurs(image)
+    assert len(vus) == 1, [n for n, _ in vus]
+    numero, coins = vus[0]
+    x0, y0 = coins.min(axis=0)
+    x1, y1 = coins.max(axis=0) + 1.0
+    c = (x1 - x0) / M.CELLULES
+    cellules = M.cellules_marqueur(numero)
+    pire = 0
+    for i in range(M.CELLULES):
+        for j in range(M.CELLULES):
+            if not cellules[i][j]:
+                continue
+            if i + 1 < M.CELLULES and cellules[i + 1][j]:           # la couture horizontale, sous la cellule
+                y = y0 + (i + 1) * (y1 - y0) / M.CELLULES
+                bande = image[int(round(y)) - 2:int(round(y)) + 3, int(x0 + j * c + 3):int(x0 + (j + 1) * c - 3)]
+                pire = max(pire, int(bande.max()))
+            if j + 1 < M.CELLULES and cellules[i][j + 1]:           # la couture verticale, à droite de la cellule
+                x = x0 + (j + 1) * c
+                bande = image[int(y0 + i * (y1 - y0) / M.CELLULES + 3):int(y0 + (i + 1) * (y1 - y0) / M.CELLULES - 3),
+                              int(round(x)) - 2:int(round(x)) + 3]
+                pire = max(pire, int(bande.max()))
+    return pire
+
+
+@sans_outils_pdf
+@sans_opencv
+@pytest.mark.parametrize("dpi", [96, 131])
+def test_pas_de_couture_grise_dans_le_noir_au_rendu(pdf, dpi):
+    """Garde-fou : à la résolution d'un écran (lissage actif), pdftoppm ne laisse aucun pixel plus clair que du noir
+    entre deux cellules noires voisines. Le défaut de la revue de la vague 7 (fins traits gris dans le lecteur de PDF
+    de Firefox) ne se voit pas avec pdftoppm : c'est test_mires_navigateur qui le montre, dans le navigateur ; ici,
+    test_chaque_bord_commun_a_deux_cellules_noires_est_sous_un_seul_rectangle en vérifie la cause."""
+    for image in C.rendre_pages(pdf, dpi):
+        assert coutures_du_marqueur(image) <= 4
+
+
+def test_chaque_bord_commun_a_deux_cellules_noires_est_sous_un_seul_rectangle():
+    """Deux cellules noires voisines (côte à côte ou l'une sous l'autre) sont toujours couvertes ensemble par un même
+    rectangle : aucun bord commun n'est le bord de deux rectangles posés bout à bout (c'est ce qui laissait un trait
+    gris à l'écran). Vrai pour les 50 marqueurs."""
+    cote = 150.0
+    c = cote / M.CELLULES
+    for numero in range(50):
+        cellules = M.cellules_marqueur(numero)
+        rectangles = P.rectangles_noirs(numero, cote)
+
+        def couvre(i0, j0, i1, j1):
+            return any(x <= j0 * c + 1e-9 and y <= i0 * c + 1e-9 and x + lg >= (j1 + 1) * c - 1e-9
+                       and y + h >= (i1 + 1) * c - 1e-9 for x, y, lg, h in rectangles)
+        for i in range(M.CELLULES):
+            for j in range(M.CELLULES):
+                if not cellules[i][j]:
+                    continue
+                if i + 1 < M.CELLULES and cellules[i + 1][j]:
+                    assert couvre(i, j, i + 1, j), (numero, i, j, "dessous")
+                if j + 1 < M.CELLULES and cellules[i][j + 1]:
+                    assert couvre(i, j, i, j + 1), (numero, i, j, "à droite")
 
 
 # ---------------------------------------------------------------- textes

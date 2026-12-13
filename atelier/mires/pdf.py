@@ -3,8 +3,9 @@
 Une page A4 portrait (210 × 297 mm) par mire, dessinée en vecteurs par reportlab : les tailles sont exactes.
 Le marqueur est tracé cellule par cellule d'après atelier.lieu.mires.cellules_marqueur (carrés noirs de
 cote_mm / 6) ; le carré noir entier mesure cote_mm. Les cellules noires voisines d'une même ligne forment un seul
-rectangle, et chaque rectangle déborde d'un centième de millimètre sur la cellule noire du dessous : aucun liseré
-blanc entre deux cellules à l'impression ou au rendu (pdftoppm), et le bord du carré reste exact.
+rectangle, celles d'une même colonne aussi : deux cellules noires voisines sont toujours sous un même rectangle,
+donc aucun liseré blanc ni trait gris entre elles, à l'impression, au rendu (pdftoppm) comme dans le lecteur de PDF
+du navigateur ; rien ne déborde, le bord du carré reste exact.
 
 Une page, de haut en bas :
   - le nom du point (gros), « Mire ArUco n° 5 », le nom du lieu et la date, le numéro en grand à droite ;
@@ -35,7 +36,6 @@ HAUTEUR_TRAIT_MM = 8.0               # le trait de contrôle et ses graduations
 TAILLE_PIED = 8.5                    # points : textes du bas de la page
 INTERLIGNE = 3.8                     # mm
 LONGUEUR_TRAIT_MM = 100.0            # trait de contrôle de l'impression
-CHEVAUCHEMENT_MM = 0.01              # une cellule noire déborde ainsi sur la cellule noire du dessous
 MARGE_BLANCHE_MIN_MM = 13.0          # marge blanche au plus juste (côté de 180 mm)
 GRIS = 0.35
 GRIS_CLAIR = 0.55
@@ -171,25 +171,38 @@ def disposition(cote_mm, hauteur_entete_mm, hauteur_pied_mm):
 
 
 def rectangles_noirs(numero, cote_mm):
-    """Les rectangles noirs du marqueur (mm, depuis le coin haut gauche du carré, y vers le bas) : une suite de
-    cellules noires d'une ligne = un rectangle ; il déborde de CHEVAUCHEMENT_MM sur la ligne du dessous quand
-    toutes ses cellules y sont noires aussi (jamais au-delà du carré)."""
+    """Les rectangles noirs du marqueur (mm, depuis le coin haut gauche du carré, y vers le bas) : (x, y, largeur,
+    hauteur). Une suite de cellules noires d'une ligne = un rectangle ; une suite de deux cellules noires ou plus
+    d'une colonne = un rectangle aussi. Ainsi deux cellules noires voisines sont toujours sous un même rectangle :
+    aucun bord commun n'est fait de deux rectangles posés bout à bout, ce qui laissait de fins traits gris dans le
+    noir à l'écran (lecteur de PDF du navigateur, revue de la vague 7). Rien ne déborde des cellules noires : le
+    côté imprimé reste exact."""
     cellules = M.cellules_marqueur(numero)
     c = cote_mm / M.CELLULES
     rectangles = []
     for ligne in range(M.CELLULES):
-        colonne = 0
-        while colonne < M.CELLULES:
-            if not cellules[ligne][colonne]:
-                colonne += 1
-                continue
-            debut = colonne
-            while colonne < M.CELLULES and cellules[ligne][colonne]:
-                colonne += 1
-            dessous = ligne + 1 < M.CELLULES and all(cellules[ligne + 1][k] for k in range(debut, colonne))
-            hauteur = c + (CHEVAUCHEMENT_MM if dessous else 0.0)
-            rectangles.append((debut * c, ligne * c, (colonne - debut) * c, hauteur))
+        for debut, fin in _suites_noires([cellules[ligne][k] for k in range(M.CELLULES)]):
+            rectangles.append((debut * c, ligne * c, (fin - debut) * c, c))
+    for colonne in range(M.CELLULES):
+        for debut, fin in _suites_noires([cellules[k][colonne] for k in range(M.CELLULES)]):
+            if fin - debut >= 2:
+                rectangles.append((colonne * c, debut * c, c, (fin - debut) * c))
     return rectangles
+
+
+def _suites_noires(cases):
+    """Les suites de cases noires (vraies) d'une rangée : [(début, fin)], fin exclue."""
+    suites = []
+    k = 0
+    while k < len(cases):
+        if not cases[k]:
+            k += 1
+            continue
+        debut = k
+        while k < len(cases) and cases[k]:
+            k += 1
+        suites.append((debut, k))
+    return suites
 
 
 class Page:
