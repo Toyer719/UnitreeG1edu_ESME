@@ -7,7 +7,9 @@ carte (atelier.lieu.mires.pose_robot_depuis_mire). La logique (logique.py) chois
 
   decoder_jpeg(octets) → image en niveaux de gris (numpy), ou None
   voir_mire(image, mire, camera, K=None, dist=None) → None (mire pas vue) ou
-      {candidats: [((x, y, theta), erreur_px), …] (la meilleure d'abord), cote_px, distance_m, marqueurs: 1,
+      {candidats: [((x, y, theta), erreur_px), …] (la meilleure d'abord), coherences: pour chaque candidat,
+       {z_m, inclinaison_deg, tangage_deg} (atelier.lieu.mires.coherence_mire : ce qui trahit de mauvais réglages
+       de la caméra ou une feuille à la mauvaise taille), cote_px, distance_m, marqueurs: 1,
        numeros: les numéros vus dans l'image}
   rendre_vue(pose_robot, mires, camera, fond=190) → l'image (niveaux de gris) que la caméra de la tête verrait des
       mires depuis pose_robot (projection de la feuille imprimée, sans OpenCV ArUco) : essais sans robot.
@@ -64,6 +66,7 @@ def voir_mire(image, mire, camera=None, K=None, dist=None):
         return None
     erreurs = np.asarray(erreurs, dtype=np.float64).reshape(-1)
     candidats = []
+    coherences = []
     distance = None
     for i in np.argsort(erreurs[:n]):
         R, _ = cv2.Rodrigues(rvecs[i])
@@ -72,13 +75,14 @@ def voir_mire(image, mire, camera=None, K=None, dist=None):
             continue                      # mire derrière la caméra : solution impossible
         pose = M.pose_robot_depuis_mire(R, t, m, camera)
         candidats.append(((float(pose[0]), float(pose[1]), float(pose[2])), float(erreurs[i])))
+        coherences.append(M.coherence_mire(R, t, m, camera))
         if distance is None:
             distance = float(np.linalg.norm(t))
     if not candidats:
         return None
     cote_px = float(np.mean(np.linalg.norm(coins - np.roll(coins, 1, axis=0), axis=1)))
-    return {"candidats": candidats, "cote_px": cote_px, "distance_m": distance, "marqueurs": 1,
-            "numeros": sorted(vus)}
+    return {"candidats": candidats, "coherences": coherences, "cote_px": cote_px, "distance_m": distance,
+            "marqueurs": 1, "numeros": sorted(vus)}
 
 
 def rendre_vue(pose_robot, mires, camera=None, fond=190, pixels_par_cellule=40):

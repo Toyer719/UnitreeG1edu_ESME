@@ -484,6 +484,14 @@ def test_verification_des_mires(demo):
     assert any("regarde vers le mur" in e for e in r.erreurs), r.texte()
     r = poser_mires(demo, {"infirmerie": dict(murale, pose={"x": 15.0, "y": 7.6, "theta": -math.pi / 2})})
     assert any("aucun mur derrière" in a for a in r.avertissements), r.texte()
+    # corrections après revue : un point libre à moins de 0,6 m de sa mire murale (le recalage ne s'y placerait
+    # jamais) est signalé ; à 0,6 m et plus, rien
+    infirmerie = next(x for x in salles if x["id"] == "infirmerie")["pose"]
+    for distance, attendu in ((0.5, True), (0.6, False), (0.9, False)):
+        r = poser_mires(demo, {"infirmerie": dict(murale, pose={"x": infirmerie["x"], "y": infirmerie["y"] + distance,
+                                                                 "theta": -math.pi / 2})})
+        assert any("ne se place pas à moins de 0,6 m" in a and "0,5 m de la mire murale" in a
+                   for a in r.avertissements) == attendu, (distance, r.texte())
     # mire trop loin du point pour la caméra de la tête
     r = poser_mires(demo, {"infirmerie": dict(defaut["infirmerie"], pose={"x": 15.0, "y": 4.0, "theta": -1.5708})})
     assert any("ne voit pas la mire" in a and "infirmerie" in a for a in r.avertissements), r.texte()
@@ -554,7 +562,9 @@ def test_etats_et_decisions_du_recalage():
     assert R.fin_du_probleme("arret") == "annule" and R.fin_du_probleme("ecart_enorme") == "refuse"
     assert R.fin_du_probleme("mire_absente") == "echec"
     assert {"/camera_tete/image/compressed", "/guide/aller", "/guide/stop", "/pont/arret", "/reperage/demander",
-            "/cmd_vel", "/recalage/etat", "/recalage/demande"} <= set(R.SUJETS_RECALAGE)
+            "/cmd_vel_smoothed", "/recalage/etat", "/recalage/demande"} <= set(R.SUJETS_RECALAGE)
+    # corrections après la revue (14.14) : les petits pas entrent AVANT le contrôle des collisions de Nav2
+    assert R.SUJET_VITESSE == "/cmd_vel_smoothed" and "/cmd_vel" not in R.SUJETS_RECALAGE
     assert "{precision_cm}" in R.MESSAGE_FINI
 
 

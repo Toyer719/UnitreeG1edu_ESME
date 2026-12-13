@@ -62,6 +62,9 @@ export const ETATS_RECALAGE_EN_COURS = ['observation', 'correction', 'placement'
 // La phrase du contrat (atelier.lieu.mires.regles_mires) pour une mire murale liée trop près
 export const MESSAGE_MUR_TROP_PRES = 'Une mire murale demande un arrêt à 0,6 m au moins (le robot ne doit pas '
   + 'foncer dans le mur).';
+// Dos à une mire murale : le robot arrive face à elle, puis fait demi-tour sur place (contrat : distance_arret_min)
+export const MESSAGE_MUR_DOS_TROP_PRES = 'Dos à une mire murale, l\'arrêt se fait à 0,8 m au moins (le robot arrive '
+  + 'face à la mire, puis fait demi-tour sur place) : augmentez la distance, ou choisissez « face à la mire ».';
 // Motif des 50 marqueurs (recopié d'atelier.lieu.mires.BITS_DICT_4X4_50) : 16 bits ligne par ligne, 1 = blanc
 export const BITS_DICT_4X4_50 = [
   46386, 3994, 13101, 39238, 21662, 31181, 40494, 50418, 65242, 53078, 63889, 4519, 3767, 10767, 9393,
@@ -191,20 +194,41 @@ export function posesDeLaMire(salle) {
   return { arrivee: p, arret: p, cible: p, aveugle_m: 0 };
 }
 
+// La distance d'arrêt lié la plus petite permise (m), comme atelier.lieu.mires.distance_arret_min : 0 au sol ; au
+// mur 0,6 m face à la mire et 0,8 m dos à elle
+export function distanceArretMin(mire) {
+  const m = mireComplete(mire);
+  if (m.montage !== 'mur') return 0;
+  return m.sens === 'dos' ? DISTANCE_OBSERVATION_M : DISTANCE_MUR_MIN_M;
+}
+
+// Remonte la distance d'un arrêt lié à son minimum s'il le faut ; la phrase à montrer, ou null
+function remonterDistance(brute) {
+  const m = mireComplete(brute);
+  const mini = distanceArretMin(m);
+  if (m.arret !== 'lie' || Number(m.distance_m) >= mini - 1e-9) return null;
+  brute.distance_m = mini;
+  return 'La distance d\'arrêt passe à ' + nombre(mini, 1) + ' m. '
+    + (m.sens === 'dos' ? MESSAGE_MUR_DOS_TROP_PRES : MESSAGE_MUR_TROP_PRES);
+}
+
 // Sol ↔ mur : theta change de sens (au sol, la flèche ; au mur, la normale) pour que le robot garde sa place et son
-// cap ; une mire murale liée passe à 0,6 m au moins. {mire, message}
+// cap ; une mire murale liée passe à sa distance minimale (0,6 m, ou 0,8 m dos à la mire). {mire, message}
 export function changerMontage(mire, montage) {
   const r = copie(mire);
   if (MONTAGES.indexOf(montage) < 0 || mireComplete(r).montage === montage) return { mire: r, message: null };
   r.montage = montage;
   r.pose.theta = arrondi(angle(Number(r.pose.theta) + Math.PI), 4);
-  let message = null;
-  const m = mireComplete(r);
-  if (montage === 'mur' && m.arret === 'lie' && Number(m.distance_m) < DISTANCE_MUR_MIN_M) {
-    r.distance_m = DISTANCE_MUR_MIN_M;
-    message = 'La distance d\'arrêt passe à 0,6 m. ' + MESSAGE_MUR_TROP_PRES;
-  }
+  const message = remonterDistance(r);
   return { mire: r, message: message };
+}
+
+// Face ↔ dos : dos à une mire murale, la distance passe à 0,8 m au moins. {mire, message}
+export function changerSens(mire, sens) {
+  const r = copie(mire);
+  if (SENS_ARRET.indexOf(sens) < 0) return { mire: r, message: null };
+  r.sens = sens;
+  return { mire: r, message: remonterDistance(r) };
 }
 
 // La phrase d'un refus pour la mire d'une salle (null : acceptée) : numéro, côté, hauteur, distance, mur trop près
@@ -234,6 +258,7 @@ export function refusMire(salles, salle, mire) {
   const d = Number(m.distance_m);
   if (!(d >= 0 && d <= DISTANCE_ARRET_MAX_M)) return 'La distance d\'arrêt va de 0 à 3 m.';
   if (m.montage === 'mur' && m.arret === 'lie' && d < DISTANCE_MUR_MIN_M - 1e-9) return MESSAGE_MUR_TROP_PRES;
+  if (m.arret === 'lie' && d < distanceArretMin(m) - 1e-9) return MESSAGE_MUR_DOS_TROP_PRES;
   return null;
 }
 
@@ -588,9 +613,7 @@ export function panneauMire(element, salle, outils) {
           if (k === 'lie') {
             if (b.distance_m === undefined) b.distance_m = DISTANCE_ARRET_DEFAUT_M;
             if (b.sens === undefined) b.sens = 'face';
-            if (mireComplete(b).montage === 'mur' && Number(mireComplete(b).distance_m) < DISTANCE_MUR_MIN_M) {
-              b.distance_m = DISTANCE_MUR_MIN_M;
-            }
+            remonterDistance(b);
           }
         });
       });
@@ -606,9 +629,14 @@ export function panneauMire(element, salle, outils) {
     champNombre(reglages, 'mire-distance', 'Distance', m.distance_m, { pas: 0.1, min: 0, max: DISTANCE_ARRET_MAX_M,
       unite: 'm', decimales: 2 }, (b, v) => { b.distance_m = arrondi(v, 3); }).title = m.montage === 'sol'
       ? 'Distance d\'arrêt le long de l\'axe de la mire ; 0 : le robot se pose sur la mire.'
-      : 'Distance d\'arrêt devant le mur : 0,6 m au moins.';
+      : 'Distance d\'arrêt devant le mur : 0,6 m au moins face à la mire, 0,8 m dos à elle.';
     liste(reglages, 'mire-sens', 'Sens', m.sens, SENS_ARRET.map((k) => ({ id: k, texte: NOMS_SENS[k] })),
-      (b, v) => { b.sens = v; });
+      (b, v) => {
+        const r = changerSens(b, v);
+        Object.keys(b).forEach((k) => delete b[k]);
+        Object.assign(b, r.mire);
+        if (r.message) setTimeout(() => coque.message(r.message, 'info'), 0);
+      });
     arret.appendChild(reglages);
   }
   const resume = F.el('p', 'panneau-note bloc-mire-resume');

@@ -360,7 +360,7 @@ def en_placement(**options):
 
 @pytest.mark.parametrize("cause,probleme", [
     ("stop", "arret"), ("pont_arret", "verrou"), ("pont_verrou", "verrou"), ("assis", "pas_en_marche"),
-    ("muet", "robot_muet"), ("pilotage", "pilotage"), ("aller", "guide"), ("annuler", "arret"),
+    ("muet", "robot_muet"), ("pilotage", "pilotage"), ("aller", "guide"), ("annuler", "demande"),
     ("guide_en_route", "guide"), ("pont_absent", "pont")])
 def test_annulation_immediate_et_rien_ne_repart_seul(cause, probleme):
     monde = en_placement()
@@ -391,7 +391,9 @@ def test_annulation_immediate_et_rien_ne_repart_seul(cause, probleme):
     assert e["etat"] == "annule" and e["probleme"] == probleme, e
     assert monde.arrets and monde.arrets[-1] >= t
     if cause == "annuler":
-        assert "à la demande" in e["message"]
+        # « Annuler » n'est pas l'ARRÊT : le message ne promet pas que le robot reste là (décision D2)
+        assert "à la demande" in e["message"] and "visite continue" in e["message"]
+        assert "ne repartira pas seul" not in e["message"]
     # l'empêchement est levé : rien ne repart, aucun nouveau recalage
     r.sur_pont_arret(False)
     r.sur_maitre({"maitre": "guide"})
@@ -430,13 +432,38 @@ def test_jamais_trop_pres_d_une_mire_murale():
     assert 3.0 - monde.verite[0] >= M.DISTANCE_MIRE_MIN_M
 
 
-def test_trop_de_pas_si_le_robot_n_avance_pas():
+def test_obstacle_si_le_robot_n_avance_pas():
+    """Le robot ne fait pas ses pas (le contrôle des collisions le retient, ou il ne répond pas) : deux pas sans
+    effet suffisent, on n'attend pas les douze."""
     salle = libre_b204()
     monde = Monde([salle], arrivee(salle, (-0.4, 0.0, 0.0)), rapport_lin=0.0)
     arriver(monde, "b204")
+    t = monde.t
+    e = monde.fin()
+    assert e["etat"] == "echec" and e["probleme"] == "obstacle", e
+    assert e["pas"] == LG.PAS_NULS_MAX and monde.t - t < 20.0
+    assert "visite continue" in e["message"]
+    assert monde.rec.modele.rapport_lin == LG.MODELES_PAS["simulation"]["rapport_lin"]   # rien appris d'un pas nul
+    conformes(monde)
+
+
+def test_un_seul_pas_sans_effet_ne_suffit_pas():
+    salle = libre_b204()
+    monde = Monde([salle], arrivee(salle, (-0.4, 0.0, 0.0)), rapport_lin=0.0)
+    arriver(monde, "b204")
+    assert monde.jusqua(lambda: monde.rec._pas_nuls == 1, 30.0)
+    monde.rapport_lin = 1.0                              # le passant s'est écarté : le pas suivant marche
+    e = monde.fin()
+    assert e["etat"] == "fini" and monde.rec._pas_nuls == 0, e
+
+
+def test_trop_de_pas():
+    salle = libre_b204()
+    monde = Monde([salle], arrivee(salle, (-0.45, 0.12, 0.3)), reglages={"pas_max": 2})
+    arriver(monde, "b204")
     e = monde.fin()
     assert e["etat"] == "echec" and e["probleme"] == "trop_de_pas", e
-    assert e["pas"] <= R.RECALAGE_DEFAUT["pas_max"]
+    assert e["pas"] <= 2 and "visite continue" in e["message"]
 
 
 def test_trop_long():
@@ -450,8 +477,10 @@ def test_trop_long():
 
 def test_deplacement_maximal():
     salle = libre_b204()
-    monde = Monde([salle], arrivee(salle, (-0.45, 0.0, 0.0)), rapport_lin=0.1)
+    monde = Monde([salle], arrivee(salle, (-0.45, 0.3, 0.0)))     # deux pas à faire : avancer, puis se décaler
     arriver(monde, "b204")
+    assert monde.jusqua(lambda: monde.rec._pas is not None, 20.0), monde.rec.etat()
+    monde.rec._deplacement = R.DEPLACEMENT_MAX_M - 0.01      # presque tout le déplacement permis est déjà fait
     e = monde.fin()
     assert e["etat"] == "echec" and e["probleme"] == "trop_de_pas" and "1,5 m" in e["message"], e
     assert monde.rec._deplacement <= R.DEPLACEMENT_MAX_M + 1e-6

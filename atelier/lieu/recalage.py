@@ -15,8 +15,8 @@ Réglages du lieu (champs facultatifs de lieu.yaml, schéma lieu ; Lieu.robot et
       corriger_reperage: true         # défaut true : relance le repérage depuis la pose tirée de la mire
       tolerance_m: 0.06               # précision visée du placement
       tolerance_deg: 4.0
-      ecart_max_m: 1.0                # repérage plus loin de la mire que cela : « repérage douteux », rien ne bouge
-      ecart_max_deg: 30.0
+      ecart_max_m: 0.9                # repérage plus loin de la mire que cela : « repérage douteux », rien ne bouge
+      ecart_max_deg: 25.0             # (au plus 0,9 m et 25° : sous les limites du relais du repérage)
       pas_max: 12
       duree_max_s: 90.0
 
@@ -40,8 +40,14 @@ from .validation import valider_donnees
 ROBOT_DEFAUT = {"course": True, "camera_tete": copy.deepcopy(CAMERA_TETE_DEFAUT)}
 RECALAGE_DEFAUT = {
     "automatique": True, "corriger_reperage": True, "tolerance_m": 0.06, "tolerance_deg": 4.0,
-    "ecart_max_m": 1.0, "ecart_max_deg": 30.0, "pas_max": 12, "duree_max_s": 90.0,
+    "ecart_max_m": 0.9, "ecart_max_deg": 25.0, "pas_max": 12, "duree_max_s": 90.0,
 }
+# Plafonds de ecart_max_m et ecart_max_deg (corrections après la revue, section 14.14 du plan) : strictement sous les
+# limites du relais du repérage (atelier.lieu.robot.ECART_MAX_M = 1,0 m et ECART_MAX_RAD = 0,5 rad = 28,6° ; le test
+# compare), pour que le recalage ne demande jamais une correction que le relais refuserait. Une valeur plus grande
+# écrite dans lieu.yaml compte pour le plafond (reglages_recalage).
+ECART_MAX_PLAFOND_M = 0.9
+ECART_MAX_PLAFOND_DEG = 25.0
 # Modes du robot (7001) : copies de atelier.lieu.pilotage (MODES_MARCHE, MODES_COURSE), comparées par le test
 MODES_MARCHE_NORMALE = (500, 501, 801)
 MODE_COURSE = 802
@@ -74,8 +80,12 @@ def reglages_robot(lieu=None):
 
 
 def reglages_recalage(lieu=None):
-    """La section recalage de lieu.yaml complétée par RECALAGE_DEFAUT."""
-    return _fusion(RECALAGE_DEFAUT, _section(lieu, "recalage"))
+    """La section recalage de lieu.yaml complétée par RECALAGE_DEFAUT ; ecart_max_m et ecart_max_deg ne dépassent
+    jamais ECART_MAX_PLAFOND_M et ECART_MAX_PLAFOND_DEG (les limites du relais du repérage)."""
+    r = _fusion(RECALAGE_DEFAUT, _section(lieu, "recalage"))
+    r["ecart_max_m"] = min(float(r["ecart_max_m"]), ECART_MAX_PLAFOND_M)
+    r["ecart_max_deg"] = min(float(r["ecart_max_deg"]), ECART_MAX_PLAFOND_DEG)
+    return r
 
 
 def modes_navigation(lieu=None, course=None):
@@ -111,6 +121,10 @@ SUJET_ETAT = "/recalage/etat"
 SUJET_DEMANDE = "/recalage/demande"
 SUJET_IMAGE_TETE = "/camera_tete/image/compressed"
 SUJET_ETAT_CAMERA_TETE = "/camera_tete/etat"
+# Les petits pas du recalage entrent dans la chaîne des vitesses de Nav2 AVANT le contrôle des collisions
+# (velocity_smoother → cmd_vel_smoothed → collision_monitor → cmd_vel) : un obstacle ou un visiteur devant le robot
+# arrête un pas comme il arrête un trajet (corrections après la revue, section 14.14 du plan).
+SUJET_VITESSE = "/cmd_vel_smoothed"
 # sujet → (type, rôle pour le nœud)
 SUJETS_RECALAGE = {
     SUJET_IMAGE_TETE: ("sensor_msgs/CompressedImage", "entrée : l'image de la caméra de la tête (JPEG, 640 × 480)"),
@@ -126,7 +140,8 @@ SUJETS_RECALAGE = {
     "/odom": ("nav_msgs/Odometry", "entrée (simulation) : odométrie de Gazebo"),
     SUJET_DEMANDE: ("std_msgs/String", "entrée : « Recaler maintenant » ou annuler (schéma demande_recalage)"),
     "/reperage/demander": ("std_msgs/String", "sortie : relancer le repérage depuis la pose tirée de la mire"),
-    "/cmd_vel": ("geometry_msgs/Twist", "sortie : les petits pas, par le pont (simulation : vers Gazebo)"),
+    SUJET_VITESSE: ("geometry_msgs/Twist", "sortie : les petits pas, donnés à l'entrée du contrôle des collisions de "
+                                           "Nav2 (collision_monitor), qui les passe à /cmd_vel (le pont, ou Gazebo)"),
     SUJET_ETAT: ("std_msgs/String", "sortie : l'état du recalage, 2 fois par seconde et à chaque changement"),
 }
 ETATS_RECALAGE = ("repos", "observation", "correction", "placement", "verification", "fini", "echec", "refuse",
@@ -136,21 +151,32 @@ ETATS_FIN = ("fini", "echec", "refuse", "annule")
 DECLENCHEURS = ("arrivee", "retour", "manuel")
 PROBLEMES_RECALAGE = ("sans_mire", "camera", "mire_absente", "ecart_enorme", "reperage", "arret", "verrou",
                       "pas_en_marche", "robot_muet", "pont", "pilotage", "guide", "bouge", "trop_pres", "trop_de_pas",
-                      "trop_long")
-# Le problème d'une fin : echec (on a essayé), refuse (rien n'a bougé : on n'a pas voulu), annule (un ARRÊT,
-# un blocage ou une demande : rien ne repart seul)
+                      "trop_long",
+                      # corrections après la revue (section 14.14 du plan)
+                      "demande", "reglages", "obstacle", "loin")
+# Le problème d'une fin : echec (on a essayé), refuse (rien n'a bougé : on n'a pas voulu), annule (un ARRÊT, un
+# blocage, un autre mouvement ou une demande). Seuls l'ARRÊT, le verrou et un mode hors marche empêchent le robot de
+# repartir seul (règle 12.15, effet du guide et du pont) ; après toute autre fin, la visite continue comme sans
+# mire (décision D : la mire est un plus, jamais une condition).
 FIN_DU_PROBLEME = {"sans_mire": "refuse", "camera": "echec", "mire_absente": "echec", "ecart_enorme": "refuse",
                    "reperage": "echec", "arret": "annule", "verrou": "annule", "pas_en_marche": "annule",
                    "robot_muet": "annule", "pont": "annule", "pilotage": "annule", "guide": "annule", "bouge": "refuse",
-                   "trop_pres": "echec", "trop_de_pas": "echec", "trop_long": "echec"}
+                   "trop_pres": "echec", "trop_de_pas": "echec", "trop_long": "echec",
+                   "demande": "annule", "reglages": "echec", "obstacle": "echec", "loin": "refuse"}
+# Les problèmes après lesquels rien ne repart seul (le guide et le pont le garantissent, pas le recalage)
+PROBLEMES_QUI_BLOQUENT = ("arret", "verrou", "pas_en_marche")
+# Les phrases (français simple, sans sujet ROS). Une fin qui ne vient ni de l'ARRÊT, ni du verrou, ni du mode du robot
+# dit que la visite continue sans recalage (décision D3 : une information, jamais une alarme).
 MESSAGES_RECALAGE = {
     "sans_mire": "Ce point n'a pas de mire : rien à recaler.",
-    "camera": "Pas d'image de la caméra de la tête : le robot ne bouge pas. Vérifiez la caméra (Vérifier le robot).",
-    "mire_absente": "La mire n'est pas vue : le robot ne bouge pas. Vérifiez qu'elle est bien posée, éclairée et "
-                    "pas cachée.",
-    "ecart_enorme": "Repérage douteux : la mire dit que le robot est loin d'où le repérage le place. Le robot ne bouge "
-                    "pas : repérez-le de nouveau (Repérer), puis « Recaler maintenant ».",
-    "reperage": "Le repérage n'a pas pu être corrigé : le robot ne bouge pas.",
+    "camera": "Pas d'image de la caméra de la tête : on continue sans recalage, le robot ne se replace pas. Vérifiez "
+              "la caméra (Vérifier le robot).",
+    "mire_absente": "La mire n'est pas vue : on continue sans recalage, le robot ne se replace pas. Vérifiez qu'elle "
+                    "est bien posée, éclairée et pas cachée.",
+    "ecart_enorme": "Repérage douteux : la mire dit que le robot est loin d'où le repérage le place. On continue sans "
+                    "recalage, le robot ne se replace pas ; si le doute dure, repérez-le de nouveau (Repérer).",
+    "reperage": "La position sur la carte n'a pas pu être corrigée : le robot garde son repérage d'avant et continue "
+                "sans recalage.",
     "arret": "ARRÊT : recalage annulé, le robot est arrêté. Il ne repartira pas seul.",
     "verrou": "Robot bloqué : recalage annulé. Il ne repartira pas seul.",
     "pas_en_marche": "Le robot a quitté le mode marche : recalage annulé. Il ne repartira pas seul.",
@@ -158,10 +184,19 @@ MESSAGES_RECALAGE = {
     "pont": "Le pont vers la marche n'est pas prêt : recalage annulé.",
     "pilotage": "Le pilotage a pris la main : recalage annulé.",
     "guide": "Un nouveau trajet commence : recalage annulé.",
-    "bouge": "Le robot bouge encore : recalage refusé (il ne se fait que robot arrêté).",
-    "trop_pres": "Le pas suivant amènerait le robot trop près de la mire : arrêt.",
-    "trop_de_pas": "Trop de pas sans arriver : arrêt. Le robot reste où il est.",
-    "trop_long": "Le recalage dure trop longtemps : arrêt. Le robot reste où il est.",
+    "bouge": "Le robot bouge encore : pas de recalage cette fois (il ne se fait que robot arrêté).",
+    "trop_pres": "Le pas suivant amènerait le robot trop près de la mire : le recalage s'arrête là, la visite "
+                 "continue.",
+    "trop_de_pas": "Trop de pas sans arriver : le recalage s'arrête là, la visite continue.",
+    "trop_long": "Le recalage dure trop longtemps : il s'arrête là, la visite continue.",
+    "demande": "Recalage annulé à la demande : le robot ne se replace plus. La visite continue (un retour à l'accueil "
+               "prévu part quand même) ; pour arrêter le robot, cliquez sur ARRÊT.",
+    "reglages": "La mire n'est pas vue comme prévu : la caméra de la tête ou la feuille ne correspondent pas aux "
+                "réglages. On continue sans recalage ; mesurez l'inclinaison de la caméra (Réglages du robot) et "
+                "vérifiez que la mire est imprimée à 100 %.",
+    "obstacle": "Le robot n'arrive pas à faire ses petits pas (quelque chose est trop près de lui, ou il ne répond "
+                "pas) : le recalage s'arrête là, la visite continue.",
+    "loin": "Le robot est trop loin de ce point : approchez-le (1,5 m au plus), puis « Recaler maintenant ».",
 }
 MESSAGE_FINI = "Recalé : le robot est à {precision_cm} cm de sa place."
 
@@ -235,7 +270,8 @@ def faut_corriger(ecart, reglages=None):
     return bool(r["corriger_reperage"]) and (ecart["m"] > SEUIL_CORRECTION_M or ecart["deg"] > SEUIL_CORRECTION_DEG)
 
 
-__all__ = ["ATTENTE_ARRET_S", "DECLENCHEURS", "DELAI_ETAT_PERIME_S", "DELAI_IMMOBILE_S", "DELAI_REPERAGE_S",
+__all__ = ["ATTENTE_ARRET_S", "DECLENCHEURS", "ECART_MAX_PLAFOND_DEG", "ECART_MAX_PLAFOND_M", "PROBLEMES_QUI_BLOQUENT",
+           "SUJET_VITESSE", "DELAI_ETAT_PERIME_S", "DELAI_IMMOBILE_S", "DELAI_REPERAGE_S",
            "DEPLACEMENT_MAX_M", "DISTANCE_MANUELLE_MAX_M", "DUREE_OBSERVATION_S", "ETATS_EN_COURS", "ETATS_FIN",
            "ETATS_RECALAGE", "EXEMPLE_DEMANDE", "EXEMPLE_ETAT_FINI", "EXEMPLE_ETAT_RECALAGE", "EXEMPLE_ETAT_REFUSE",
            "FIN_DU_PROBLEME", "MESSAGES_RECALAGE", "MESSAGE_FINI", "MODES_MARCHE_NORMALE", "MODE_COURSE",

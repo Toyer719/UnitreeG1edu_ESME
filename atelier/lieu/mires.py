@@ -249,6 +249,16 @@ def pose_arrivee_liee(mire):
     return round(px, 4), round(py, 4), round(_regard(m), 4)
 
 
+def distance_arret_min(mire):
+    """Distance d'arrêt lié la plus petite permise (m) : 0 au sol (le robot se pose sur la mire) ; au mur,
+    DISTANCE_MUR_MIN_M face au mur, et DISTANCE_OBSERVATION_M dos au mur (le robot arrive face à la mire, à
+    0,8 m au moins, puis fait demi-tour sur place : il ne s'approche jamais d'un mur sans voir la mire)."""
+    m = mire_complete(mire)
+    if m["montage"] != "mur":
+        return 0.0
+    return DISTANCE_OBSERVATION_M if m["sens"] == "dos" else DISTANCE_MUR_MIN_M
+
+
 def approche_aveugle(mire):
     """Distance (m) que le recalage fait sans voir la mire pour un arrêt lié : de la pose d'arrivée à la pose
     d'arrêt (0 si elles sont au même endroit)."""
@@ -435,6 +445,26 @@ def pose_robot_depuis_mire(R_cm, t_cm, mire, camera=None):
     return float(t_robot[0]), float(t_robot[1]), _angle(math.atan2(R_robot[1, 0], R_robot[0, 0]))
 
 
+def coherence_mire(R_cm, t_cm, mire, camera=None):
+    """Ce que pose_robot_depuis_mire jette : {z_m, inclinaison_deg, tangage_deg} du robot tiré de la mire. Avec
+    des réglages justes (caméra de la tête, taille de la feuille, hauteur d'une mire murale), le robot est au sol
+    et droit : z_m et inclinaison_deg valent 0 au bruit près. Un écart les trahit : caméra inclinée de 5° de plus
+    ou de moins que le réglage → inclinaison de 5° (et une pose fausse de 10 cm) ; feuille imprimée à 94 % →
+    z de + 8 cm ; caméra 10 cm plus bas que le réglage → z de − 10 cm.
+    z_m : hauteur de base_link au-dessus du sol ; inclinaison_deg : angle entre la verticale du robot et celle de
+    la carte ; tangage_deg : sa part vers l'avant (positif : la caméra regarde plus bas que le réglage)."""
+    R_cm = np.asarray(R_cm, dtype=float)
+    t_cm = np.asarray(t_cm, dtype=float).reshape(3)
+    R_rc, t_rc = camera_dans_robot(camera)
+    R_rm, t_rm = R_rc @ R_cm, R_rc @ t_cm + t_rc
+    R_m, t_m = transformation_mire(mire)
+    R_robot = R_m @ R_rm.T
+    t_robot = t_m - R_robot @ t_rm
+    inclinaison = math.degrees(math.acos(max(-1.0, min(1.0, float(R_robot[2, 2])))))
+    tangage = math.degrees(math.asin(max(-1.0, min(1.0, float(-R_robot[2, 0])))))
+    return {"z_m": float(t_robot[2]), "inclinaison_deg": inclinaison, "tangage_deg": tangage}
+
+
 # ---------------------------------------------------------------- vérification des mires d'un lieu
 
 def _texte(v):
@@ -447,7 +477,8 @@ def _pt(x, y):
 
 def regles_mires(salles, fichier="salles.yaml"):
     """Règles des mires d'une liste de salles déjà conforme au schéma (appelée par regles_salles) : numéros
-    uniques, numéros réservés, arrêt lié à une mire murale à DISTANCE_MUR_MIN_M au moins. Messages en français."""
+    uniques, numéros réservés, arrêt lié à une mire murale à distance_arret_min au moins (0,6 m face au mur, 0,8 m
+    dos au mur). Messages en français."""
     messages = []
     par_numero = {}
     for s in salles:
@@ -474,6 +505,12 @@ def regles_mires(salles, fichier="salles.yaml"):
         if c["montage"] == "mur" and c["arret"] == "lie" and float(c["distance_m"]) < DISTANCE_MUR_MIN_M - 1e-9:
             messages.append(f"{ou} : une mire murale demande un arrêt à {_texte(DISTANCE_MUR_MIN_M)} m au moins (le "
                             f"robot ne doit pas foncer dans le mur) ; distance_m vaut {_texte(float(c['distance_m']))}")
+        elif (c["montage"] == "mur" and c["arret"] == "lie" and c["sens"] == "dos"
+              and float(c["distance_m"]) < DISTANCE_OBSERVATION_M - 1e-9):
+            messages.append(f"{ou} : dos à une mire murale, l'arrêt se fait à {_texte(DISTANCE_OBSERVATION_M)} m au "
+                            "moins (le robot arrive face à la mire, puis fait demi-tour sur place : il ne s'approche "
+                            f"jamais d'un mur sans la voir) ; distance_m vaut {_texte(float(c['distance_m']))} : "
+                            "augmentez la distance d'arrêt, ou choisissez « face à la mire »")
     return messages
 
 
@@ -540,7 +577,8 @@ def verifier_mires(lieu, rapport):
     erreurs : mire au sol sous un obstacle, mire murale tournée vers le mur, pose d'un point lié qui n'est pas sa
     pose d'arrivée, arrêt dans un obstacle ou une zone interdite ;
     avertissements : mire murale sans mur derrière elle, caméra de la tête qui ne voit pas la mire depuis la pose
-    d'arrivée du point, arrêt près d'un obstacle, approche à l'aveugle longue."""
+    d'arrivée du point, arrêt près d'un obstacle, approche à l'aveugle longue, point libre à moins de
+    DISTANCE_MUR_MIN_M de sa mire murale (le recalage ne s'y placerait jamais)."""
     from . import geometrie
     from .principal import point_principal
     from .verification import RAYON_ROBOT
@@ -588,6 +626,13 @@ def verifier_mires(lieu, rapport):
                                 f"libre, ou lié à {_texte(DISTANCE_VUE_MIN_SOL_M)} m au moins")
         else:
             arret = _pose(s.pose)
+            devant_le_mur = (arret[0] - x) * ux + (arret[1] - y) * uy
+            if m["montage"] == "mur" and -1e-6 < devant_le_mur < DISTANCE_MUR_MIN_M - 1e-6:
+                # le recalage ne fait pas un pas à moins de 0,6 m d'une mire murale (0,45 m et la marge des pas du
+                # vrai robot) : à ce point, il s'arrêterait toujours sans se placer (la visite continue)
+                rapport.avertir(f"{ou} : le point est à {_texte(round(devant_le_mur, 2))} m de la mire murale ; le "
+                                f"robot ne se place pas à moins de {_texte(DISTANCE_MUR_MIN_M)} m d'elle : il ne se "
+                                "recalera pas à ce point ; éloignez le point du mur, ou posez la mire au sol")
         nom = _obstacle_sous(lieu, s.etage, [(arret[0], arret[1])], cache)
         if nom is not None:
             rapport.erreur(f"{ou} : le robot s'arrêterait sur {nom} {_pt(arret[0], arret[1])} ; changez la distance "
@@ -616,7 +661,8 @@ __all__ = ["ARRETS", "BITS_DICT_4X4_50", "CAMERA_TETE_DEFAUT", "CELLULES", "COTE
            "HAUTEUR_MUR_MIN_M", "MARGE_IMAGE_PX", "MIRE_DEFAUT", "MONTAGES", "NUMEROS_PERMIS", "NUMEROS_RESERVES",
            "NUMERO_MAX", "NUMERO_MIN", "PREFIXE_MODELE", "SENS_ARRET", "TOLERANCE_POSE_LIEE_M",
            "TOLERANCE_POSE_LIEE_RAD", "appliquer_arret_lie", "approche_aveugle", "axe", "bits_marqueur",
-           "camera_dans_robot", "camera_tete", "cellules_marqueur", "coins_mire", "coins_mire_local",
+           "camera_dans_robot", "camera_tete", "cellules_marqueur", "coherence_mire", "coins_mire", "coins_mire_local",
+           "distance_arret_min",
            "image_marqueur", "intrinseques", "mire_complete", "mire_dans_camera", "mire_de", "mire_par_defaut",
            "numeros_utilises", "pose_arret_liee", "pose_arrivee_liee", "pose_cible", "pose_robot_depuis_mire",
            "poses_de_la_mire", "prochain_numero", "projeter_mire", "regles_mires", "rotation_rpy",

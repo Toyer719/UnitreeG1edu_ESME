@@ -4,10 +4,20 @@ Monde : le robot, sa caméra de la tête, le guide, le pont et le relais du rep�
 de la logique du recalage (atelier.recalage.logique.Recalage), sans ROS ni OpenCV : les vues de la mire sont
 fabriquées par la géométrie du contrat (projeter_mire pour savoir si elle est vue, la vraie pose du robot plus un
 petit bruit, et la seconde solution de solvePnP IPPE avec une erreur plus grande).
+
+Le relais du repérage (corrections après la revue, section 14.14 du plan) : relais=True imite le relais corrigé (une
+correction refusée garde le repérage d'avant, champ garde) ; relais="ancien" imite celui d'avant (une image du
+Jetson pas encore refaite : echec, et plus de position sur la carte) ; relais="vrai" branche la vraie classe
+g1_nav.reperage.Reperage, avec un faux service de cartographie réglable (service : ok, refus, muet, sourd).
+camera_reelle : la caméra telle qu'elle est vraiment montée (les réglages du recalage restent ceux du lieu) : les
+vues portent alors la pose fausse et la cohérence que la vraie vision donnerait.
 """
 import copy
+import json
 import math
 import random
+import sys
+from pathlib import Path
 
 from atelier.lieu import mires as M
 from atelier.recalage.logique import Recalage, angle, composer, relative
@@ -39,7 +49,7 @@ class Monde:
     def __init__(self, salles, depart, decalage=(0.0, 0.0, 0.0), rapport_lin=1.0, rapport_rot=1.0, glisse_s=0.0,
                  glisse_rot_s=None,
                  relais=True, pont=True, camera=True, modele="simulation", reglages=None, automatique=None,
-                 bruit_m=0.003, graine=1):
+                 bruit_m=0.003, graine=1, camera_reelle=None, service="ok"):
         self.t = 1000.0
         self.verite = tuple(float(v) for v in depart)
         self.origine_odom = (1.0, -2.0, 0.3)            # le repère odom dans la carte (départ de l'odométrie)
@@ -48,6 +58,10 @@ class Monde:
         # le robot tourne encore un peu après l'arrêt (0,4 s mesurées le 10/11, la moitié de la vitesse en moyenne)
         self.glisse_rot_s = glisse_s / 4.0 if glisse_rot_s is None else glisse_rot_s
         self.relais, self.avec_pont, self.camera = relais, pont, camera
+        self.camera_reelle = camera_reelle
+        self.service = service                           # le faux service de cartographie (relais="vrai")
+        self.tf_perdue = False                           # relais="ancien" après un échec : plus de map → odom
+        self.rep = None
         self.hasard = random.Random(graine)
         self.bruit_m = bruit_m
         self.consigne = (0.0, 0.0, 0.0)
@@ -72,6 +86,8 @@ class Monde:
                             demander_reperage=self._demander, publier_etat=self.etats.append)
         self.salles = {s["id"]: s for s in salles}
         self._prochaine_image = self.t
+        if relais == "vrai":
+            self._brancher_vrai_relais()
         self._publier(True)
 
     # ------------------------------------------------ ce que publie le recalage
@@ -94,8 +110,57 @@ class Monde:
         self.demandes.append((self.t, dict(d)))
         if not self.relais:
             return
+        if self.rep is not None:
+            requete = self.rep.demander(d)
+            self._requete_1804 = (requete, d, self.t + 1.0) if requete is not None else None
+            return
         self._reperage_en_cours = (d, self.t + 2.0)
         self.reperage = {"version": 1, "etat": "en_cours", "repere": False, "demande": d["id"]}
+
+    # ------------------------------------------------ le vrai relais du repérage (g1_nav.reperage.Reperage)
+
+    def _brancher_vrai_relais(self):
+        """La vraie classe du relais, repérée au départ à la pose que le repérage croit (vérité + décalage)."""
+        racine = Path(__file__).resolve().parents[2] / "ws" / "src" / "g1_nav"
+        if str(racine) not in sys.path:
+            sys.path.insert(0, str(racine))
+        from g1_nav.reperage import Reperage
+        self.rep = Reperage((0.0, 0.0, 0.0), "essai.pcd", horloge=lambda: self.t)
+        self._requete_1804 = None
+        self.rep.sur_odometrie(self.pose_odom(), self.t)
+        requete = self.rep.demander({"id": "atelier-1", "x": self._pose_slam()[0], "y": self._pose_slam()[1],
+                                     "theta": self._pose_slam()[2]})
+        self.rep.sur_reponse(requete["id"], 0, json.dumps({"succeed": True, "errorCode": 0, "info": "ok"}))
+        self.rep.sur_relocalisation(self._pose_slam(), self.t)
+        assert self.rep.etat()["etat"] == "repere", self.rep.etat()
+
+    def _pose_slam(self):
+        """Ce que la cartographie d'Unitree croit : la vérité plus le décalage (sa dérive)."""
+        x, y, th = self.verite
+        return (x + self.decalage[0], y + self.decalage[1], angle(th + self.decalage[2]))
+
+    def _avancer_vrai_relais(self):
+        rep = self.rep
+        rep.sur_odometrie(self.pose_odom(), self.t)
+        if self._requete_1804 is not None and self.t >= self._requete_1804[2]:
+            requete, d, _ = self._requete_1804
+            self._requete_1804 = None
+            loin = (math.hypot(d["x"] - self.verite[0], d["y"] - self.verite[1]) > 1.0
+                    or abs(angle(d["theta"] - self.verite[2])) > 0.5)
+            if self.service == "muet":
+                pass                                         # le service ne répond jamais
+            elif self.service == "refus" or (self.service == "ok" and loin):
+                rep.sur_reponse(requete["id"], 0, json.dumps({"succeed": False, "errorCode": 5,
+                                                              "info": "relocalisation impossible"}))
+            else:
+                rep.sur_reponse(requete["id"], 0, json.dumps({"succeed": True, "errorCode": 0, "info": "ok"}))
+                if self.service == "ok":
+                    self.decalage = (0.0, 0.0, 0.0)          # relocalisé à la pose annoncée (la vérité)
+                # « sourd » : il dit oui, mais garde sa position d'avant (le décalage reste)
+        if self.service != "silence":
+            rep.sur_relocalisation(self._pose_slam(), self.t)
+        rep.pas()
+        self.reperage = rep.etat()
 
     # ------------------------------------------------ le monde avance
 
@@ -103,8 +168,13 @@ class Monde:
         return relative(self.origine_odom, self.verite)
 
     def pose_tf(self):
-        x, y, th = self.verite
-        return (x + self.decalage[0], y + self.decalage[1], angle(th + self.decalage[2]))
+        """TF map → base_link : None si le relais ne publie plus map → odom."""
+        if self.rep is not None:
+            correction = self.rep.map_odom()
+            return None if correction is None else composer(correction, self.pose_odom())
+        if self.tf_perdue:
+            return None
+        return self._pose_slam()
 
     def vitesse_reelle(self):
         vx, vy, wz = self.consigne
@@ -116,6 +186,8 @@ class Monde:
             return 0.0, 0.0, 0.0                         # le pont arrête le robot après 0,3 s sans consigne
         if self.avec_pont and self.pont["etat"] not in ("pret", "en_mouvement"):
             return 0.0, 0.0, 0.0
+        if self.avec_pont and self.rep is not None and self.reperage.get("etat") != "repere":
+            return 0.0, 0.0, 0.0                         # pas repéré : le pont ne laisse pas bouger le robot
         return vx * self.rapport_lin, vy * self.rapport_lin, wz * self.rapport_rot
 
     def vue(self):
@@ -134,15 +206,26 @@ class Monde:
             ok, jpeg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 80])
             self.images_rendues = getattr(self, "images_rendues", 0) + 1
             return V.voir_mire(V.decoder_jpeg(jpeg.tobytes()), mire, self.rec.camera)
-        p = M.projeter_mire(self.verite, mire, self.rec.camera)
+        reelle = self.camera_reelle or self.rec.camera
+        p = M.projeter_mire(self.verite, mire, reelle)
         if not p["visible"]:
             return None
         g = self.hasard.gauss
-        bonne = (self.verite[0] + g(0, self.bruit_m), self.verite[1] + g(0, self.bruit_m),
-                 angle(self.verite[2] + g(0, math.radians(0.2))))
+        if self.camera_reelle is not None:
+            # la caméra n'est pas montée comme les réglages le disent : la pose tirée de la mire est fausse, et la
+            # cohérence (hauteur et inclinaison résiduelles) le trahit, comme avec la vraie vision
+            R_cm, t_cm = M.mire_dans_camera(self.verite, mire, reelle)
+            vraie = M.pose_robot_depuis_mire(R_cm, t_cm, mire, self.rec.camera)
+            coherence = M.coherence_mire(R_cm, t_cm, mire, self.rec.camera)
+        else:
+            vraie = self.verite
+            coherence = {"z_m": g(0, 0.004), "inclinaison_deg": abs(g(0, 0.3)), "tangage_deg": g(0, 0.3)}
+        bonne = (vraie[0] + g(0, self.bruit_m), vraie[1] + g(0, self.bruit_m),
+                 angle(vraie[2] + g(0, math.radians(0.2))))
         fausse = (self.verite[0] + 0.4, self.verite[1] - 0.1, angle(self.verite[2] + 0.3))
-        return {"candidats": [(bonne, 0.15), (fausse, 1.6)], "cote_px": p["cote_px"], "distance_m": p["distance_m"],
-                "marqueurs": 1}
+        return {"candidats": [(bonne, 0.15), (fausse, 1.6)],
+                "coherences": [coherence, {"z_m": 0.7, "inclinaison_deg": 63.0, "tangage_deg": 63.0}],
+                "cote_px": p["cote_px"], "distance_m": p["distance_m"], "marqueurs": 1}
 
     def _publier(self, tout=False):
         r = self.rec
@@ -152,8 +235,10 @@ class Monde:
         r.sur_guide_etat(dict(self.guide))
         if self.avec_pont and not self.pont_muet:
             p = dict(self.pont)
-            if self._reperage_en_cours is not None and p["etat"] == "pret":
-                p["etat"] = "attente_reperage"
+            en_reperage = self._reperage_en_cours is not None or (
+                self.rep is not None and self.reperage.get("etat") != "repere")
+            if en_reperage and p["etat"] == "pret":
+                p["etat"] = "attente_reperage"                  # le pont attend le repérage : le robot ne bouge pas
             elif p["etat"] == "pret" and self.vitesse_reelle() != (0.0, 0.0, 0.0):
                 p["etat"] = "en_mouvement"
             r.sur_pont_etat(p)
@@ -168,15 +253,26 @@ class Monde:
             x, y, th = self.verite
             self.verite = (x + (c * vx - s * vy) * DT, y + (s * vx + c * vy) * DT, angle(th + wz * DT))
             self.t += DT
+            if self.rep is not None:
+                self._avancer_vrai_relais()
             if self._reperage_en_cours is not None and self.t >= self._reperage_en_cours[1]:
                 d, _ = self._reperage_en_cours
                 self._reperage_en_cours = None
-                if math.hypot(d["x"] - self.verite[0], d["y"] - self.verite[1]) <= 1.0:
+                if (self.service == "ok"
+                        and math.hypot(d["x"] - self.verite[0], d["y"] - self.verite[1]) <= 1.0):
                     self.decalage = (0.0, 0.0, 0.0)          # 1804 réussi : relocalisé à la pose annoncée
                     self.reperage = {"version": 1, "etat": "repere", "repere": True, "demande": d["id"]}
-                else:
+                elif self.relais == "ancien":
+                    # le relais d'avant les corrections : echec, et map → odom n'est plus publié
+                    self.tf_perdue = True
                     self.reperage = {"version": 1, "etat": "echec", "repere": False, "demande": d["id"],
                                      "message": "trop loin"}
+                else:
+                    # le relais corrigé : la correction du recalage est refusée, le repérage d'avant est gardé
+                    self.reperage = {"version": 1, "etat": "repere", "repere": True, "demande": d["id"],
+                                     "garde": True, "raison_garde": "trop loin",
+                                     "message": "Robot repéré sur la carte (la correction par la mire n'a pas "
+                                                "abouti : la position d'avant est gardée)."}
             self._publier()
             if self.t >= self._prochaine_image:
                 self._prochaine_image = self.t + 0.1

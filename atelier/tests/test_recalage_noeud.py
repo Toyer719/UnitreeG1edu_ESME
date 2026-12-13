@@ -1,10 +1,11 @@
 """Le nœud ROS 2 « recalage » en vrai (vague 7, section 14.4 du plan) : agent Recalage.
 
 python -m atelier.recalage lancé dans son domaine ROS 2 (162 par défaut), sur une copie du demo avec des mires,
-contre un petit monde ROS 2 du test : le robot (il suit /cmd_vel), son odométrie (/state_estimator/odom_pelvis), le
+contre un petit monde ROS 2 du test : le robot (il suit /cmd_vel_smoothed, l'entrée de la surveillance des obstacles :
+le nœud ne publie plus rien directement sur /cmd_vel), son odométrie (/state_estimator/odom_pelvis), le
 TF map → base_link (décalé exprès), la caméra de la tête (images rendues par projection, en JPEG), le guide, le pont
 et le relais du repérage. On vérifie le câblage : déclenchement par /guide/evenement, correction du repérage par
-/reperage/demander, petits pas sur /cmd_vel, /recalage/etat conforme, « Recaler maintenant » et demande refusée,
+/reperage/demander, petits pas sur /cmd_vel_smoothed, /recalage/etat conforme, « Recaler maintenant » et demande refusée,
 ARRÊT (/guide/stop) et verrou transient_local (/pont/arret posé avant le lancement), Ctrl+C pendant un pas (vitesse
 nulle), relecture de salles.yaml. Sauté sans ROS 2 ou sans OpenCV ArUco.
 """
@@ -27,6 +28,7 @@ if not hasattr(cv2, "aruco"):
 import atelier  # noqa: E402
 from atelier import lieu as L  # noqa: E402
 from atelier.lieu import mires as M  # noqa: E402
+from atelier.lieu import recalage as R  # noqa: E402
 from atelier.lieu import valider_message  # noqa: E402
 from atelier.recalage import vision as V  # noqa: E402
 from atelier.recalage.logique import angle, relative  # noqa: E402
@@ -119,7 +121,9 @@ class MondeRos:
         self.pub_odom = n.create_publisher(Odometry, "/state_estimator/odom_pelvis", 20)
         self.pub_image = n.create_publisher(CompressedImage, "/camera_tete/image/compressed", 2)
         self.tf = tf2_ros.TransformBroadcaster(n)
-        n.create_subscription(Twist, "/cmd_vel", self._sur_cmd, 50)
+        n.create_subscription(Twist, R.SUJET_VITESSE, self._sur_cmd, 50)
+        self.cmd_vel_directs = []       # rien ne doit arriver sur /cmd_vel sans passer par la surveillance
+        n.create_subscription(Twist, "/cmd_vel", lambda m: self.cmd_vel_directs.append(m), 50)
         n.create_subscription(String, "/recalage/etat", self._sur_etat, 50)
         n.create_subscription(String, "/reperage/demander", self._sur_demande, 10)
         self._tic = 0
@@ -273,11 +277,14 @@ def test_recalage_complet_par_ros(lieu):
         monde.pub_demande.publish(monde.String(data=json.dumps({"id": "x", "action": "danser"})))
         time.sleep(1.0)
         assert monde.dernier()["etat"] == "fini"
+        # corrections après revue : les petits pas passent par la surveillance des obstacles, jamais droit à /cmd_vel
+        assert monde.cmd_vel_directs == []
     finally:
         sortie = arreter_noeud(noeud)
         monde.fermer()
     assert "Traceback" not in sortie, sortie
     assert "recalage prêt" in sortie and "3 mire(s)" in sortie, sortie
+    assert "vitesses /cmd_vel_smoothed" in sortie, sortie
 
 
 def test_arret_pendant_un_pas_et_rien_ne_repart(lieu):

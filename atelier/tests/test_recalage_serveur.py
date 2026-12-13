@@ -120,6 +120,23 @@ def test_lance_avec_la_navigation_selon_le_mode(banc, mode, suivre_pont, modele)
     assert attendre(lambda: not processus_vivant(pid), 5)
 
 
+def test_sans_mode_connu_les_reglages_du_vrai_robot(banc):
+    """Corrections après revue : lancé à la main sans navigation de l'Atelier (elle tourne peut-être au terminal, sur
+    le vrai robot), le nœud suit le pont (verrou, mode de marche) et prend le modèle des pas du vrai robot."""
+    from atelier.serveur.routes import recalage as RR
+    dossier = banc.lieux / "demo"
+    assert RR._arguments(dossier, "rdc", None)[-4:] == ["-p", "suivre_pont:=true", "-p", "modele:=robot"]
+    avec_mires(dossier)
+    assert banc.etat.mode_navigation() is None
+    r = banc.post("/api/recalage/demarrer", json={"lieu": "demo"})
+    assert r.status_code == 200, r.text
+    assert r.json()["arguments"][-4:] == ["-p", "suivre_pont:=true", "-p", "modele:=robot"]
+    assert attendre(lambda: appels_recalage(banc))
+    assert appels_recalage(banc)[-1].endswith("-p suivre_pont:=true -p modele:=robot")
+    assert banc.etat.gestionnaire.processus[RR.ROLE].infos["mode"] is None
+    assert banc.post("/api/recalage/arreter").json()["arrete"]
+
+
 def test_commande_absente_un_avertissement(banc):
     from atelier.serveur.routes import recalage as RR
     dossier = banc.lieux / "demo"
@@ -219,6 +236,9 @@ def test_recaler_et_annuler_publient_des_demandes_conformes(banc):
     assert r.status_code == 200 and "salle" not in banc.pont.publies[-1][1]
     r = banc.post("/api/recalage/annuler", json={})
     assert r.status_code == 200 and r.json()["envoye"]
+    # corrections après revue : « Annuler » n'est pas un ARRÊT (la visite continue), la réponse ne dit plus le contraire
+    assert "ne se replace plus" in r.json()["detail"] and "ARRÊT" in r.json()["detail"]
+    assert "est arrêté" not in r.json()["detail"] and sans_jargon(r.json()["detail"])
     assert banc.pont.publies[-1][1]["action"] == "annuler"
     assert valider_donnees("demande_recalage", banc.pont.publies[-1][1]) == []
     banc.pont.ecoutent = 0

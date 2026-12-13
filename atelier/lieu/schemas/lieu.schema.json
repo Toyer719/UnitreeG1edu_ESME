@@ -92,8 +92,8 @@
         "corriger_reperage": {"description": "Défaut true : si la mire montre un écart, le repérage est relancé depuis la pose tirée de la mire (/reperage/demander).", "type": "boolean"},
         "tolerance_m": {"description": "Défaut 0,06 : précision visée du placement, en mètres.", "type": "number", "minimum": 0.02, "maximum": 0.3},
         "tolerance_deg": {"description": "Défaut 4 : précision visée de l'orientation, en degrés.", "type": "number", "minimum": 1, "maximum": 20},
-        "ecart_max_m": {"description": "Défaut 1,0 : écart repérage / mire au-delà duquel le repérage est jugé douteux ; rien ne bouge.", "type": "number", "minimum": 0.2, "maximum": 2},
-        "ecart_max_deg": {"description": "Défaut 30 : le même, en degrés.", "type": "number", "minimum": 5, "maximum": 90},
+        "ecart_max_m": {"description": "Défaut 0,9 : écart repérage / mire au-delà duquel le repérage est jugé douteux ; le robot ne se replace pas. Une valeur au-dessus de 0,9 compte pour 0,9 (limite du relais du repérage : 1,0 m).", "type": "number", "minimum": 0.2, "maximum": 2},
+        "ecart_max_deg": {"description": "Défaut 25 : le même, en degrés. Une valeur au-dessus de 25 compte pour 25 (limite du relais du repérage : 28,6°).", "type": "number", "minimum": 5, "maximum": 90},
         "pas_max": {"description": "Défaut 12 : nombre de pas au plus.", "type": "integer", "minimum": 1, "maximum": 30},
         "duree_max_s": {"description": "Défaut 90 : durée d'un recalage au plus, en secondes.", "type": "number", "minimum": 10, "maximum": 300}
       }

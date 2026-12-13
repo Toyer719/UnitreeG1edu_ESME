@@ -165,6 +165,33 @@ def test_refus_avec_les_phrases(page_vide):
                    salles) is None
 
 
+def test_dos_a_une_mire_murale_0_8_m_au_moins(page_vide):
+    """Corrections après revue : la règle du contrat (distance_arret_min, regles_mires) est la même dans le navigateur :
+    dos à une mire murale, l'arrêt lié se fait à 0,8 m au moins ; passer « dos » remonte la distance et le dit."""
+    mur = {"numero": 2, "montage": "mur", "pose": {"x": 3.5, "y": 10.0, "theta": 3.1416}, "hauteur_m": 0.4,
+           "arret": "lie", "distance_m": 0.6, "sens": "face"}
+    cas = [mur, dict(mur, sens="dos"), dict(mur, sens="dos", distance_m=0.8), dict(mur, montage="sol", sens="dos",
+                                                                                   distance_m=0.0),
+           dict(mur, arret="libre", sens="dos")]
+    r = appeler(page_vide, MJS, "return {mini: A[0].map((m) => M.distanceArretMin(m)),"
+                                " refus: A[0].map((m) => M.refusMire([], {id: 'c', nom: 'CDI'}, m)),"
+                                " dos: M.changerSens(A[0][0], 'dos'), face: M.changerSens(A[0][2], 'face'),"
+                                " inconnu: M.changerSens(A[0][0], 'travers'),"
+                                " mur: M.changerMontage(A[0][3], 'mur')};", cas)
+    assert r["mini"] == [M.distance_arret_min(m) for m in cas] == [0.6, 0.8, 0.8, 0.0, 0.8]
+    assert r["refus"][0] is None and r["refus"][2] is None and r["refus"][3] is None and r["refus"][4] is None
+    assert "0,8 m au moins" in r["refus"][1] and "face à la mire" in r["refus"][1]
+    for m, refus in zip(cas, r["refus"]):
+        python = M.regles_mires([{"id": "c", "nom": "CDI", "etage": "rdc", "pose": {"x": 0, "y": 0, "theta": 0},
+                                  "mire": m}])
+        assert (refus is None) == (python == []), (m, refus, python)
+    assert r["dos"]["mire"]["sens"] == "dos" and r["dos"]["mire"]["distance_m"] == 0.8
+    assert "passe à 0,8 m" in r["dos"]["message"]
+    assert r["face"]["mire"]["sens"] == "face" and r["face"]["mire"]["distance_m"] == 0.8 and r["face"]["message"] is None
+    assert r["inconnu"]["mire"] == mur and r["inconnu"]["message"] is None
+    assert r["mur"]["mire"]["distance_m"] == 0.8 and "passe à 0,8 m" in r["mur"]["message"]
+
+
 def test_textes_et_adresses(page_vide):
     r = appeler(page_vide, MJS, """
       const s = {id: 'b204', nom: 'B204', pose: {x: 21, y: 13, theta: 1.5708}};

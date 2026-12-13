@@ -6,16 +6,19 @@
                                        demande_recalage, source atelier) ; 200 {envoye, ecoutent, id, salle} ; 409
                                        sans nœud recalage, robot en route ou recalage déjà en cours ; 404 point
                                        inconnu ; 422 point sans mire ; 503 sans liaison ROS 2
-  POST /api/recalage/annuler           /recalage/demande {action: annuler} ; 200 {envoye, ecoutent, id}
+  POST /api/recalage/annuler           /recalage/demande {action: annuler} ; 200 {envoye, ecoutent, id} ; le robot
+                                       ne se replace plus, la visite continue (un retour prévu part quand même) :
+                                       ce n'est pas un ARRÊT
   POST /api/recalage/demarrer {lieu, etage?}   g1-recalage (rôle recalage), à la main ; d'habitude lancé avec la
-                                       navigation (demarrer_avec_navigation)
+                                       navigation (demarrer_avec_navigation) ; sans navigation lancée par l'Atelier,
+                                       les réglages du vrai robot (pont suivi, modèle des pas du robot)
   POST /api/recalage/arreter           arrête le nœud recalage lancé par l'Atelier
 
 Accroches appelées par routes/simulation.py (jamais d'exception, jamais bloquantes) :
   demarrer_avec_navigation(etat, lieu, etage, mode, dossier)  après le lancement de la navigation (simu, repetition,
         robot) : lance g1-recalage --lieu <dossier> --etage <etage> (rôle « recalage » de etat.gestionnaire, sur le
         PC) si l'étage a au moins une mire ; en simulation avec suivre_pont:=false (pas de pont) ; modèle des pas
-        « simulation » sauf avec le vrai robot ; rend un avertissement en français, ou None ;
+        « simulation » en simulation et en répétition, « robot » sinon ; rend un avertissement en français, ou None ;
   arreter_avec_navigation(etat)  avant l'arrêt de la navigation : arrête le rôle « recalage ».
 
 Le nœud « tourne » quand son /recalage/etat a moins de DELAI_ETAT_S (il publie 2 fois par seconde ; il peut avoir été
@@ -43,12 +46,13 @@ DELAI_ETAT_S = 3.0              # /recalage/etat plus vieux : le nœud recalage 
 ATTENTE_DEMARRAGE_S = 1.5       # g1-recalage qui s'arrête dans ce délai (démarrage à la main) : erreur tout de suite
 # États du guide où le robot roule ou peut repartir tout de suite (comme ETATS_ACTIFS de g1_nav/guide.py)
 ETATS_GUIDE_EN_ROUTE = ("en_route", "retour", "bloque", "detour", "attente_passage", "attente_visiteur", "perdu")
-MESSAGE_PAS_DE_NOEUD = ("Le recalage ne tourne pas : il démarre avec la navigation quand l'étage a au moins une "
-                        "mire. Lancez (ou relancez) la navigation.")
+MESSAGE_PAS_DE_NOEUD = ("Le recalage ne tourne pas : il démarre quand vous lancez la simulation ou la navigation d'un "
+                        "étage qui a au moins une mire. Lancez-la (ou relancez-la) d'abord.")
 MESSAGE_SANS_MIRE_LIEU = ("Cet étage n'a pas encore de mire : ajoutez-en une à un point (Placer › Mire ArUco), "
                           "enregistrez, puis relancez la navigation.")
 MESSAGE_EN_ROUTE = "Le robot est en route : le recalage se fait une fois arrivé (ou après l'ARRÊT du trajet)."
 MESSAGE_EN_COURS = "Un recalage est déjà en cours : attendez qu'il finisse, ou « Annuler »."
+MESSAGE_ANNULE = "Recalage annulé : le robot ne se replace plus. Pour arrêter le robot, cliquez sur ARRÊT."
 _numeros = itertools.count(1)
 
 
@@ -124,10 +128,12 @@ def _guide_en_route(etat):
 
 
 def _arguments(dossier, etage, mode):
-    """Arguments de g1-recalage : le lieu, l'étage ; sans pont en simulation ; modèle des pas selon le mode."""
+    """Arguments de g1-recalage : le lieu, l'étage ; sans pont en simulation ; modèle des pas selon le mode. Sans
+    mode connu (None : la navigation n'a pas été lancée par l'Atelier, peut-être au terminal sur le vrai robot),
+    les réglages du vrai robot, les plus prudents : pont suivi (verrou, mode de marche) et modèle des pas du robot."""
     return ["--lieu", str(dossier), "--etage", str(etage), "--", "--ros-args",
             "-p", f"suivre_pont:={'false' if mode == 'simu' else 'true'}",
-            "-p", f"modele:={'robot' if mode == 'robot' else 'simulation'}"]
+            "-p", f"modele:={'simulation' if mode in ('simu', 'repetition') else 'robot'}"]
 
 
 # ---------------------------------------------------------------- accroches de la navigation
@@ -244,14 +250,15 @@ async def recaler(request: Request):
 
 @routeur.post("/api/recalage/annuler")
 async def annuler(request: Request):
-    """Annule le recalage en cours (le robot s'arrête, rien ne repart seul)."""
+    """Annule le recalage en cours : le robot ne se replace plus, la visite continue (un retour à l'accueil prévu
+    part quand même, décision D2 de la vague 7) ; pour arrêter le robot : ARRÊT."""
     etat = _etat(request)
     await _corps(request)
     _exiger_pont(etat)
     ident = f"atelier-{time.strftime('%H%M%S')}-{next(_numeros)}"
     ecoutent = _publier(etat, {"version": 1, "id": ident, "action": "annuler", "source": "atelier"})
     return {"envoye": ecoutent > 0, "ecoutent": ecoutent, "id": ident,
-            "detail": "Recalage annulé : le robot est arrêté." if ecoutent else "Aucun recalage ne tourne."}
+            "detail": MESSAGE_ANNULE if ecoutent else "Aucun recalage ne tourne."}
 
 
 @routeur.post("/api/recalage/demarrer")
@@ -273,7 +280,7 @@ async def demarrer(request: Request):
     verifier_id(etage, "identifiant d'étage")
     etage_du_lieu(dossier, etage)
     _exiger_pont(etat)
-    mode = etat.mode_navigation() or "simu"
+    mode = etat.mode_navigation()        # None : navigation lancée hors de l'Atelier → réglages du vrai robot
     arguments = _arguments(dossier, etage, mode)
     try:
         await run_in_threadpool(etat.gestionnaire.lancer, ROLE, COMMANDE, arguments,

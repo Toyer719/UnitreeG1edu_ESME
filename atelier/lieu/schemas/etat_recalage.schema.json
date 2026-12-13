@@ -102,6 +102,10 @@
         "trop_pres",
         "trop_de_pas",
         "trop_long",
+        "demande",
+        "reglages",
+        "obstacle",
+        "loin",
         null
       ]
     },
@@ -359,6 +363,10 @@
                 "trop_pres",
                 "trop_de_pas",
                 "trop_long",
+                "demande",
+                "reglages",
+                "obstacle",
+                "loin",
                 null
               ]
             }
