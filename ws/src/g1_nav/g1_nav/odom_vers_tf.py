@@ -360,9 +360,74 @@ class OdomVersTf(Node):
         self.pub_etat.publish(self.String(data=texte))
 
 
+class SuiviArret:
+    """
+    Note qu'un arrêt a été demandé par Ctrl+C (SIGINT).
+
+    À installer avant rclpy.init : rclpy garde ce gestionnaire et l'appelle après le sien. Comme
+    le gestionnaire d'origine de Python, il lève KeyboardInterrupt ; en plus, il s'en souvient.
+    Si le programme a été lancé avec SIGINT ignoré (en arrière-plan, par un script), Python ne
+    lève pas KeyboardInterrupt et lui non plus : rclpy ferme quand même le contexte ROS 2.
+    """
+
+    def __init__(self):
+        self.demande = False
+        self.lever = True
+
+    def installer(self):
+        self.lever = signal.getsignal(signal.SIGINT) is not signal.SIG_IGN
+        signal.signal(signal.SIGINT, self.sur_signal)
+        return self
+
+    def sur_signal(self, numero=None, cadre=None):
+        self.demande = True
+        if self.lever:
+            raise KeyboardInterrupt
+
+
+def arret_demande(suivi, contexte_ouvert, attente_s=1.0, pas_s=0.05, dormir=time.sleep):
+    """
+    Dit si un arrêt a été demandé : Ctrl+C noté par suivi, ou contexte ROS 2 en train de fermer.
+
+    rclpy ferme le contexte dans un autre fil : on lui laisse attente_s au plus.
+    """
+    restant = attente_s
+    while not (suivi.demande or not contexte_ouvert()):
+        if restant <= 0.0:
+            return False
+        dormir(pas_s)
+        restant -= pas_s
+    return True
+
+
+def tourner(noeud, boucle, demande, fin_de_ros=()):
+    """
+    Fait tourner le nœud jusqu'à l'arrêt, sans erreur pour un arrêt demandé.
+
+    Un Ctrl+C reçu pendant que rclpy (Humble) lit un message ressort en RuntimeError (« Unable to
+    convert call argument to Python object ») à la place de KeyboardInterrupt : le relais
+    finissait alors avec une trace et le code 1, une fois sur trente environ. Même chose quand
+    rclpy prépare son attente juste après la fermeture du contexte (RCLError, qui est une
+    RuntimeError : « failed to initialize wait set », vu à l'arrêt du guide). Si demande() le
+    confirme, c'est une fin normale ; sinon c'est une vraie erreur, qui remonte. Le
+    KeyboardInterrupt du même Ctrl+C peut n'arriver que pendant demande() : fin normale aussi.
+    """
+    try:
+        boucle(noeud)
+    except (KeyboardInterrupt, *fin_de_ros):
+        pass
+    except RuntimeError:
+        try:
+            if not demande():
+                raise
+        except KeyboardInterrupt:
+            pass
+
+
 def main(args=None):
     from rclpy.executors import ExternalShutdownException
 
+    suivi = SuiviArret().installer()
     rclpy.init(args=args)
     try:
         noeud = OdomVersTf()
@@ -371,9 +436,8 @@ def main(args=None):
         rclpy.try_shutdown()
         return 1
     try:
-        rclpy.spin(noeud)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
+        tourner(noeud, rclpy.spin, lambda: arret_demande(suivi, rclpy.ok),
+                fin_de_ros=(ExternalShutdownException,))
     finally:
         signal.signal(signal.SIGINT, signal.SIG_IGN)     # un second Ctrl+C ne coupe pas l'arrêt
         noeud.destroy_node()

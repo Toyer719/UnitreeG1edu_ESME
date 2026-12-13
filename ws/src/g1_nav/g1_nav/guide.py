@@ -1907,6 +1907,9 @@ class NoeudGuide(Node):
 def main(args=None):
     from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 
+    from g1_nav.odom_vers_tf import arret_demande, SuiviArret, tourner
+
+    suivi = SuiviArret().installer()     # avant rclpy.init : note le Ctrl+C (voir tourner)
     rclpy.init(args=args)
     try:
         noeud = NoeudGuide()
@@ -1919,9 +1922,9 @@ def main(args=None):
     executeur = SingleThreadedExecutor()
     executeur.add_node(noeud)
     try:
-        executeur.spin()
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
+        # un Ctrl+C qui ressort de rclpy en RuntimeError est une fin normale, sans trace
+        tourner(noeud, lambda _noeud: executeur.spin(), lambda: arret_demande(suivi, rclpy.ok),
+                fin_de_ros=(ExternalShutdownException,))
     finally:
         signal.signal(signal.SIGINT, signal.SIG_IGN)     # un second Ctrl+C ne coupe pas l'arrêt
         noeud.arreter()
