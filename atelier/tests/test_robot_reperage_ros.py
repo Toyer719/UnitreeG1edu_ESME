@@ -28,6 +28,10 @@ from .test_robot_communs import (RACINE, Ecoute, FauxRobot, arreter, ecart, faux
                                  journal, relais)
 
 MARQUE = (2.5, 10.0, 0.0)
+# Les programmes lancés par ces tests parlent par le réseau (ROS_LOCALHOST_ONLY=0, test_robot_communs) : avec
+# ROS_LOCALHOST_ONLY=1, les nœuds du test ne les voient pas. Le message d'échec dit alors quoi faire.
+CONSEIL_RESEAU = (" (ROS_LOCALHOST_ONLY=1 : lancez ce fichier à part, avec ROS_LOCALHOST_ONLY=0, comme le dit le "
+                  "README)" if os.environ.get("ROS_LOCALHOST_ONLY") == "1" else "")
 
 
 @pytest.fixture
@@ -46,9 +50,15 @@ class Chaine:
         self.faux = faux_service(dossier, self.journal_faux, *options_faux)
         self.relais = relais(dossier, self.journal_relais, repere=repere, **parametres_relais)
         self.codes = None
-        assert self.ecoute.attendre(lambda: self.ecoute.dernier() is not None, 30), \
-            f"pas de /reperage/etat ; relais : {journal(self.journal_relais)[-2000:]}"
-        assert self.ecoute.attendre(lambda: "prêt" in journal(self.journal_faux), 30), journal(self.journal_faux)
+        try:
+            assert self.ecoute.attendre(lambda: self.ecoute.dernier() is not None, 30), \
+                f"pas de /reperage/etat{CONSEIL_RESEAU} ; relais : {journal(self.journal_relais)[-2000:]}"
+            assert self.ecoute.attendre(lambda: "prêt" in journal(self.journal_faux), 30), journal(self.journal_faux)
+        except BaseException:
+            # une préparation ratée ne laisse rien derrière elle : le faux robot, l'écoute, le faux service et le
+            # relais restés en vie faisaient échouer d'autres tests de la même session (recette de la vague 7)
+            self.fermer()
+            raise
         time.sleep(1.0)          # que le faux service reçoive la vérité terrain
 
     def reperer(self, ident, *pose, delai=20.0):
@@ -80,6 +90,29 @@ def chaine(lieu, tmp_path):
         c.fermer()
         assert c.codes == (0, 0), (c.codes, journal(c.journal_relais)[-1500:], journal(c.journal_faux)[-1500:])
         assert "Traceback" not in journal(c.journal_relais) + journal(c.journal_faux)
+
+
+def test_une_preparation_ratee_ne_laisse_rien(lieu, tmp_path, monkeypatch):
+    """Le relais ne donne pas de nouvelles (ici : l'écoute rendue sourde) : la préparation échoue, et le faux
+    service, le relais, l'écoute et le faux robot sont arrêtés, sans attendre la fin de la session de tests."""
+    import sys
+    moi = sys.modules[__name__]
+    lances, noeuds = [], []
+    vrais = {"faux_service": faux_service, "relais": relais, "FauxRobot": FauxRobot, "Ecoute": Ecoute}
+
+    def espion(nom, liste):
+        def fabrique(*args, **kwargs):
+            liste.append(vrais[nom](*args, **kwargs))
+            return liste[-1]
+        return fabrique
+    for nom, liste in (("faux_service", lances), ("relais", lances), ("FauxRobot", noeuds), ("Ecoute", noeuds)):
+        monkeypatch.setattr(moi, nom, espion(nom, liste))
+    monkeypatch.setattr(vrais["Ecoute"], "attendre", lambda self, condition, delai: False)
+    with pytest.raises(AssertionError, match="pas de /reperage/etat"):
+        Chaine(lieu, tmp_path)
+    assert len(lances) == 2 and len(noeuds) == 2
+    assert all(p.poll() is not None for p in lances), [p.poll() for p in lances]
+    assert all(not n.contexte.ok() for n in noeuds)
 
 
 def _conformes(ecoute):
