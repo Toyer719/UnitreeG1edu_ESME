@@ -23,9 +23,30 @@ BLOCS = [
              "horloges, caméras", "3 séances"],
         ],
     }),
-    ("p", "À la fin de la vague 6 (10/11), les 42 critères de l'époque passaient tous. Les critères 43 à 48, "
-          "ajoutés le 12/12 pour les mires, le recalage, la caméra de la tête et le mode course, passent à "
-          "l'assemblage ; la recette complète des 48 critères reste à refaire."),
+    ("p", "À la fin de la vague 6 (10/11), les 42 critères de l'époque passaient tous. Les critères 43 à 48 "
+          "ont été ajoutés le 12/12 pour les mires, le recalage, la caméra de la tête et le mode course."),
+
+    ("h2", "Les revues et les corrections du 13/12"),
+    ("p", "Avant la recette, deux relectures indépendantes ont cherché les défauts des mires et du recalage : "
+          "l'une sur l'interface, l'autre sur le code et la sécurité. Elles en ont trouvé 31 (17 et 14), dont "
+          "un bloquant : quand la correction du repérage échouait pendant un recalage, le robot perdait son "
+          "repérage et restait au point. Tous sont corrigés, chacun avec un test qui l'empêche de revenir."),
+    ("table", {
+        "legende": "L'état des tests après les corrections (13/12)",
+        "entetes": ["Tests", "Résultat"],
+        "largeurs": [5.2, 11.4],
+        "taille": 9.5,
+        "premiere_col_gras": True,
+        "lignes": [
+            ["Tests de l'Atelier", "à 11 h : 2 322 réussis, 0 échec ; 3 sautés, qui demandent les scans réels"],
+            ["Paquets ROS 2", "952 tests dans les 7 paquets du projet (cas multiples et contrôles de style "
+             "compris), 0 échec ; 10 sautés"],
+            ["Conteneur du Jetson", "79 réussis, 0 échec ; 1 sauté"],
+            ["Critères rejoués", "16, 18, 20 et 43 à 48 (ARRÊT, navigation, mires, recalage, mode course) : "
+             "tous passent"],
+            ["Recette complète", "les 48 critères d'affilée : en cours à la date de ce rapport"],
+        ],
+    }),
 
     ("h2", "Ce qui est validé sur le vrai robot"),
     ("table", {
@@ -47,7 +68,8 @@ BLOCS = [
     ("h2", "Les limites connues"),
     ("puces", [
         "**Pas encore essayé sur le vrai robot** : le repérage suivi d'un trajet autonome complet, le recalage "
-        "sur une mire, la marche en mode course. Ils sont vérifiés en répétition seulement.",
+        "sur une mire (et la correction du repérage qu'il demande au SLAM d'Unitree, que le faux robot accepte "
+        "toujours), la marche en mode course. Ils sont vérifiés en répétition seulement.",
         "**Précision du placement** : le robot glisse de 11 à 22 cm après un ordre ; la précision de 1 à 2 cm "
         "obtenue en simulation ne sera pas atteinte.",
         "**Orientation à l'arrivée** : Nav2 peut arriver tourné de 20° environ ; une mire au sol peut alors "
@@ -60,6 +82,8 @@ BLOCS = [
 
     ("h2", "La suite"),
     ("num", [
+        "Avant la prochaine séance : refaire l'image du conteneur et l'envoyer au Jetson (`g1-jetson "
+        "construire`, puis `g1-jetson envoyer`), pour que le robot ait les corrections du 13/12.",
         "Sur le robot : repérage, premier trajet autonome, mesure des seuils en mode course.",
         "Sur le robot : imprimer et poser les mires, mesurer la précision du recalage, régler sa tolérance.",
         "Programmer le mode patrouille (section 11.5).",

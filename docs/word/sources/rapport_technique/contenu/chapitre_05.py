@@ -36,10 +36,10 @@ BLOCS = [
         "correspondant (la carte « extrudée » en murs de 1,5 m), pour pouvoir répéter dans Gazebo sur le vrai "
         "plan.",
     ]),
-    ("capture", ["2_pendant_le_scan_1920*.png"],
-     "L'écran pendant un scan : le nuage se construit en direct, avec la durée, la distance et le nombre de points",
-     16.0),
-    ("capture", ["04_reel_scanner*.png"],
+    ("capture", ["v2_02_pendant_le_scan_2.png"],
+     "L'écran pendant un scan (ici une répétition sans robot) : le nuage se construit en direct, avec la durée, la "
+     "distance, le nombre de points et le bouton « Fin »", 16.0),
+    ("capture", ["v2_04_reel_scanner.png"],
      "Le résultat du scan du 27/10 : 3 min 54 s, 69,8 m parcourus, 2,7 millions de points mesurés, et la carte 2D "
      "obtenue", 16.0),
 

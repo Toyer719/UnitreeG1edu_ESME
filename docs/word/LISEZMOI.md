@@ -88,11 +88,20 @@ et `~/robot-g1-donnees/vague6/captures/`) :
 ~/robot-g1-donnees/vague5/documents/fiches/rendu/rendre.sh
 ```
 
-## Rapport technique (12/12/2026)
+## Rapport technique (12/12/2026, mis à jour le 13/12/2026)
 
-`Atelier_G1_rapport_technique.docx` : rapport technique du logiciel pour le rapport de projet (49 pages,
-49 figures) : technologies, services d'Unitree, scan 3D, placement des points, Gazebo, Nav2, pont et
+`Atelier_G1_rapport_technique.docx` : rapport technique du logiciel pour le rapport de projet (52 pages,
+52 figures) : technologies, services d'Unitree, scan 3D, placement des points, Gazebo, Nav2, pont et
 sécurité, mires ArUco et recalage, accueil, outils de séance, validation. Sources dans
 `sources/rapport_technique/` ; dossier de travail et PDF de contrôle : `~/robot-g1-donnees/rapport_technique/`.
 Regénérer : `~/robot-g1/.venv-projet/bin/python figures.py` puis
 `~/robot-g1-donnees/venv-docx/bin/python generer.py` depuis `~/robot-g1-donnees/rapport_technique/`.
+
+Mise à jour du 13/12 : nouvelle interface (section 1.3 « L'interface », les 35 captures d'écran refaites en
+1600 × 900, thème clair), mires et recalage après les revues (chapitre 10 : seuils 0,9 m et 25°, petits pas
+surveillés par Nav2, « Annuler », vue incohérente, fenêtre « Réglages du robot », mesures du 13/12),
+revues et corrections (section 13.2). Les captures sont dans `~/robot-g1-donnees/rapport_technique/captures/`
+(fichiers `v2_…`), hors du dépôt comme avant ; les scripts qui les reprennent, dans un Atelier à part
+(port 8170, domaine ROS 170), sont dans `~/robot-g1-donnees/rapport_technique/v2/scripts/` (`env.sh`,
+`captures_a.py`, `captures_b.py`, `captures_c.py`). La section 13.2 dit « recette en cours » : à mettre à
+jour avec le résultat des 48 critères quand la recette de la vague 7 est finie.

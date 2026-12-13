@@ -4,7 +4,7 @@ BLOCS = [
     ("h1", "Le projet et le logiciel"),
     ("chapeau", "Le but du projet est un robot d'accueil : un visiteur choisit une salle, le robot l'y conduit "
                 "en marchant, puis revient à l'accueil. Ce chapitre présente le robot, ce que fait le logiciel, "
-                "et son écran de départ."),
+                "et son interface."),
 
     ("h2", "Le robot"),
     ("table", {
@@ -47,13 +47,50 @@ BLOCS = [
         "**Accueillir** : une borne sur tablette laisse le visiteur choisir sa salle ; le robot parle, "
         "l'accompagne et revient (chapitre 11).",
     ]),
-    ("capture", ["01_accueil*.png"],
+    ("capture", ["v2_01_accueil.png"],
      "L'écran de départ de l'Atelier : on choisit de travailler en simulation ou avec le robot réel, puis le lieu",
      15.0),
-    ("p", "L'interface a deux espaces de travail, **Simulation** et **Robot réel**, avec les mêmes outils : une "
-          "barre d'onglets (Scanner, Placer, Naviguer, Piloter, Équipe), l'arbre du lieu à gauche, la vue 3D ou "
-          "le plan 2D au centre, le panneau de l'objet choisi à droite, et un bouton **ARRÊT** rouge toujours "
-          "visible."),
+
+    ("h2", "L'interface"),
+    ("p", "L'interface a été refaite le 13/12 pour ressembler à un logiciel de bureau professionnel, dans la "
+          "famille de SolidWorks, CATIA ou MATLAB : sobre, dense, lisible d'un coup d'œil quand on est debout "
+          "à côté du robot. Elle a deux espaces de travail, **Simulation** et **Robot réel**, où les mêmes "
+          "outils sont rangés de la même façon :"),
+    ("puces", [
+        "**la barre de titre**, bleu nuit : retour à l'écran de départ, lieu, étage, mode, annuler et refaire, "
+        "enregistrer, états de ROS 2 et du robot, et le bouton **ARRÊT** rouge, toujours visible ;",
+        "**le ruban** : un onglet par étape (Dessiner, Placer, Simuler, Équipe en simulation ; Scanner, Placer, "
+        "Naviguer, Piloter, Équipe avec le robot) ; les commandes y sont rangées par groupes, le nom du groupe "
+        "écrit dessous ;",
+        "**l'arbre du lieu**, à gauche : étages, carte, points et leurs mires, itinéraires, zones, scans ;",
+        "**la vue**, au centre : le nuage 3D, le plan 2D ou la caméra ;",
+        "**le panneau**, à droite : l'état et les propriétés de l'objet choisi ;",
+        "**la barre d'état**, en bas : la consigne de l'outil, le dernier message et les programmes qui "
+        "tournent.",
+    ]),
+    ("captures", [["v2_09_dessiner_clair.png"], ["v2_09_dessiner_sombre.png"]],
+     "L'onglet Dessiner dans les deux thèmes : clair (par défaut) et sombre", 16.6, 6.0),
+    ("table", {
+        "legende": "Les règles de l'interface",
+        "entetes": ["Règle", "Ce que cela donne"],
+        "largeurs": [4.6, 12.0],
+        "taille": 9.5,
+        "premiere_col_gras": True,
+        "lignes": [
+            ["Le mode se voit sans lire", "avec le vrai robot ou en répétition, un liseré orange surmonte la "
+             "fenêtre et l'étiquette du mode devient orange ; en simulation, elle reste discrète"],
+            ["Deux thèmes", "clair par défaut (salle éclairée), sombre au choix ; la vue 3D reste bleu nuit "
+             "dans les deux"],
+            ["Les couleurs de l'équipe", "les cinq couleurs de la charte de l'équipe Sinan (bleu nuit, bleu "
+             "Sinan, bleu glacier, gris argent, blanc brume) ; son logo est sur l'écran de départ"],
+            ["Des couleurs qui ont un sens", "le rouge est réservé à ARRÊT et aux erreurs, l'orange au vrai "
+             "robot et aux avertissements, le vert à « tout va bien »"],
+            ["Lisible", "une seule police (Source Sans 3), des icônes au trait, un contraste d'au moins 4,5:1 "
+             "entre un texte et son fond, vérifié par des tests automatiques"],
+            ["Sobre", "pas de dégradé, pas de halo, pas de flou ; une ombre seulement sous ce qui flotte "
+             "(menus, fenêtres)"],
+        ],
+    }),
 
     ("h2", "Le logiciel en chiffres"),
     ("table", {

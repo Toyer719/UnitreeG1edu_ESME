@@ -16,9 +16,8 @@ Ce que fait le script, dans l'ordre :
      réécrit la table des matières avec ces numéros (deux ou trois passes), pour que la table
      s'affiche aussi dans LibreOffice ; Word la met de toute façon à jour à l'ouverture.
 
-Options : --captures DOSSIER, plusieurs fois possible (défaut : ~/robot-g1-donnees/vague5/captures pour le
-chapitre 11, puis ~/robot-g1-donnees/vague6/captures pour le chapitre 12 ; les captures absentes sont
-simplement omises), --sans-pdf (pas de LibreOffice : table des matières sans numéros de page), --images
+Options : --captures DOSSIER, plusieurs fois possible (défaut : le dossier captures/ à côté de ce script,
+refait le 13/12/2026 avec la nouvelle interface ; les captures absentes sont simplement omises), --sans-pdf (pas de LibreOffice : table des matières sans numéros de page), --images
 (pages du PDF en PNG à 60 dpi dans controle/pages/, pour les relire).
 
 Notation dans le contenu : **gras**, `code`, __italique__ ; [[cle]] est remplacé par un chiffre
@@ -47,12 +46,10 @@ from docx.shared import Cm, Pt, RGBColor
 ICI = Path(__file__).resolve().parent
 DEPOT = Path.home() / "robot-g1"
 _D = Path.home() / "robot-g1-donnees"
-CAPTURES_DEFAUT = [_D / "vague5" / "captures", _D / "vague6" / "captures", _D / "vague7" / "travail" / "aruco" / "captures",
-                   _D / "vague7" / "travail" / "recalage" / "captures",
-                   _D / "vague7" / "travail" / "revue_interface" / "captures",
-                   _D / "vague7" / "travail" / "revue_interface" / "pdf",
-                   _D / "vague5" / "assemblage" / "seance_images", _D / "vague5" / "assemblage" / "captures" / "scan",
-                   Path.home() / "aruco", ICI / "figures"]
+# Captures refaites le 13/12/2026 avec la nouvelle interface (fichiers v2_…), et les quatre images qui ne
+# montrent pas l'interface (analyses du scan, mire « origine », rapport de séance). Un seul dossier : aucune
+# capture de l'ancienne interface ne peut être prise par erreur.
+CAPTURES_DEFAUT = [ICI / "captures", ICI / "figures"]
 SORTIE = ICI / "Atelier_G1_rapport_technique.docx"
 FIGURES = ICI / "figures"
 CONTROLE = ICI / "controle"

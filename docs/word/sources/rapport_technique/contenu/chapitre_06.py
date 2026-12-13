@@ -11,7 +11,7 @@ BLOCS = [
           "haut) : on reconnaît les murs, les portes et les meubles. On clique sur le sol pour poser un point, "
           "on le glisse pour le déplacer, et sa poignée règle son orientation, c'est-à-dire le sens dans lequel "
           "le robot regardera en arrivant."),
-    ("capture", ["05_reel_placer*.png"],
+    ("capture", ["v2_05_reel_placer.png"],
      "Placer une salle dans le nuage 3D du vrai scan : le point choisi, sa flèche d'orientation et ses coordonnées "
      "dans le panneau de droite", 16.0),
     ("puces", [
@@ -27,8 +27,9 @@ BLOCS = [
     ("h2", "Placer sur le plan 2D"),
     ("p", "Le plan 2D (bibliothèque **Leaflet**, une unité égale un mètre) affiche la carte de navigation. Il "
           "sert surtout à tracer les couloirs et les zones, plus faciles à dessiner vus de dessus."),
-    ("capture", ["14_plan2d_1920*.png"],
-     "Le plan 2D du lieu de démonstration : murs, points, et à droite le panneau du point choisi", 16.0),
+    ("capture", ["v2_14_plan2d.png"],
+     "Le plan 2D du lieu de démonstration : murs, points et leurs mires, et à droite le panneau du point choisi",
+     16.0),
     ("figure", "carte_seance_points.png",
      "La vraie carte du scan du 27/10 avec l'accueil (étoile, origine du scan), les points placés et un couloir",
      9.5, 12.5),

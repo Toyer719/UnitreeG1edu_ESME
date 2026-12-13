@@ -10,14 +10,14 @@ BLOCS = [
           "l'accueil, le saluer, recevoir son choix, l'accompagner, annoncer l'arrivée, revenir. À chaque "
           "empêchement (ARRÊT, verrou, robot assis, panne), il se met en **pause** et ne repart jamais seul."),
     ("schema", "demo_accueil", "La démo d'accueil : les états du nœud accueil, et la pause", 16.0, 11.5),
-    ("capture", ["14_demo*.png"],
+    ("capture", ["v2_14_demo.png"],
      "L'écran de la démo d'accueil : l'état en cours, l'adresse de la borne et les statistiques des visites", 16.0),
 
     ("h2", "La borne visiteur"),
     ("p", "La borne est une page web servie par l'Atelier, ouverte sur une tablette ou un téléphone du même "
           "Wi-Fi. Depuis le réseau, elle seule est permise : on ne peut ni piloter ni débloquer le robot depuis "
           "la tablette."),
-    ("captures", [["15_borne_telephone_choix*.png"], ["16_borne_telephone_suivi*.png"], ["17_borne_tablette*.png"]],
+    ("captures", [["v2_15_borne_telephone_choix.png"], ["v2_16_borne_telephone_suivi.png"], ["v2_17_borne_tablette.png"]],
      "La borne : choix de la salle au téléphone, suivi de la visite, et la même page sur une tablette", 16.6, 9.5),
 
     ("h2", "La voix du robot"),
@@ -30,7 +30,7 @@ BLOCS = [
     ("p", "La caméra de poitrine est lue dans le conteneur ; sur le PC, **YOLO** (modèle « pose ») trouve les "
           "personnes dans l'image, les suit d'une image à l'autre et estime leur distance. Le guide s'en sert "
           "pour attendre un visiteur qui traîne ; la démo, pour savoir qu'un visiteur est devant le robot."),
-    ("capture", ["08_equipe_camera*.png"],
+    ("capture", ["v2_08_equipe_camera.png"],
      "La vue Caméra : chaque personne détectée est encadrée, avec sa distance estimée (image d'essai)", 15.0),
 
     ("h2", "Le mode patrouille : ce qui existe et ce qui reste à faire"),

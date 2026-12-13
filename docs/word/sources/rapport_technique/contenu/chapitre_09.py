@@ -8,7 +8,8 @@ BLOCS = [
 
     ("h2", "Ce que fait le pont"),
     ("puces", [
-        "Il reçoit `/cmd_vel` (la vitesse voulue par Nav2 ou par le recalage) et envoie l'**ordre 7105** au "
+        "Il reçoit `/cmd_vel` (la vitesse voulue par Nav2 ou par le recalage, après la surveillance des "
+        "obstacles) et envoie l'**ordre 7105** au "
         "service `sport`, 10 fois par seconde. Chaque ordre ne vaut que 0,5 s.",
         "Il **plafonne** les vitesses, et monte les trop petites à la **vitesse minimale** que le robot sait "
         "faire (section 4.3).",
@@ -44,7 +45,8 @@ BLOCS = [
             ["Mode du robot", "Assis, amorti ou pas démarré : aucun ordre de marche."],
             ["Robot muet", "Plus de réponse du robot depuis 1 s : arrêt, et il faut une demande neuve."],
             ["Un seul maître", "Le guide ou le pilotage au joystick, jamais les deux à la fois."],
-            ["Collision Monitor", "Nav2 arrête le robot à 0,4 m d'un obstacle vu par le LiDAR."],
+            ["Collision Monitor", "Nav2 arrête le robot à 0,4 m d'un obstacle vu par le LiDAR, pendant un trajet "
+             "comme pendant les petits pas du recalage."],
             ["Ordres interdits", "Les ordres dangereux (commande bas niveau des moteurs, certaines danses) sont "
              "refusés sans rien envoyer ; d'autres demandent une confirmation."],
             ["Conteneur", "Il ne redémarre jamais seul : pas de navigation sans un humain."],

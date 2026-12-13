@@ -24,6 +24,9 @@ COUVERTURE = {
         ["État décrit", "Celui du [[date]] : scan, placement, simulation, navigation, sécurité, démo d'accueil, "
                         "mires ArUco et recalage sont faits. Le mode patrouille n'est pas encore fait "
                         "(section 11.5)."],
+        ["Mise à jour du 13/12", "Nouvelle interface, façon logiciel de bureau, aux couleurs de l'équipe "
+                                 "Sinan : toutes les captures d'écran sont refaites (section 1.3). Corrections "
+                                 "des mires et du recalage après les revues (chapitres 10 et 13)."],
         ["Essais sur le robot", "27/10 (scan du bâtiment, premier ordre de marche), 10/11 (seuils de vitesse, "
                                 "sécurités), 19/11 (caméra de la tête, suivi d'une mire ArUco)."],
     ],

@@ -62,7 +62,7 @@ BLOCS = [
         "**Accompagnement** : avec la caméra de poitrine, le robot ralentit si le visiteur traîne et l'attend "
         "s'il ne le voit plus.",
     ]),
-    ("capture", ["06_reel_naviguer*.png"],
+    ("capture", ["v2_06_reel_naviguer.png"],
      "L'onglet Naviguer avec le vrai lieu : état du repérage, liste des salles avec « Y aller », vue de la "
      "caméra en haut à droite", 16.0),
 ]

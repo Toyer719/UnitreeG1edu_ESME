@@ -36,10 +36,10 @@ BLOCS = [
              "s'arrêtent)"],
         ],
     }),
-    ("capture", ["02_simulation_placer*.png"],
+    ("capture", ["v2_02_simulation_placer.png"],
      "Le lieu de démonstration, un lycée dessiné dans l'Atelier : murs, meubles, piétons (en bleu clair) et les "
      "six points", 16.0),
-    ("capture", ["03_simulation_simuler*.png"],
+    ("capture", ["v2_03_simulation_simuler.png"],
      "Une visite en simulation : le robot de Gazebo est en route vers la salle B204, le panneau donne le chemin "
      "et la distance restante", 16.0),
 

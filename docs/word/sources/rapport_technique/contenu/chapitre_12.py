@@ -9,7 +9,7 @@ BLOCS = [
     ("p", "Avant de commencer, un bouton contrôle toute la chaîne : le câble et l'adresse du PC, les réglages "
           "de ROS 2, la réponse du robot, les services de cartographie, le mode, la batterie, le conteneur du "
           "Jetson, les caméras. Chaque ligne dit ce qui ne va pas et comment le corriger."),
-    ("captures", [["10_diagnostic.png"], ["11_diagnostic_problemes*.png"]],
+    ("captures", [["v2_10_diagnostic_fenetre.png"], ["v2_11_diagnostic_problemes_fenetre.png"]],
      "Le diagnostic : tout est prêt (à gauche) ; un problème, avec le bouton qui le règle (à droite)", 16.6, 8.0),
     ("p", "Le diagnostic ne fait jamais bouger le robot. Ses actions passent par une liste blanche : il peut "
           "lire, et démarrer les services `lidar_driver` et `unitree_slam`, rien d'autre. Ce cas s'est présenté "
@@ -33,6 +33,6 @@ BLOCS = [
         "Les sécurités sont au plus près du robot, dans le nœud du conteneur : elles tiennent même si le PC ou "
         "le réseau tombe.",
     ]),
-    ("capture", ["07_reel_piloter*.png"],
+    ("capture", ["v2_07_reel_piloter.png"],
      "L'onglet Piloter : joysticks, postures, gestes, et l'aperçu 3D du G1", 16.0),
 ]
