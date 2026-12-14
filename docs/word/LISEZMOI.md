@@ -146,7 +146,7 @@ et `~/robot-g1-donnees/vague6/captures/`) :
 ~/robot-g1-donnees/vague5/documents/fiches/rendu/rendre.sh
 ```
 
-## Rapport technique (12/12/2026, mis à jour le 13/12/2026)
+## Rapport technique (12/12/2026, mis à jour les 13 et 14/12/2026)
 
 `Atelier_G1_rapport_technique.docx` : rapport technique du logiciel pour le rapport de projet (52 pages,
 52 figures) : technologies, services d'Unitree, scan 3D, placement des points, Gazebo, Nav2, pont et
@@ -161,5 +161,7 @@ surveillés par Nav2, « Annuler », vue incohérente, fenêtre « Réglages du 
 revues et corrections (section 13.2). Les captures sont dans `~/robot-g1-donnees/rapport_technique/captures/`
 (fichiers `v2_…`), hors du dépôt comme avant ; les scripts qui les reprennent, dans un Atelier à part
 (port 8170, domaine ROS 170), sont dans `~/robot-g1-donnees/rapport_technique/v2/scripts/` (`env.sh`,
-`captures_a.py`, `captures_b.py`, `captures_c.py`). La section 13.2 dit « recette en cours » : à mettre à
-jour avec le résultat des 48 critères quand la recette de la vague 7 est finie.
+`captures_a.py`, `captures_b.py`, `captures_c.py`).
+
+Mise à jour du 14/12 : la section 13.2 donne le résultat de la recette de la vague 7 (48 critères sur 48,
+2 326 tests de l'Atelier réussis sur le code final, 31 défauts des revues et 5 de la recette corrigés).

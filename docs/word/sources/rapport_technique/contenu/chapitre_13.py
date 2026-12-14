@@ -24,27 +24,32 @@ BLOCS = [
         ],
     }),
     ("p", "À la fin de la vague 6 (10/11), les 42 critères de l'époque passaient tous. Les critères 43 à 48 "
-          "ont été ajoutés le 12/12 pour les mires, le recalage, la caméra de la tête et le mode course."),
+          "ont été ajoutés le 12/12 pour les mires, le recalage, la caméra de la tête et le mode course. Le 13/12, "
+          "la recette de la vague 7 a passé les 48 critères."),
 
-    ("h2", "Les revues et les corrections du 13/12"),
+    ("h2", "Les revues, les corrections et la recette du 13/12"),
     ("p", "Avant la recette, deux relectures indépendantes ont cherché les défauts des mires et du recalage : "
           "l'une sur l'interface, l'autre sur le code et la sécurité. Elles en ont trouvé 31 (17 et 14), dont "
           "un bloquant : quand la correction du repérage échouait pendant un recalage, le robot perdait son "
           "repérage et restait au point. Tous sont corrigés, chacun avec un test qui l'empêche de revenir."),
+    ("p", "La recette a ensuite tout rejoué : les suites de tests, puis les 48 critères de bout en bout (3 heures "
+          "environ). Elle a encore trouvé cinq défauts, corrigés à la cause avec un test chacun. Le dernier : le "
+          "relais du repérage et le guide se fermaient parfois avec une erreur quand on les arrêtait, sans effet "
+          "sur la marche du robot."),
     ("table", {
-        "legende": "L'état des tests après les corrections (13/12)",
+        "legende": "L'état des tests à la fin de la recette",
         "entetes": ["Tests", "Résultat"],
         "largeurs": [5.2, 11.4],
         "taille": 9.5,
         "premiere_col_gras": True,
         "lignes": [
-            ["Tests de l'Atelier", "à 11 h : 2 322 réussis, 0 échec ; 3 sautés, qui demandent les scans réels"],
-            ["Paquets ROS 2", "952 tests dans les 7 paquets du projet (cas multiples et contrôles de style "
+            ["Tests de l'Atelier", "2 326 réussis, 0 échec ; 3 sautés, qui demandent les scans réels (rejoués sur "
+             "le code final le 14/12)"],
+            ["Paquets ROS 2", "948 réussis dans les 7 paquets du projet (cas multiples et contrôles de style "
              "compris), 0 échec ; 10 sautés"],
             ["Conteneur du Jetson", "79 réussis, 0 échec ; 1 sauté"],
-            ["Critères rejoués", "16, 18, 20 et 43 à 48 (ARRÊT, navigation, mires, recalage, mode course) : "
-             "tous passent"],
-            ["Recette complète", "les 48 critères d'affilée : en cours à la date de ce rapport"],
+            ["Critères de bout en bout", "48 réussis sur 48"],
+            ["Défauts trouvés", "31 par les revues et 5 par la recette : tous corrigés, chacun avec son test"],
         ],
     }),
 
@@ -82,10 +87,9 @@ BLOCS = [
 
     ("h2", "La suite"),
     ("num", [
-        "Avant la prochaine séance : refaire l'image du conteneur et l'envoyer au Jetson (`g1-jetson "
-        "construire`, puis `g1-jetson envoyer`), pour que le robot ait les corrections du 13/12.",
-        "Sur le robot : repérage, premier trajet autonome, mesure des seuils en mode course.",
-        "Sur le robot : imprimer et poser les mires, mesurer la précision du recalage, régler sa tolérance.",
+        "Avant la séance : envoyer au Jetson l'image du conteneur refaite le 13/12 (`g1-jetson envoyer`).",
+        "Sur le robot, en suivant `docs/tutoriel-seance-3.md` : sécurité du pont, repérage, premier trajet "
+        "autonome, seuils en mode course ; puis poser les mires et mesurer la précision du recalage.",
         "Programmer le mode patrouille (section 11.5).",
         "Démonstration finale du 18/12 : accueil d'un visiteur par la borne, visite accompagnée, retour.",
     ]),
