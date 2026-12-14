@@ -1564,3 +1564,46 @@ Travail de l'agent Passants, coupé par la limite d'utilisation juste avant la f
 - **Reste** : la séance 3 elle-même. Avant : remettre le pilote NVIDIA (il faut `sudo`), la répétition de la veille
   (`tests_e2e/tout.sh 16 19 20 36 45 46 47 48`), placer et imprimer les trois mires (section 1.4 du tutoriel). Le
   document du logiciel (82 pages) décrit encore les vagues 5 et 6.
+
+## 14/12/2026, séance 3 : premiers trajets autonomes, et le robot ne voyait pas les obstacles (corrigé)
+
+- **Fait sur le vrai robot** (lieu « Séance robot », marche normale 501, 0,2 m/s) : repérage, puis les premiers
+  trajets autonomes : accueil → « Essai à 2,5 m » en 17 s, → « 1 », une partie du chemin vers « 2 », retour.
+  Relevés : `~/robot-g1-donnees/seance3/mesures.md` (journal du conteneur et boîte noire des séances
+  `2026-12-14_13h27` et `2026-12-14_14h17`).
+- **Ce que la séance a appris** :
+  - la carte du 27/10 avait six petites taches (4 à 9 cases) sur la ligne de marche : « Starting point in lethal
+    space », aucun départ. Carte nettoyée à la main (43 cases), appliquée par l'utilisateur ;
+  - **en mode course (802), un ordre de 0,2 m/s ne fait pas marcher le robot** : 100 ordres 7105 acceptés (code 0),
+    1 cm de déplacement. Après une danse ou un geste (mode 550), le robot revient en course, pas en marche normale ;
+  - le retour à l'accueil s'est arrêté à 41 cm du point, guide resté 5 min en « retour » (ni arrivé ni échec) ; au
+    point « 1 », 30 s de rotation sur place ; 2974 « Control loop missed its desired rate of 20 Hz » (MPPI trop
+    lent sur le Jetson) ; après un nouveau « Repérer » pendant un trajet, le planificateur boucle sur une pose
+    périmée (315 erreurs d'extrapolation TF). **Pas encore corrigés.**
+- **Défaut de sécurité trouvé par l'utilisateur** : il s'est mis devant le robot, qui ne s'est pas arrêté. Cause :
+  le relais donnait à Nav2 `/unitree/slam_relocation/points`, qui sur le vrai G1 n'a que **300 points par mesure**
+  (points caractéristiques du SLAM), aucun à moins de 0,9 m, ceux de devant au sol. Les cartes de coût et le
+  Collision Monitor ne voyaient donc presque rien (0 message « Robot to stop » de toute la séance). Ce point était
+  dans la liste « à vérifier sur le robot » (section 10.9 du plan, point 15) et ne l'avait jamais été.
+- **Correction** (`ws/src/g1_nav`) : sur le vrai robot, le relais `odom_vers_tf` lit maintenant le LiDAR brut,
+  `/utlidar/cloud_livox_mid360` (10 Hz, 20 000 points dont 3 500 valides, repère `livox_frame`).
+  - Le MID-360 est monté **à l'envers** dans la tête et incliné de 2,7° : `pose_capteur` = roulis 180°, tangage
+    0,047 rad (`POSE_CAPTEUR_ROBOT` de `navigation.launch.py`). Vérifié sur un échantillon pris sur le robot : sol
+    plat à 1,23 m sous le capteur ; 97 % des obstacles à moins de 15 cm d'un mur de la carte du lieu (24 % avec le
+    capteur retourné dans l'autre sens).
+  - `nuages.filtrer_capteur` : la tête du robot retirée (`rayon_corps` 0,25 m : ses points sont à moins de 0,20 m de
+    l'axe du capteur, et sans ce filtre ils rempliraient le cercle d'arrêt), portée 6 m, un point par cube de 5 cm
+    (3 500 → 1 900 points), et le sol qui paraît en hauteur quand la tête penche en marchant ramené au sol
+    (`pente_sol` 5,2 cm par mètre : il n'est plus un obstacle, mais sert encore à effacer).
+  - Le relais décrit le premier nuage reçu dans le journal, prévient si le nuage est pauvre (moins de 1 000 points)
+    et **alerte s'il ne reçoit aucun nuage depuis 5 s** (« le robot ne voit pas les obstacles »).
+  - `nuage:=` garde la main (un autre sujet est lu comme avant) ; la répétition ne change pas (le faux service
+    donne un nuage complet dans le repère de la carte).
+- **Tests** : `test_nuage_capteur.py` (14 tests sur une vraie mesure du robot, `test/donnees/` : sol plat, tête
+  retirée, cercle d'arrêt vide quand la voie est libre, une personne à 0,3, 0,35, 0,5 et 0,9 m reste dans le nuage),
+  3 tests du lancement ; `ws/src/g1_nav/test` : 336 réussis, 4 sautés. Le relais lancé pour de bon sur le PC avec
+  la mesure du robot : 1 800 à 1 900 points publiés, 108 points sur une personne à 0,5 m.
+- **PAS ENCORE VÉRIFIÉ SUR LE ROBOT** : image à envoyer (`g1-jetson envoyer`), puis, robot arrêté et repéré,
+  `g1-jetson journal | grep nuage` (attendu : « nuage du LiDAR reçu … 3 5xx points ») ; puis une personne immobile à
+  2 m devant le robot en marche lente : ralentissement à 1 m, arrêt à 40 cm ; télécommande en main. À surveiller :
+  les bras du robot en marche (faux arrêts ?) et la charge du Jetson.

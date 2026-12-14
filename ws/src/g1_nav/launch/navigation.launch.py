@@ -63,10 +63,37 @@ LOCALISATIONS = ('simu', 'unitree', 'amcl', 'externe')
 # LiDAR du robot dans base_link (x, y, z), comme le robot proxy de g1_sim. Sur le vrai G1 : à
 # vérifier (montage du MID-360, section 10.9 du plan)
 POSE_LIDAR = (-0.004, 0.0, 1.245)
-# Nuage pour amcl, selon le cas (le nuage d'Unitree est dans le repère de sa carte, sans
-# relocalisation il ne se place pas) : répétition, le LiDAR du robot proxy ; robot, à déterminer
+# Nuage donné au relais, donc à Nav2 (/points : cartes de coût, Collision Monitor, personnes).
+# Répétition : le nuage du faux service de cartographie, dans le repère de la carte d'Unitree.
+NUAGE_REPETITION = '/unitree/slam_relocation/points'
+# Vrai robot (mesuré le 14/12/2026, séance 3) : le LiDAR brut, 10 Hz, 20 000 points dont 3 500
+# valides, repère livox_frame. /unitree/slam_relocation/points n'y a que 300 points
+# caractéristiques par mesure, aucun à moins de 0,9 m : avec lui le robot ne voyait pas une
+# personne devant lui, et la surveillance des obstacles ne se déclenchait jamais.
+NUAGE_ROBOT = '/utlidar/cloud_livox_mid360'
+# Le MID-360 est monté à l'envers dans la tête (roulis 180°) et incliné de 2,7° : avec cette
+# pose, le sol de l'échantillon est plat à 1,23 m sous le capteur et 97 % des obstacles tombent
+# à moins de 15 cm d'un mur de la carte du lieu.
+POSE_CAPTEUR_ROBOT = [0.0, 0.0, 0.0, math.pi, 0.047, 0.0]
+# Filtres du relais (nuages.filtrer_capteur) : la tête du robot (ses points sont à moins de
+# 0,20 m de l'axe du capteur), la portée, un point par cube de 5 cm, et le sol qui paraît en
+# hauteur quand la tête penche en marchant (3° : 5,2 cm par mètre).
+FILTRE_NUAGE_ROBOT = {'rayon_corps': 0.25, 'portee_nuage': 6.0, 'pas_nuage': 0.05,
+                      'pente_sol': 0.052}
+# Nuage pour amcl : répétition, le LiDAR du robot proxy ; robot, le LiDAR brut
 NUAGE_AMCL_REPETITION = '/g1_jumeau/points'
-NUAGE_AMCL_ROBOT = '/unitree/slam_relocation/points'
+NUAGE_AMCL_ROBOT = NUAGE_ROBOT
+
+
+def reglages_nuage(simu, nuage, repetition):
+    """Paramètres du relais pour la source du nuage : sujet, repère et filtres."""
+    source = nuage or (repetition if simu else NUAGE_ROBOT)
+    if source == NUAGE_ROBOT and not simu:
+        return dict(nuage=source, points_repere='capteur', pose_capteur=POSE_CAPTEUR_ROBOT,
+                    **FILTRE_NUAGE_ROBOT)
+    return dict(nuage=source)
+
+
 # Vague 5 (section 12.6 du plan) : tolérance de cap du guide au point principal, avec le pont.
 # Le pont ne fait pas tourner le robot sous 0,3 rad/s (vitesse_min_rot) : une rotation (Spin de
 # Nav2 à 10 Hz, puis velocity_smoother à 20 Hz, puis le pont) finit à 0,3 rad/s au moins et
@@ -234,7 +261,7 @@ def noeuds_localisation(localisation, simu, dossier, etage, partage_g1_nav, nuag
               'repere_unitree': repere, 'use_sim_time': simu}
     if localisation == 'unitree':
         carte = carte_pour_reperage(dossier, repetition=simu)
-        relais.update(carte=carte or '', nuage=nuage or '/unitree/slam_relocation/points')
+        relais.update(carte=carte or '', **reglages_nuage(simu, nuage, NUAGE_REPETITION))
         if not carte:
             actions.append(LogInfo(msg='g1_nav : ce lieu n\'a pas de carte_unitree (scan du '
                                        'robot) : « Repérer le robot » échouera. Faites d\'abord '
@@ -244,12 +271,8 @@ def noeuds_localisation(localisation, simu, dossier, etage, partage_g1_nav, nuag
                                    f'{carte or "aucune"}, repère d\'Unitree ({repere[0]:g} ; '
                                    f'{repere[1]:g} ; {repere[2]:g})'))
     else:
-        source = nuage or (NUAGE_AMCL_REPETITION if simu else NUAGE_AMCL_ROBOT)
-        relais.update(nuage=source, points_repere='capteur' if simu or nuage else 'auto')
-        if not simu and not nuage:
-            actions.append(LogInfo(msg='g1_nav : amcl sur le vrai robot : la source du nuage est '
-                                       'à déterminer (section 10.9 du plan) ; donnez-la avec '
-                                       'nuage:='))
+        relais.update(points_repere='capteur')
+        relais.update(**reglages_nuage(simu, nuage, NUAGE_AMCL_REPETITION))
     actions.append(Node(package='g1_nav', executable='odom_vers_tf', name='odom_vers_tf',
                         output='screen', parameters=[relais]))
     if not simu:
@@ -643,8 +666,9 @@ def generate_launch_description():
                         'sauf en localisation simu.'),
         DeclareLaunchArgument(
             'nuage', default_value='',
-            description='Sujet du nuage donné au relais (vide : /unitree/slam_relocation/points ; '
-                        'amcl en répétition : /g1_jumeau/points).'),
+            description='Sujet du nuage donné au relais (vide : sur le robot, le LiDAR brut '
+                        '/utlidar/cloud_livox_mid360 ; en répétition, '
+                        '/unitree/slam_relocation/points, ou /g1_jumeau/points avec amcl).'),
         DeclareLaunchArgument(
             'personnes', default_value='true', choices=['true', 'false'],
             description='Détecteur de personnes au LiDAR (/personnes/lidar), pour que le guide '

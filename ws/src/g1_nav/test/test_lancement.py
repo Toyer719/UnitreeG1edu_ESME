@@ -233,6 +233,51 @@ def test_robot_unitree(lancement, dossier):
     assert any('pas de carte_unitree' in m for m in messages)
 
 
+def test_robot_le_nuage_est_le_lidar_brut(lancement, dossier):
+    """
+    Sur le vrai robot, le relais lit le LiDAR brut, monté à l'envers, avec ses filtres.
+
+    Séance 3 (14/12/2026) : /unitree/slam_relocation/points n'a que 300 points par mesure et le
+    robot ne voyait pas une personne devant lui.
+    """
+    for localisation in ('unitree', 'amcl'):
+        relais = parametres(noeuds(actions(lancement, dossier, simu='false',
+                                           localisation=localisation))['odom_vers_tf'])
+        assert texte(relais['nuage']) == '/utlidar/cloud_livox_mid360'
+        assert texte(relais['points_repere']) == 'capteur'
+        pose = [float(v) for v in relais['pose_capteur']]
+        assert pose[:3] == [0.0, 0.0, 0.0] and pose[5] == 0.0
+        assert pose[3] == pytest.approx(3.14159, abs=1e-4)          # à l'envers : roulis 180°
+        assert 0.03 < pose[4] < 0.06                                 # incliné de 2,7°
+        assert float(relais['rayon_corps']) == 0.25                  # la tête du robot
+        assert 0.2 <= float(relais['rayon_corps']) < 0.4             # sous le cercle d'arrêt
+        assert float(relais['portee_nuage']) >= 5.0                  # obstacle_max_range de Nav2
+        assert 0.0 < float(relais['pas_nuage']) <= 0.05              # cases de 5 cm des cartes
+        assert float(relais['pente_sol']) > 0.0
+
+
+def test_robot_nuage_donne_a_la_main(lancement, dossier):
+    """nuage:= garde la main : un autre sujet est lu tel quel (repère deviné), sans filtre."""
+    relais = parametres(noeuds(actions(lancement, dossier, simu='false',
+                                       nuage='/unitree/slam_relocation/points'))['odom_vers_tf'])
+    assert texte(relais['nuage']) == '/unitree/slam_relocation/points'
+    for cle in ('points_repere', 'pose_capteur', 'rayon_corps', 'portee_nuage', 'pente_sol'):
+        assert cle not in relais
+    # le LiDAR brut donné à la main : mêmes réglages que par défaut
+    relais = parametres(noeuds(actions(lancement, dossier, simu='false',
+                                       nuage='/utlidar/cloud_livox_mid360'))['odom_vers_tf'])
+    assert texte(relais['points_repere']) == 'capteur' and 'pose_capteur' in relais
+
+
+def test_repetition_le_nuage_ne_change_pas(lancement, dossier):
+    """En répétition, le faux service donne un nuage complet dans le repère de la carte."""
+    relais = parametres(noeuds(actions(lancement, dossier, simu='true',
+                                       localisation='unitree'))['odom_vers_tf'])
+    assert texte(relais['nuage']) == '/unitree/slam_relocation/points'
+    for cle in ('points_repere', 'pose_capteur', 'rayon_corps'):
+        assert cle not in relais
+
+
 def test_amcl_en_repetition(lancement, dossier):
     n = noeuds(actions(lancement, dossier, simu='true', localisation='amcl'))
     assert {'odom_vers_tf', 'nuage_vers_scan', 'amcl', 'lifecycle_manager_localisation',

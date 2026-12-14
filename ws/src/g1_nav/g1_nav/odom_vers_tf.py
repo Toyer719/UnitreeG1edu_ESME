@@ -5,7 +5,12 @@ Il fait le lien entre ce que publie le G1 (ou le faux G1 de la répétition) et 
 
   entrées  /state_estimator/odom_pelvis   odométrie locale du robot (paramètre odometrie)
            /unitree/slam_relocation/odom  relocalisation d'Unitree, après 1804 (relocalisation)
-           /unitree/slam_relocation/points  nuage d'Unitree, dans le repère de sa carte (nuage)
+           /unitree/slam_relocation/points  nuage d'Unitree, dans le repère de sa carte (nuage) :
+                                          en répétition. Sur le vrai G1 il n'a que 300 points par
+                                          mesure (mesuré le 14/12/2026) : le lancement donne alors
+                                          /utlidar/cloud_livox_mid360, le LiDAR brut, dans le
+                                          repère du capteur (pose_capteur, filtres rayon_corps,
+                                          portee_nuage, pas_nuage, pente_sol)
            /reperage/demander             demande de repérage (JSON, schéma demande_reperage)
            /api/slam_operate/response     réponses du service slam_operate
   sorties  TF odom → base_link et /odom   odométrie locale ramenée au sol
@@ -49,6 +54,11 @@ REPERES_CARTE = ('map', 'odom', 'world', 'camera_init')
 FREQUENCE_TF_HZ = 20.0
 FREQUENCE_ETAT_HZ = 5.0
 FREQUENCE_NUAGE_MAX_HZ = 10.0
+# Sous ce nombre de points par mesure, le nuage ne suffit pas pour voir les obstacles (le nuage
+# de la relocalisation d'Unitree en a 300 ; le LiDAR brut, 3 500 valides sur 20 000)
+NUAGE_PAUVRE = 1000
+# Sans nuage depuis ce délai : alerte dans le journal
+NUAGE_MUET_S = 5.0
 FREQUENCE_AMCL_HZ = 4.0          # mises à jour d'AMCL sans mouvement, pendant le repérage
 # base_link → lidar du robot proxy (model.sdf de g1_proxy), si /tf_static ne le donne pas
 POSE_LIDAR_DEFAUT = [-0.004, 0.0, 1.245]
@@ -110,6 +120,11 @@ class OdomVersTf(Node):
         self.points_repere = p('points_repere', 'auto').value
         pose_suivi = [float(v) for v in p('pose_suivi', [0.0, 0.0, 0.0]).value]
         pose_capteur = [float(v) for v in p('pose_capteur', [0.0] * 6).value]
+        # Nuage brut du LiDAR (repère du capteur) : ce que nuages.filtrer_capteur en retire
+        self.filtre_capteur = {'rayon_corps': float(p('rayon_corps', 0.0).value),
+                               'portee': float(p('portee_nuage', 0.0).value),
+                               'pas': float(p('pas_nuage', 0.0).value),
+                               'pente_sol': float(p('pente_sol', 0.0).value)}
         self.z_carte_unitree = float(p('z_carte_unitree', 0.0).value)
         self.pose_lidar = [float(v) for v in p('pose_lidar', POSE_LIDAR_DEFAUT).value]
         self.repere_carte = p('repere_carte', 'map').value
@@ -135,6 +150,11 @@ class OdomVersTf(Node):
         self.lidar_par_tf = False
         self.repere_reloc = 'map'
         self._dernier_nuage = 0.0
+        self.sujet_nuage = sujet_nuage
+        self._nuage_vu = None               # heure (monotone) du dernier nuage reçu
+        self._nuage_annonce = False         # le premier nuage a été décrit dans le journal
+        self._nuage_muet = False            # l'alerte « plus de nuage » est en cours
+        self._debut = time.monotonic()
         self._derniere_odom = None          # (pose au sol, msg) de la dernière odométrie locale
         self._stamps = {}                   # dernier horodatage envoyé, par transformation
         self._publie_changements = -1
@@ -185,8 +205,26 @@ class OdomVersTf(Node):
             f'relais prêt : localisation {self.localisation}, odométrie {sujet_odom}, '
             + (f'relocalisation {sujet_reloc}, carte {carte or "aucune"}, '
                if self.localisation == 'unitree' else '')
-            + f'nuage {sujet_nuage} → /points, repère d\'Unitree ({repere[0]:g} ; {repere[1]:g} ; '
-              f'{repere[2]:g}). En attente de « Repérer le robot » (/reperage/demander).')
+            + f'nuage {sujet_nuage} → /points ({self._texte_nuage(pose_capteur)}), repère '
+              f'd\'Unitree ({repere[0]:g} ; {repere[1]:g} ; {repere[2]:g}). En attente de '
+              '« Repérer le robot » (/reperage/demander).')
+
+    def _texte_nuage(self, pose_capteur):
+        """Ce que le relais fait du nuage, pour le journal."""
+        if self.points_repere == 'carte':
+            return 'repère de la carte d\'Unitree'
+        f = self.filtre_capteur
+        filtres = [f'corps {f["rayon_corps"]:g} m' if f['rayon_corps'] > 0 else '',
+                   f'portée {f["portee"]:g} m' if f['portee'] > 0 else '',
+                   f'un point par {f["pas"] * 100:g} cm' if f['pas'] > 0 else '',
+                   f'sol {f["pente_sol"] * 100:g} cm par m' if f['pente_sol'] > 0 else '']
+        filtres = ', '.join(x for x in filtres if x)
+        roulis, tangage, lacet = (math.degrees(v) for v in pose_capteur[3:])
+        capteur = (f'repère du capteur, roulis {roulis:.0f}°, tangage {tangage:.1f}°, lacet '
+                   f'{lacet:.0f}°' + (f' ; filtres : {filtres}' if filtres else ''))
+        if self.points_repere == 'capteur':
+            return capteur
+        return f'repère deviné ; sinon {capteur}'
 
     # ------------------------------------------------------------ horodatage
 
@@ -307,6 +345,37 @@ class OdomVersTf(Node):
                                            f'{tr.z:.3f})')
                 self.lidar_par_tf = True
 
+    def _annoncer_nuage(self, msg, bruts, points, dans_la_carte):
+        """Premier nuage publié : ce que le robot voit (une ligne dans le journal)."""
+        if self._nuage_annonce:
+            return
+        self._nuage_annonce = True
+        hauteur = float(self.m_base_lidar[2, 3])
+        hauts = int((points[:, 2] + hauteur > 0.15).sum()) if len(points) else 0
+        lu = 'carte d\'Unitree' if dans_la_carte else 'capteur'
+        self.get_logger().info(
+            f'nuage du LiDAR reçu ({self.sujet_nuage}, repère « {msg.header.frame_id} », lu '
+            f'comme : {lu}) : {bruts} points, {len(points)} donnés à la navigation, dont '
+            f'{hauts} à plus de 15 cm du sol')
+        if bruts < NUAGE_PAUVRE:
+            self.get_logger().warning(
+                f'nuage pauvre ({bruts} points par mesure, moins de {NUAGE_PAUVRE}) : le robot '
+                'voit mal les obstacles. Sur le vrai G1, le nuage complet est '
+                '/utlidar/cloud_livox_mid360 (argument nuage:= du lancement).')
+
+    def _surveiller_nuage(self):
+        """Alerte quand le nuage du LiDAR n'arrive pas, ou plus : le robot ne voit plus rien."""
+        maintenant = time.monotonic()
+        depuis = maintenant - (self._nuage_vu if self._nuage_vu is not None else self._debut)
+        if depuis > NUAGE_MUET_S and not self._nuage_muet:
+            self._nuage_muet = True
+            self.get_logger().error(
+                f'aucun nuage du LiDAR sur {self.sujet_nuage} depuis {depuis:.0f} s : le robot '
+                'ne voit pas les obstacles (service lidar_driver du robot arrêté ?)')
+        elif depuis <= NUAGE_MUET_S and self._nuage_muet:
+            self._nuage_muet = False
+            self.get_logger().info(f'le nuage du LiDAR arrive de nouveau sur {self.sujet_nuage}')
+
     def _sur_nuage(self, msg):
         maintenant = time.monotonic()
         if maintenant - self._dernier_nuage < 1.0 / FREQUENCE_NUAGE_MAX_HZ - 0.005:
@@ -318,6 +387,8 @@ class OdomVersTf(Node):
             points = nuages.lire_xyz(msg)
         except ValueError:
             return
+        self._nuage_vu = maintenant
+        bruts = len(points)
         if dans_la_carte:
             correction = self.reperage.map_odom()
             if correction is None or self._derniere_odom is None:
@@ -328,6 +399,10 @@ class OdomVersTf(Node):
             points = nuages.appliquer(nuages.inverser(m_carte_lidar) @ m_carte_unitree, points)
         else:
             points = nuages.appliquer(self.m_capteur, points)
+            if any(v > 0 for v in self.filtre_capteur.values()):
+                points = nuages.filtrer_capteur(points, float(self.m_base_lidar[2, 3]),
+                                                **self.filtre_capteur)
+        self._annoncer_nuage(msg, bruts, points, dans_la_carte)
         self._dernier_nuage = maintenant
         self.pub_points.publish(nuages.creer_nuage(points, self.repere_lidar,
                                                    self._heure(msg.header.stamp)))
@@ -343,6 +418,7 @@ class OdomVersTf(Node):
 
     def _sur_minuterie(self):
         self.reperage.pas()
+        self._surveiller_nuage()
         correction = self.reperage.map_odom()
         if correction is not None:
             stamp = self._heure(None, 'map_odom')
