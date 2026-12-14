@@ -135,6 +135,9 @@ def test_config_sans_robot(client):
     # vague 5 (section 12.6) : vitesse minimale et modes de marche, rien de refusé
     assert c["vitesse_max_refusee"] is None and c["vitesses_min"] == {"lin": 0.2, "rot": 0.3}
     assert c["modes_marche"] == [500, 501, 801]
+    # vague 7 (section 14.6) : la course pour naviguer, pas pour danser
+    assert c["modes_course"] == [802] and c["modes_navigation"] == [500, 501, 801, 802]
+    assert c["message_danse_en_course"] == D.MESSAGE_DANSE_EN_COURSE
 
 
 def test_config_vitesse_max_sous_0_2_refusee(client, monkeypatch):
@@ -225,6 +228,29 @@ def test_danses_lues_et_interdites(client, noeud):
     assert client.post("/api/pilotage/geste", json={"action": 26}).status_code == 409
     r = client.post("/api/pilotage/arret")
     assert r.status_code == 200 and r.json()["danse"] is True
+
+
+def test_danse_et_choregraphie_refusees_en_course(client, noeud):
+    """Vague 7 (section 14.6) : faux G1 en course (802), le relais rend le refus du nœud (409)."""
+    prendre(client)
+    assert client.get("/api/pilotage/danses?lire=1").status_code == 200
+    noeud.robot.changer_mode(802)                    # la télécommande simulée
+    time.sleep(1.2)                                  # lecture du mode : 802
+    avant = len(noeud.recues)
+    for corps in ({"id": 604}, {"id": 604, "zone_libre": True}):
+        r = client.post("/api/pilotage/danse", json=corps)
+        assert r.status_code == 409 and r.json()["detail"] == D.MESSAGE_DANSE_EN_COURSE, r.json()
+    r = client.post("/api/pilotage/choregraphies/exemple_kpop/jouer", json={"zone_libre": True})
+    assert r.status_code == 409 and r.json()["detail"] == D.MESSAGE_DANSE_EN_COURSE, r.json()
+    assert not [s for _, s in noeud.recues[avant:] if s.api_id not in (7001,)]
+    assert noeud.robot.danses_jouees == [] and noeud.robot.fsm == 802
+    # en marche normale (télécommande), la danse part
+    noeud.robot.changer_mode(501)
+    time.sleep(1.2)
+    r = client.post("/api/pilotage/danse", json={"id": 604, "zone_libre": True})
+    assert r.status_code == 200, r.json()
+    assert noeud.robot.danses_jouees == [604]
+    client.post("/api/pilotage/arret")
 
 
 def test_choregraphies_lire_verifier_ecrire_jouer(client, noeud):

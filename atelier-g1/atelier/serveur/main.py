@@ -5,7 +5,8 @@
   /api/...     API REST en JSON (contrat 4.4 du plan), voir atelier/serveur/routes/
   /ws/etat     WebSocket, environ 10 messages par seconde : {robot, guide, pietons, processus,
                mode, reperage, pont} ; vague 4 (section 11) : evenements, maitre, personnes, visiteurs ;
-               vague 5 (section 12.4) : arret ; vague 6 (section 13) : seance, demo, voix
+               vague 5 (section 12.4) : arret ; vague 6 (section 13) : seance, demo, voix ;
+               vague 7 (section 14) : recalage
   /borne       vague 6 (section 13.5) : la page de la borne visiteur (tablette ou téléphone du même réseau)
   /            l'interface web (atelier/web), servie telle quelle
 
@@ -65,6 +66,8 @@ from .routes import equipe, guide, passants, pilotage, principal
 from .routes import arret, camera, liaison, nuage
 # vague 6 (section 13 du plan) : diagnostic, boîte noire, borne et démo, voix (un fichier par agent)
 from .routes import borne, demo, diagnostic, seance, voix
+# vague 7 (section 14) : mires ArUco des points, recalage, réglages du robot dans le lieu
+from .routes import mires, recalage, reglages_robot
 
 DOSSIER_WEB = Path(__file__).resolve().parent.parent / "web"
 PERIODE_DIRECT = 0.1      # s entre deux messages du WebSocket (10 par seconde)
@@ -381,7 +384,8 @@ def creer_app(ros=None):
         return reponse
 
     for module in (lieux, monde, plan, simulation, scan, robot, principal, passants, guide, pilotage, equipe,
-                   arret, liaison, nuage, camera, diagnostic, seance, borne, demo, voix):
+                   arret, liaison, nuage, camera, diagnostic, seance, borne, demo, voix, mires, recalage,
+                   reglages_robot):
         app.include_router(module.routeur)
     # vague 6 (section 13) : la garde de la borne, la garde des origines (corrections), puis le journal des actions
     # autour de tout (une demande refusée par une garde est notée aussi)

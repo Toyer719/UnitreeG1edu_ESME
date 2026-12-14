@@ -12,6 +12,11 @@
 // (robot.verifier, seance.*) vont à executer(nom, valeur, outils) de js/coque/diagnostic.js ou seance.js ; la barre
 // d'outils a deux zones pour ces modules ([data-role=zone-diagnostic], [data-role=zone-seance]) ; à chaque
 // ouverture de l'espace, seance.js reçoit surEspace(outils) (la séance s'ouvre seule en Réel).
+//
+// Vague 7 (section 14.7 du plan) : deux modules de plus pour les commandes du ruban qui ont un « module » :
+// recalage (simulation.recaler, navigation.recaler : js/coque/recalage.js) et reglages_robot (Réglages du robot :
+// js/coque/reglages_robot.js) ; la barre d'état a une zone pour le petit état du recalage
+// ([data-role=zone-recalage], monterRecalage).
 
 import { api, urlEtage, urlLieu } from '../api.js';
 import { choisirEtage, choisirLieu, contexte, ecouter } from '../contexte.js';
@@ -26,12 +31,16 @@ import { decisionEchap, etatMouvement, monterArret } from './arret.js';
 import { construireBarreEtat } from './barre_etat.js';
 import { demanderConfirmation, demanderSaisie, fenetreOuverte } from './confirmation.js';
 import { icone } from './icones.js';
+import { contenuAPropos, TEXTE_A_PROPOS } from './marque.js';
 import { construireEntete, ouvrirPanneau } from './panneau.js';
 import { commande as commandeParId, commandesDe, construireRuban, ONGLETS_RUBAN } from './ruban.js';
 import { construireVue } from './vue.js';
 // vague 6 (section 13.7) : modules du diagnostic (agent Diagnostic) et de la boîte noire (agent Boîte noire)
 import { executer as executerDiagnostic, monterDiagnosticBarre } from './diagnostic.js';
 import { executer as executerSeance, monterSeanceBarre, surEspace as seanceSurEspace } from './seance.js';
+// vague 7 (section 14.7) : le recalage sur les mires et les réglages du robot
+import { executer as executerRecalage, monterRecalage } from './recalage.js';
+import { executer as executerReglagesRobot } from './reglages_robot.js';
 
 export const MODES = ['simu', 'reel', 'repetition'];
 
@@ -39,7 +48,7 @@ export const MODES = ['simu', 'reel', 'repetition'];
 export const CLES_MEMOIRE = {
   mode: 'atelier.mode',                 // simu | reel
   repetition: 'atelier.repetition',     // 1 : Réel sans robot (faux G1) ; 0 sinon
-  theme: 'atelier.theme',               // sombre | clair
+  theme: 'atelier.theme',               // clair (par défaut) | sombre
   lieu: 'atelier.lieu',
   etage: 'atelier.etage',
   onglet: 'atelier.onglet.',            // + simu | reel : dernier onglet du ruban
@@ -77,8 +86,12 @@ const ECRANS = {
 const MODULES_COQUE = {
   diagnostic: { fichier: 'diagnostic.js', titre: 'Vérifier le robot' },
   seance: { fichier: 'seance.js', titre: 'Séance' },
+  // vague 7 (section 14.7)
+  recalage: { fichier: 'recalage.js', titre: 'Recalage' },
+  reglages_robot: { fichier: 'reglages_robot.js', titre: 'Réglages du robot' },
 };
-const EXECUTANTS = { diagnostic: executerDiagnostic, seance: executerSeance };
+const EXECUTANTS = { diagnostic: executerDiagnostic, seance: executerSeance, recalage: executerRecalage,
+  reglages_robot: executerReglagesRobot };
 // Écran ouvert par chaque onglet du ruban, quand on clique sur l'onglet lui-même
 const ECRAN_DE_L_ONGLET = {
   dessiner: { ecran: 'monde', commande: 'choisir' }, placer: { ecran: 'salles' }, simuler: { ecran: 'simulation' },
@@ -87,8 +100,8 @@ const ECRAN_DE_L_ONGLET = {
 };
 // Commandes qui sont des actions ponctuelles (pas un outil qui reste enfoncé)
 const ACTIONS = ['lancer', 'arreter', 'y-aller', 'reperer', 'bloquer', 'debloquer', 'main', 'postures', 'gestes',
-  'utiliser', 'scan', 'fin', 'refaire'];
-const NOMS_MODES = { simu: 'SIMULATION', reel: 'RÉEL', repetition: 'RÉPÉTITION' };
+  'utiliser', 'scan', 'fin', 'refaire', 'imprimer-mires'];
+const NOMS_MODES = { simu: 'Simulation', reel: 'Robot réel', repetition: 'Répétition' };
 const PERIODE_BARRE_MS = 400;
 const PERIODE_BATTERIE_MS = 5000;
 
@@ -165,11 +178,11 @@ function modeRuban() {
 // ---------------------------------------------------------------- thème
 
 export function lireTheme() {
-  return lire(CLES_MEMOIRE.theme) === 'clair' ? 'clair' : 'sombre';
+  return lire(CLES_MEMOIRE.theme) === 'sombre' ? 'sombre' : 'clair';
 }
 
 export function appliquerTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme === 'clair' ? 'clair' : 'sombre');
+  document.documentElement.setAttribute('data-theme', theme === 'sombre' ? 'sombre' : 'clair');
 }
 
 function basculerTheme() {
@@ -447,7 +460,7 @@ function construireEspace() {
   const arbre = el('aside', 'arbre');
   const enteteArbre = el('div', 'arbre-entete');
   enteteArbre.appendChild(el('span', 'arbre-titre', 'Le lieu'));
-  const boutonReplier = boutonIcone('replier-gauche', 'Replier l\'arbre (le bouton ▸ Le lieu le rouvre)', 'replier-arbre');
+  const boutonReplier = boutonIcone('replier-gauche', 'Replier l\'arbre (le bouton « Le lieu », au bord gauche de la vue, le rouvre)', 'replier-arbre');
   boutonReplier.classList.add('petit');
   boutonReplier.addEventListener('click', () => {
     if (ecranEtroit()) espace.classList.remove('tiroir-arbre');
@@ -483,6 +496,11 @@ function construireEspace() {
     defaire: defaire, refaire: refaire, enregistrer: enregistrer, panneau: panneau, corps: corps, arbre: contenuArbre,
     reglages: reglages, pastilleMode: pastilleMode };
   etat.barreEtat = construireBarreEtat(barreEtat);
+  // vague 7 (section 14.7) : le petit état du recalage, dans la barre d'état (js/coque/recalage.js)
+  const zoneRecalage = el('span', 'zone-barre zone-recalage');
+  zoneRecalage.setAttribute('data-role', 'zone-recalage');
+  const coordonnees = barreEtat.querySelector('[data-role=etat-coordonnees]');
+  barreEtat.insertBefore(zoneRecalage, coordonnees || null);
   brancherMessages((texte, genre, details, sortie) => etat.barreEtat.message(texte, genre, details, sortie));
   etat.arret = monterArret(zoneArret, { mode: modeCourant(), message: (t, g, d) => etat.barreEtat.message(t, g, d) });
   etat.vue = construireVue(vue, {
@@ -551,7 +569,7 @@ function construireEspace() {
     lireBatterie();
     etat.minuteries.push(setInterval(lireBatterie, PERIODE_BATTERIE_MS));
   }
-  monterModulesBarre(zoneSeance, zoneDiagnostic);
+  monterModulesBarre(zoneSeance, zoneDiagnostic, zoneRecalage);
 }
 
 // ---------------------------------------------------------------- vague 6 : modules de la coque (section 13.7)
@@ -560,16 +578,25 @@ function construireEspace() {
 export function outilsCoque() {
   return {
     mode: modeCourant(), repetition: etat.repetition, lieu: contexte.lieu, etage: contexte.etage, api: api,
+    // le nom affiché du lieu (celui de la barre d'outils), pour les fenêtres qui le citent
+    nomLieu: (contexte.infoLieu && contexte.infoLieu.nom) || null,
     message: (texte, genre, details) => {
       if (etat.barreEtat) etat.barreEtat.message(texte, genre, details);
     },
     confirmer: (texte, options) => demanderConfirmation(texte, options),
     ouvrirCommande: (id, valeur) => ouvrirCommande(id, valeur),
+    // vague 7, corrections : un module grise sa commande du ruban avec la raison (« Recaler maintenant ») ; la
+    // répétition lue au moment de l'appel (elle se change sans remonter les modules)
+    griser: (id, raison) => { if (etat.ruban && commandeParId(id)) etat.ruban.griser(id, raison || null); },
+    enRepetition: () => !!etat.repetition,
+    modeActuel: () => modeCourant(),
   };
 }
 
-function monterModulesBarre(zoneSeance, zoneDiagnostic) {
-  [[monterSeanceBarre, zoneSeance], [monterDiagnosticBarre, zoneDiagnostic]].forEach((d) => {
+function monterModulesBarre(zoneSeance, zoneDiagnostic, zoneRecalage) {
+  const modules = [[monterSeanceBarre, zoneSeance], [monterDiagnosticBarre, zoneDiagnostic],
+    [monterRecalage, zoneRecalage]];
+  modules.forEach((d) => {
     try {
       const module = d[0](d[1], outilsCoque());
       if (module) etat.modulesBarre.push(module);
@@ -669,6 +696,9 @@ function menuReglages(bouton) {
         + '- Ctrl+Z, Ctrl+Y : annuler, rétablir\n- Ctrl+S : enregistrer (même pendant une saisie)\n- F : tout voir (vue 3D)\n'
         + '- Ctrl+Page haut, Ctrl+Page bas : onglet précédent, suivant\n- Suppr : supprimer l\'élément choisi',
       { titre: 'Raccourcis clavier', ok: 'Compris', annuler: 'Fermer' });
+    });
+    item('À propos de l\'Atelier G1', 'info', () => {
+      demanderConfirmation(TEXTE_A_PROPOS, { titre: 'À propos', ok: 'Fermer', seul: true, entete: contenuAPropos() });
     });
     const r = bouton.getBoundingClientRect();
     etat.espace.racine.appendChild(menu);
@@ -1298,7 +1328,7 @@ async function preparerCarte3D() {
   const memoire = calquesMemorises();
   // en Simulation, le monde en volumes et la carte 2D au sol (I7) ; en Réel, le nuage (la carte 2D si l'étage n'en a pas)
   const defauts = { nuage: true, carte2d: modeRuban() === 'simu', monde: modeRuban() === 'simu', points: true, itineraires: true,
-    zones: true, robot: true, pietons: true, trajet: false };
+    zones: true, robot: true, pietons: true, trajet: false, mires: true };
   const calques = Object.assign({}, defauts, memoire);
   Object.keys(calques).forEach((nom) => {
     try {
@@ -1307,8 +1337,8 @@ async function preparerCarte3D() {
       // calque inconnu de ce module
     }
   });
-  etat.vue.calques(calques, modeRuban() === 'simu' ? ['carte2d', 'monde', 'points', 'itineraires', 'zones', 'robot', 'pietons']
-    : ['nuage', 'carte2d', 'points', 'itineraires', 'zones', 'robot', 'pietons', 'trajet']);
+  etat.vue.calques(calques, modeRuban() === 'simu' ? ['carte2d', 'monde', 'points', 'mires', 'itineraires', 'zones', 'robot', 'pietons']
+    : ['nuage', 'carte2d', 'points', 'mires', 'itineraires', 'zones', 'robot', 'pietons', 'trajet']);
   etat.vue.plafond(lire(CLE_PLAFOND) === '1');
   if (carte3dPrete()) chargerDonnees3D('tout');
   return c;
@@ -1393,6 +1423,23 @@ const TEXTES_PONT = {
   pilotage: ['ok', 'Piloté'], pas_en_marche: ['ko', 'Pas en marche'],
 };
 
+// La pastille du robot d'après /pont/etat : [genre, texte court, infobulle]. Quand le robot peut marcher, le texte
+// dit aussi son mode, « marche » ou « course » (décision C4 de la vague 7 : le mode ne se change qu'à la
+// télécommande, l'Atelier le montre) : « Robot prêt, course », « En course ».
+export function textePastilleRobot(p) {
+  const t = TEXTES_PONT[p.etat] || ['attente', 'Robot : ' + p.etat];
+  let texte = t[1];
+  const mode = p.mode_robot;
+  if (mode && mode.en_marche !== false && typeof mode.fsm === 'number') {
+    const course = mode.fsm === 802;
+    if (p.etat === 'pret') texte += course ? ', course' : ', marche';
+    else if (p.etat === 'en_mouvement' && course) texte = 'En course';
+  }
+  let titre = p.message || texte;
+  if (titre.indexOf(texte) < 0 && texte !== t[1]) titre = texte + ' : ' + titre;
+  return [t[0], texte, titre];
+}
+
 function recevoirDirect(d) {
   if (!etat.espace) return;
   const ros = d.ros || {};
@@ -1401,8 +1448,8 @@ function recevoirDirect(d) {
   if (etat.mode === 'reel') {
     const p = d.pont;
     if (p && !p.perime) {
-      const t = TEXTES_PONT[p.etat] || ['attente', 'Robot : ' + p.etat];
-      majPastille('robot', t[0], t[1], p.message || t[1]);
+      const t = textePastilleRobot(p);
+      majPastille('robot', t[0], t[1], t[2]);
     } else {
       majPastille('robot', 'inconnu', 'Robot', d.mode ? 'Pas encore de nouvelles du robot' : 'Ni robot ni répétition en cours');
     }

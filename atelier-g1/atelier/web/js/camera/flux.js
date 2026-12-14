@@ -187,7 +187,7 @@ export function creerVueCamera(conteneur, options) {
       etiquettes.push(r);
       ctx.fillStyle = couleur;
       ctx.fillRect(r.x, r.y, l, h);
-      ctx.fillStyle = lireJeton('--vue-fond', '#1e1e1e');
+      ctx.fillStyle = lireJeton('--vue-fond', '#0a1730');
       ctx.fillText(c.texte, r.x + 4, r.y + 3);
     });
     cadresDessines = cadres.length;

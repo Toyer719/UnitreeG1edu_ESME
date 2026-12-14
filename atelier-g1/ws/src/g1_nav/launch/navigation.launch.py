@@ -4,6 +4,7 @@ Navigation du guide sur la carte d'un étage d'un lieu (contrats : sections 4.5 
   ros2 launch g1_nav navigation.launch.py lieu:=DOSSIER etage:=ID simu:=true|false
       moteur:=nav2|unitree|factice [localisation:=simu|unitree|amcl|externe]
       [pont:=auto|true|false] [nuage:=SUJET] [vitesse_max:=M_PAR_S] [personnes:=true|false]
+      [course:=auto|true|false]
 
 Ce que lance ce fichier :
   - map_server sur <lieu>/cartes/<etage>.yaml (repère map) ;
@@ -26,7 +27,12 @@ Ce que lance ce fichier :
     maximales de Nav2 (FollowPath du controller_server et velocity_smoother), dans la même
     proportion, et elle est refusée sous 0,2 m/s (le robot ne marche pas plus lentement) ; avec le
     pont, le guide reçoit tolerance_orientation_rad (TOLERANCE_ORIENTATION_PONT_RAD) et un ralenti
-    qui ne descend pas sous la vitesse minimale du pont (pourcentage_min) ;
+    qui ne descend pas sous la vitesse minimale du pont (pourcentage_min) ; vague 7 (section
+    14.6) : course:= choisit les modes du robot où le pont accepte de marcher (paramètre
+    modes_marche) : auto (défaut : la variable G1_COURSE si elle existe, sinon le réglage
+    robot.course de lieu.yaml, vrai par défaut), true (la marche et la course : 500, 501, 801,
+    802), false (la marche normale seulement : 500, 501, 801). Le mode lui-même se choisit à la
+    télécommande : aucun logiciel ne le change ;
   - le guide (g1_nav/guide.py) : /guide/aller, /guide/stop, /guide/etat, /guide/evenement ; avec
     le pont, suivre_pont vrai : il suit /pont/arret et /pont/etat (robot bloqué, pas en mode
     marche, muet ou qui refuse : trajet annulé, rien ne repart seul, section 12.15) ;
@@ -47,7 +53,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, ExecuteProcess, LogInfo, OpaqueFunction,
                             SetEnvironmentVariable)
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import EnvironmentVariable, LaunchConfiguration
 from launch_ros.actions import Node
 
 # Nœuds de Nav2 gérés par le lifecycle_manager de la navigation, dans l'ordre de démarrage
@@ -77,6 +83,13 @@ NUAGE_AMCL_ROBOT = '/unitree/slam_relocation/points'
 # 180° : une seule rotation, et 10° au plus pour un robot qui répond en 0,5 s). En dessous de
 # 0,6 ×, un petit écart de départ fait encore tourner le robot trois fois.
 TOLERANCE_ORIENTATION_PONT_RAD = 0.40
+# Vague 7 (section 14.6 du plan) : course:= (et la variable G1_COURSE, que g1-guide navigation
+# --course oui|non pose) ; oui et non sont acceptés comme true et false
+COURSES = ('auto', 'true', 'false')
+ALIAS_COURSE = {'oui': 'true', 'non': 'false', '1': 'true', '0': 'false'}
+# Copies de atelier.lieu.pilotage, si atelier manque (le conteneur l'a toujours)
+MODES_MARCHE_NORMALE = (500, 501, 801)
+MODE_COURSE = 802
 
 
 class ErreurNavigation(RuntimeError):
@@ -433,7 +446,42 @@ def reglages_guide_pont(vitesse_nav2):
     return reglages
 
 
-def noeud_pont(simu, plafonds=None):
+def choisir_course(texte, dossier):
+    """
+    Vague 7 (section 14.6) : (modes_marche du pont, course acceptée, d'où vient le choix).
+
+    course:=auto (ou vide) : le réglage robot.course du lieu (défaut vrai) ; true : la marche et
+    la course ; false : la marche normale seulement. ErreurNavigation en français sinon.
+    """
+    choix = str(texte or '').strip().lower() or 'auto'
+    choix = ALIAS_COURSE.get(choix, choix)
+    if choix not in COURSES:
+        raise ErreurNavigation(f'course:={texte} inconnu : auto (le réglage du lieu), true '
+                               '(marche et course) ou false (marche normale seulement)')
+    try:
+        from atelier.lieu import ErreurLieu
+        from atelier.lieu.recalage import modes_navigation, reglages_robot
+    except ImportError:
+        modes_navigation = reglages_robot = None
+    if choix == 'auto':
+        if reglages_robot is None:
+            course, origine = True, 'défaut (atelier absent)'
+        else:
+            try:
+                course = bool(reglages_robot(dossier)['course'])
+            except ErreurLieu as erreur:
+                raise ErreurNavigation(f'lieu.yaml de {dossier} illisible : {erreur}') from None
+            origine = 'réglage du lieu'
+    else:
+        course, origine = choix == 'true', f'course:={choix}'
+    if modes_navigation is not None:
+        modes = modes_navigation(course=course)
+    else:
+        modes = list(MODES_MARCHE_NORMALE) + ([MODE_COURSE] if course else [])
+    return modes, course, origine
+
+
+def noeud_pont(simu, plafonds=None, modes=None):
     """Le pont /cmd_vel → /api/sport/request (paquet g1_bridge, section 10.3)."""
     dossier = partage('g1_bridge')
     if dossier is None:
@@ -445,6 +493,8 @@ def noeud_pont(simu, plafonds=None):
     parametres = [str(reglages)] if reglages.is_file() else []
     if plafonds:
         parametres.append(dict(plafonds))
+    if modes:                # vague 7 : les modes où le pont accepte de marcher (course:=)
+        parametres.append({'modes_marche': [int(m) for m in modes]})
     # Pas de use_sim_time : les délais du pont comptent toujours en temps mural (section 10.3)
     return Node(package='g1_bridge', executable='pont', name='pont_g1', output='screen',
                 parameters=parametres)
@@ -461,6 +511,8 @@ def _lancer(context):
     nuage = LaunchConfiguration('nuage').perform(context).strip()
     plafonds = plafonds_pont(LaunchConfiguration('vitesse_max').perform(context))
     personnes = LaunchConfiguration('personnes', default='true').perform(context) != 'false'
+    course = LaunchConfiguration('course', default=os.environ.get('G1_COURSE') or 'auto') \
+        .perform(context)
 
     partage_g1_nav = Path(get_package_share_directory('g1_nav'))
     nom_reglages = 'nav2_g1_simu.yaml' if localisation == 'simu' else 'nav2_g1_reel.yaml'
@@ -511,7 +563,14 @@ def _lancer(context):
                                            f'm/s, vy {c["FollowPath.vy_max"]} m/s, wz '
                                            f'{c["FollowPath.wz_max"]} rad/s (lisseur '
                                            f'{s["max_velocity"]})'))
-        actions.append(noeud_pont(simu, plafonds))
+        # vague 7 (section 14.6) : la marche, et la course si le lieu (ou course:=) l'accepte
+        modes, avec_course, origine = choisir_course(course, dossier)
+        actions.append(LogInfo(msg=(
+            f'g1_nav : le robot navigue en marche normale et en mode course ({origine}) ; '
+            'la course se choisit à la télécommande' if avec_course else
+            f'g1_nav : le robot navigue en marche normale seulement ({origine}) : en mode course, '
+            'il ne bouge pas') + f' (modes {", ".join(str(m) for m in modes)})'))
+        actions.append(noeud_pont(simu, plafonds, modes))
     elif plafonds:
         actions.append(LogInfo(msg='g1_nav : vitesse_max ignorée : pas de pont dans ce lancement'))
 
@@ -590,6 +649,12 @@ def generate_launch_description():
             'personnes', default_value='true', choices=['true', 'false'],
             description='Détecteur de personnes au LiDAR (/personnes/lidar), pour que le guide '
                         'accompagne le visiteur et attende un passant qui bouche le passage.'),
+        DeclareLaunchArgument(
+            'course', default_value=EnvironmentVariable('G1_COURSE', default_value='auto'),
+            description='Vague 7 : modes du robot où le pont accepte de marcher. auto (défaut, '
+                        'ou la variable G1_COURSE) : le réglage robot.course du lieu (oui par '
+                        'défaut) ; true : marche normale et course ; false : marche normale '
+                        'seulement. Le mode se choisit à la télécommande.'),
         DeclareLaunchArgument(
             'vitesse_max', default_value='',
             description='Vitesse maximale en m/s pour les premiers essais (ex. 0.2) : les '

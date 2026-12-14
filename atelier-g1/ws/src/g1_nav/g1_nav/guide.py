@@ -22,7 +22,8 @@ Sujets ROS 2 :
             /personnalite/active (fiable, transient_local ; au démarrage : personnalites.yaml),
             /pont/arret (std_msgs/Bool, verrou du pont, fiable et transient_local) et /pont/etat
             (JSON du pont g1_bridge), avec le paramètre suivre_pont (vrai par défaut ;
-            navigation.launch.py le met à faux sans pont, en simulation)
+            navigation.launch.py le met à faux sans pont, en simulation) ; vague 7 : /recalage/etat
+            (nœud recalage) : le retour automatique attend la fin d'un recalage
 
 Robot immobilisé (correction du 01/11/2026, section 12.15 du plan) : le pont jette les vitesses
 quand le robot est bloqué (/pont/arret), pas en mode marche, muet ou qu'il refuse de marcher ;
@@ -41,6 +42,14 @@ l'événement immobilise (« Je ne peux pas bouger pour le moment. »). À la le
 robot attend un nouveau « Y aller ». Relecture du 01/11/2026 : champ actif de /guide/etat (le
 robot peut bouger d'un instant à l'autre : mission, départ en attente, retour prévu), pour la
 touche Échap.
+
+Recalage sur les mires (vague 7, section 14.4 du plan) : le guide écoute /recalage/etat (nœud
+recalage, sur le PC) ; tant qu'un recalage est en cours (observation, correction, placement ou
+verification, message de moins de 2 s : atelier.lieu.recalage.recalage_en_cours), le retour
+automatique attend : il part delai_avant_retour_s après l'arrivée, mais jamais avant la fin du
+recalage plus ATTENTE_APRES_RECALAGE_S. Un recalage n'est pas un trajet : /guide/etat reste arrive
+ou attente. Le reste ne change pas (un « Y aller » est accepté : le recalage s'annule en le
+voyant).
 
 États (atelier.lieu.comportement.ETATS_GUIDE) :
   attente          au repos ; après un retour, au point principal, tourné selon sa flèche ; aussi
@@ -216,6 +225,10 @@ DELAI_PONT_PANNE_S = 2.0
 DELAI_REFUS_FRAIS_S = 1.0       # refus : la dernière réponse (refusée) date de moins que cela
 DELAI_CMD_VEL_ACTIF_S = 1.0     # robot_muet : le pont a reçu un /cmd_vel il y a moins que cela
 DELAI_STOP_VERROU_S = 2.0       # /guide/stop puis le verrou de peu après : le même arrêt
+# Vague 7 (section 14.4) : le retour automatique part au plus tôt 1 s après la fin d'un recalage,
+# qu'il ait réussi ou non (mire pas vue, « Annuler » : la visite continue) ; seuls l'ARRÊT, le
+# verrou et un robot qui n'est plus en marche l'empêchent, par les règles du guide lui-même
+ATTENTE_APRES_RECALAGE_S = 1.0
 BLOCANTS = ('verrou', 'pas_en_marche', 'pont_absent')
 PANNES_PONT = ('robot_muet', 'refus')
 ETATS_PONT_OK = ('pret', 'en_mouvement')
@@ -293,7 +306,7 @@ class Guide:
                  journal=None, au_changement=None, depart_defaut='accueil', preparation=None,
                  delai_preparation=DELAI_PREPARATION_S, suspension=None, reglages=None,
                  principal=None, personnes=None, au_evenement=None, limiter_vitesse=None,
-                 maitre=None):
+                 maitre=None, recalage=None):
         """
         Prépare le guide.
 
@@ -319,7 +332,11 @@ class Guide:
         au_evenement  : fonction appelée avec chaque message /guide/evenement (dict) ;
         limiter_vitesse : fonction appelée avec un pourcentage de la vitesse permise, ou None pour
                         lever la limite ;
-        maitre        : fonction sans argument : « guide » ou « pilotage » (verrou des mouvements).
+        maitre        : fonction sans argument : « guide » ou « pilotage » (verrou des
+                        mouvements) ;
+        recalage      : fonction sans argument : vrai si un recalage sur la mire est en cours
+                        (vague 7) : le retour automatique attend sa fin plus
+                        ATTENTE_APRES_RECALAGE_S.
         """
         self.routeur = routeur
         self.moteur = moteur
@@ -338,6 +355,9 @@ class Guide:
         self.au_evenement = au_evenement
         self.limiter_vitesse = limiter_vitesse
         self.maitre = maitre
+        self.recalage = recalage
+        self._recalage_vu = None         # dernier instant où un recalage était en cours
+        self._attente_recalage_dite = False
         self._etat = 'attente'
         self._message = ''
         self._depuis = horloge()
@@ -516,10 +536,11 @@ class Guide:
             return self.etat()
         if self._etat not in ETATS_ACTIFS:
             if self._retour_prevu is not None:
+                recalage_fini = self._recalage_fini(maintenant)
                 if self._pilote():
                     self._retour_prevu = None
                     self.journal('retour annulé : le robot est piloté à la main')
-                elif maintenant >= self._retour_prevu:
+                elif maintenant >= self._retour_prevu and recalage_fini:
                     self._demarrer_retour()
             return self.etat()
         if self._pilote():
@@ -945,6 +966,26 @@ class Guide:
         self._evenement('pilotage', salle=None, mission=mission)
 
     # ------------------------------------------------------------ robot immobilisé (12.15)
+
+    def _recalage_fini(self, maintenant):
+        """
+        Vrai si aucun recalage sur la mire n'est en cours (vague 7, section 14.4 du plan).
+
+        Un recalage vu en cours repousse le retour automatique jusqu'à sa fin plus
+        ATTENTE_APRES_RECALAGE_S ; il est noté à chaque pas, même avant l'heure du retour.
+        """
+        if self.recalage is not None and self.recalage():
+            self._recalage_vu = maintenant
+            echeance = self._retour_prevu if self._retour_prevu is not None else maintenant
+            if not self._attente_recalage_dite and maintenant >= echeance:
+                self._attente_recalage_dite = True
+                self.journal('retour automatique : il attend la fin du recalage sur la mire')
+            return False
+        if self._recalage_vu is not None \
+                and maintenant - self._recalage_vu < ATTENTE_APRES_RECALAGE_S:
+            return False
+        self._attente_recalage_dite = False
+        return True
 
     def _actif(self):
         """Vrai si le robot peut bouger d'un instant à l'autre : mission, départ, retour prévu."""
@@ -1603,15 +1644,19 @@ class NoeudGuide(Node):
         self._reperage = None            # (dernier /reperage/etat, instant de réception)
         self._personnes = None           # (liste de Personne, instant de réception)
         self._maitre = None              # dernier /mouvement/maitre (dict)
+        self._recalage = None            # vague 7 : (dernier /recalage/etat, instant de réception)
         self.guide = Guide(routeur, self.moteur, position=self.position,
                            journal=self.get_logger().info, au_changement=self.publier,
                            preparation=self.preparation, suspension=self.suspension,
                            reglages=reglages, principal=self.id_principal,
                            personnes=self.personnes, au_evenement=self.publier_evenement,
-                           limiter_vitesse=self.limiter_vitesse, maitre=self.maitre)
+                           limiter_vitesse=self.limiter_vitesse, maitre=self.maitre,
+                           recalage=self.recalage_en_cours)
         self.create_subscription(String, '/guide/aller', self._sur_aller, 10)
         self.create_subscription(Empty, '/guide/stop', self._sur_stop, 10)
         self.create_subscription(String, '/reperage/etat', self._sur_reperage, 10)
+        # Vague 7 (section 14.4) : le retour automatique attend la fin d'un recalage sur la mire
+        self.create_subscription(String, '/recalage/etat', self._sur_recalage, 10)
         self.create_subscription(String, sujet_personnes, self._sur_personnes, 10)
         # Verrou des mouvements : fiable et transient_local, comme son éditeur (section 11.5)
         verrou = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
@@ -1755,6 +1800,19 @@ class NoeudGuide(Node):
         if donnees is not None:
             self._reperage = (donnees, time.monotonic())
 
+    def _sur_recalage(self, msg):
+        etat = self._lire(msg.data)
+        if isinstance(etat, dict):
+            self._recalage = (etat, time.monotonic())
+
+    def recalage_en_cours(self):
+        """Vrai si le dernier /recalage/etat (moins de 2 s) dit qu'un recalage est en cours."""
+        if self._recalage is None:
+            return False
+        from atelier.lieu.recalage import recalage_en_cours
+        etat, instant = self._recalage
+        return recalage_en_cours(etat, time.monotonic() - instant)
+
     def _sur_personnes(self, msg):
         donnees = self._lire(msg.data)
         if donnees is not None:
@@ -1849,6 +1907,9 @@ class NoeudGuide(Node):
 def main(args=None):
     from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 
+    from g1_nav.odom_vers_tf import arret_demande, SuiviArret, tourner
+
+    suivi = SuiviArret().installer()     # avant rclpy.init : note le Ctrl+C (voir tourner)
     rclpy.init(args=args)
     try:
         noeud = NoeudGuide()
@@ -1861,9 +1922,9 @@ def main(args=None):
     executeur = SingleThreadedExecutor()
     executeur.add_node(noeud)
     try:
-        executeur.spin()
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
+        # un Ctrl+C qui ressort de rclpy en RuntimeError est une fin normale, sans trace
+        tourner(noeud, lambda _noeud: executeur.spin(), lambda: arret_demande(suivi, rclpy.ok),
+                fin_de_ros=(ExternalShutdownException,))
     finally:
         signal.signal(signal.SIGINT, signal.SIG_IGN)     # un second Ctrl+C ne coupe pas l'arrêt
         noeud.arreter()

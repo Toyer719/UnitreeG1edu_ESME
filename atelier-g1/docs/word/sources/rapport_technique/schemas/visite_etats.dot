@@ -1,0 +1,19 @@
+// Les états du guide pendant une visite
+digraph visite {
+  graph [fontname="DejaVu Sans", fontsize=10.5, rankdir=LR, nodesep=0.35, ranksep=0.55];
+  node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#E3ECF7", color="#2F5597", margin="0.10,0.06"];
+  edge  [fontname="DejaVu Sans", fontsize=8.5, color="#4A4A4A", arrowsize=0.7];
+  attente [label="attente\n(à l'accueil)", fillcolor="#E2F0D9", color="#548235"];
+  en_route [label="en_route\n(vers la salle)"];
+  passage [label="attente_passage\n« Pardon, puis-je passer ? »", fillcolor="#FFF6D5", color="#BF9000"];
+  bloque [label="bloque\n(plus de progrès, 3 s)", fillcolor="#FFF6D5", color="#BF9000"];
+  detour [label="detour\n(autre chemin, A*)"];
+  arrive [label="arrive\n(rotation finale, phrase,\nrecalage sur la mire)", fillcolor="#E2F0D9", color="#548235"];
+  retour [label="retour\n(seul, vers l'accueil)"];
+  echec [label="echec / annulé\n(ARRÊT, verrou, panne)", fillcolor="#FBE3E1", color="#C0392B"];
+  attente -> en_route [label="« Y aller »"];
+  en_route -> passage [label="personne\ndevant"]; passage -> en_route;
+  en_route -> bloque; bloque -> detour [label="8 s"]; detour -> en_route;
+  en_route -> arrive; arrive -> retour [label="15 s"]; retour -> attente;
+  en_route -> echec [style=dashed]; retour -> echec [style=dashed];
+}

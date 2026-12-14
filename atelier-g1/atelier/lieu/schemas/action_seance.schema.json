@@ -28,7 +28,7 @@
       "minimum": 0
     },
     "genre": {
-      "description": "Le genre d'action (pour la chronologie du rapport).",
+      "description": "Le genre d'action (pour la chronologie du rapport). recalage : vague 7 (routes /api/recalage/*).",
       "enum": [
         "arret",
         "bloquer",
@@ -48,6 +48,7 @@
         "voix",
         "lieu",
         "equipe",
+        "recalage",
         "autre"
       ]
     },

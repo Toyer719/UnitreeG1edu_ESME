@@ -15,8 +15,8 @@ const HAUT = 22;
 // quand le thème change (événement « atelier-theme »). Revue de la vague 5 : en thème sombre, la frise était un
 // bloc blanc et les noms des pistes, écrits en sombre, ne se voyaient pas.
 const REPLIS = {
-  piste: '#2a2939', piste2: '#201f2d', texte: '#f0f1f5', texteDoux: '#b9bbc9', bord: '#4b4b60', bordFort: '#6b6b88',
-  accent: '#6577e0', danger: '#d93036', succes: '#3ccb85', avertissement: '#f5a524', paroles: '#22d3ee',
+  piste: '#18294b', piste2: '#111f3d', texte: '#f3f5f9', texteDoux: '#aab4c3', bord: '#2b3b5e', bordFort: '#5d6c8b',
+  accent: '#4a78f4', danger: '#d93036', succes: '#3ccb85', avertissement: '#f5a524', paroles: '#22d3ee',
 };
 const JETONS = {
   piste: '--surface-3', piste2: '--surface', texte: '--texte', texteDoux: '--texte-doux', bord: '--bord',

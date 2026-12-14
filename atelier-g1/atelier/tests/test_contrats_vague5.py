@@ -419,7 +419,8 @@ def test_modes_et_messages():
     assert "mode 706" in autre and "télécommande" in autre and "Démarrer" in autre
     v5 = R.EXEMPLE_ETAT_PONT_V5
     assert v5["message"] == D.message_pas_en_marche(3) and v5["mode_robot"]["nom"] == D.nom_mode(3)
-    assert v5["mode_robot"]["modes_marche"] == list(D.MODES_MARCHE)
+    # assemblage de la vague 7 (14.13) : l'exemple suit les défauts du pont, la course comprise
+    assert v5["mode_robot"]["modes_marche"] == list(D.MODES_MARCHE + D.MODES_COURSE)
 
 
 def _constante(chemin, nom):
@@ -615,10 +616,29 @@ def test_jetons_du_theme_et_contrastes():
     clair = blocs[':root[data-theme="clair"]']
     commun = blocs[":root"]
     assert set(sombre) == set(clair)
-    # palette d'Unitree Explore (décision I6)
-    assert (sombre["fond"], sombre["surface"], sombre["accent"], sombre["accent-actif"]) == \
-        ("#2e2e3d", "#201f2d", "#5569d4", "#6577e0")
-    assert commun["vue-fond"] == "#1e1e1e"
+    # refonte du 13/12/2026 (atelier/web/DESIGN.md) : la palette d'Unitree Explore (décision I6) laisse la place à un
+    # habillage de logiciel d'ingénierie, aux couleurs de la charte Sinan de l'équipe (atelier/web/marque/) :
+    # blanc brume, bleu nuit et bleu Sinan en clair ; bleu nuit, blanc brume, bleu Sinan et bleu glacier en sombre
+    charte = {"sinan-bleu-nuit": "#0a1730", "sinan-bleu-sinan": "#3062f0", "sinan-bleu-glacier": "#8fd3ff",
+              "sinan-gris-argent": "#aab4c3", "sinan-blanc-brume": "#f3f5f9"}
+    assert {k: commun[k] for k in charte} == charte
+    assert (clair["fond"], clair["surface"], clair["texte"], clair["accent"], clair["accent-texte"], clair["bord-fort"],
+            clair["entete"]) == ("#f3f5f9", "#ffffff", "#0a1730", "#3062f0", "#3062f0", "#aab4c3", "#0a1730")
+    assert (sombre["fond"], sombre["texte"], sombre["texte-doux"], sombre["accent"], sombre["accent-texte"]) == \
+        ("#0a1730", "#f3f5f9", "#aab4c3", "#3062f0", "#8fd3ff")
+    # le bleu glacier ne sert que sur fond sombre (guide de la charte : 1,6:1 sur fond clair)
+    assert "#8fd3ff" not in clair.values()
+    # la barre de titre, toujours foncée : ses textes et le liseré du mode Réel y restent lisibles
+    for t in (sombre, clair):
+        for fond in ("entete", "entete-reel"):
+            assert _contraste(t["sur-entete"], t[fond]) >= 4.5 and _contraste(t["sur-entete-doux"], t[fond]) >= 4.5, fond
+        assert _contraste(t["entete-signal"], t["entete-reel"]) >= 3.0
+        assert _contraste(commun["sur-entete-signal"], t["entete-signal"]) >= 4.5
+        for voyant in ("entete-succes", "entete-avertissement", "entete-danger-texte"):
+            assert min(_contraste(commun[voyant], t["entete"]), _contraste(commun[voyant], t["entete-reel"])) >= 4.5, voyant
+    # le numéro d'une salle (blanc) sur la couleur de son épingle
+    assert _contraste("#ffffff", commun["repere-salle"]) >= 4.5
+    assert commun["vue-fond"] == "#0a1730"          # bleu nuit : la vue 3D reste sombre
     faibles = [(nom, a, b, round(_contraste(t[a], t[b]), 2)) for nom, t in (("sombre", sombre), ("clair", clair))
                for a, b in TEXTES if _contraste(t[a], t[b]) < 4.5]
     faibles += [("vue", a, "vue-fond", round(_contraste(commun[a], commun["vue-fond"]), 2))

@@ -39,7 +39,7 @@ MODES_LANCEMENT = {"simu": "la simulation", "repetition": "la navigation (répé
 FICHIERS_LIEU = {"salles": "Salles enregistrées", "itineraires": "Itinéraires enregistrés",
                  "zones": "Zones enregistrées", "monde": "Monde enregistré", "principal": "Point principal déplacé",
                  "guide": "Réglages du guide enregistrés", "demo": "Réglages de la démo enregistrés",
-                 "passants": "Passants enregistrés"}
+                 "passants": "Passants enregistrés", "reglages-robot": "Réglages du robot enregistrés"}
 FICHIERS_EQUIPE = {"personnalites": "Personnalités enregistrées", "dialogues": "Dialogues enregistrés",
                    "camera": "Réglages de la caméra enregistrés"}
 
@@ -162,6 +162,15 @@ def decrire(methode, chemin, requete=None, reponse=None, noms=None):
         return "lancer", f"Lancer {MODES_LANCEMENT.get(mode, 'la navigation')}"
     if chemin == "/api/simulation/arreter":
         return "arreter", f"Arrêter {MODES_LANCEMENT.get(_mode_arrete(reponse), 'la navigation')}"
+    if suite.startswith("recalage/"):
+        # vague 7 (section 14.8) : le recalage sur la mire du point
+        action = morceaux[-1]
+        if action == "recaler":
+            salle = corps.get("salle")
+            return "recalage", ("Recaler maintenant : " + _nom(noms, salle)) if salle else \
+                "Recaler maintenant (le point le plus proche)"
+        return "recalage", {"annuler": "Annuler le recalage", "demarrer": "Lancer le recalage",
+                            "arreter": "Arrêter le recalage"}.get(action, f"Recalage : {action}")
     if chemin == "/api/guide/visiteur":
         mode = str(corps.get("mode") or "?")
         return "autre", f"Faux visiteur : {MODES_VISITEUR.get(mode, mode)}"

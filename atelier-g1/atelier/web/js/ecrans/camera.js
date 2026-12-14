@@ -49,6 +49,7 @@ export function ouvrir(racine, options) {
   const ecran = preparerEcran(racine, options);
   const afficherMessage = (texte, genre) => ecran.coque.message(texte, genre);
   let editeur = null;
+  let ferme = false;           // écran fermé : un chargement qui finit après ne touche plus au panneau du suivant
   let direct = null;          // dernier message de /ws/etat
   let peripheriques = [];
   let vueCamera = null;
@@ -65,6 +66,7 @@ export function ouvrir(racine, options) {
   const SANS_FICHIER = 'Pas encore de réglages de caméra : partez de l\'exemple d\'abord (Équipe › Caméra)';
 
   function rendre(etat) {
+    if (ferme) return;
     const d = etat.donnees;
     const zone = etat.zones.contenu;
     ecran.coque.griser('reglages', d ? null : SANS_FICHIER);
@@ -394,7 +396,7 @@ export function ouvrir(racine, options) {
   }
 
   function panneauSansFichier() {
-    if (editeur && editeur.etat.donnees) return;
+    if (ferme || (editeur && editeur.etat.donnees)) return;
     ecran.coque.griser('reglages', SANS_FICHIER);
     const z = panneauEdition(ecran.panneau, 'Caméra', null, actions()).corps;
     F.paragraphe(z, 'Ce lieu n\'a pas encore de réglages de caméra : partez de l\'exemple (au centre), '
@@ -438,6 +440,7 @@ export function ouvrir(racine, options) {
       }
     },
     fermer: () => {
+      ferme = true;
       desabonner();
       if (vueCamera) vueCamera.detruire();
       vueCamera = null;

@@ -26,6 +26,7 @@ function fenetre(texte, options, saisie) {
     titre.id = 'confirmation-titre';
     boite.setAttribute('aria-labelledby', titre.id);
     boite.appendChild(titre);
+    if (options.entete) boite.appendChild(options.entete);      // un bloc avant le texte (fenêtre « À propos »)
     // le texte peut avoir plusieurs paragraphes (lignes vides) et des listes (lignes « - »)
     const corps = el('div', 'confirmation-texte');
     String(texte || '').split(/\n{2,}/).forEach((bloc) => {
@@ -58,6 +59,7 @@ function fenetre(texte, options, saisie) {
     const renoncer = el('button', 'bouton', options.annuler || 'Annuler');
     renoncer.type = 'button';
     renoncer.setAttribute('data-role', 'renoncer');
+    renoncer.hidden = !!options.seul;                           // un seul bouton : rien à choisir (information)
     const confirmer = el('button', 'bouton ' + (options.danger ? 'bouton-danger-plein' : 'bouton-principal'),
       options.ok || 'OK');
     confirmer.type = 'button';
@@ -91,7 +93,7 @@ function fenetre(texte, options, saisie) {
         finir(saisie ? champ.value : true);
       } else if (ev.key === 'Tab') {
         // le focus reste dans la fenêtre
-        const cibles = [champ, renoncer, confirmer].filter((x) => x);
+        const cibles = [champ, renoncer, confirmer].filter((x) => x && !x.hidden);
         const i = cibles.indexOf(document.activeElement);
         ev.preventDefault();
         cibles[(i + (ev.shiftKey ? cibles.length - 1 : 1)) % cibles.length].focus();
@@ -109,7 +111,8 @@ function fenetre(texte, options, saisie) {
   });
 }
 
-// options : {titre, ok: 'Libellé du bouton', annuler: 'Libellé', danger: bool} ; résout true ou false
+// options : {titre, ok: 'Libellé du bouton', annuler: 'Libellé', danger: bool, entete: élément placé avant le texte,
+// seul: bool (un seul bouton)} ; résout true ou false
 export function demanderConfirmation(texte, options) {
   return fenetre(texte, options, null);
 }

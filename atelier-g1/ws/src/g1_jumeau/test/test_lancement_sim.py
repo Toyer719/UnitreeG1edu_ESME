@@ -46,8 +46,10 @@ def test_argument_jumeau_faux_par_defaut(lancement):
     from launch.actions import DeclareLaunchArgument
     entites = lancement.generate_launch_description().entities
     arguments = {a.name: a for a in entites if isinstance(a, DeclareLaunchArgument)}
-    # contrat 4.5 ; vague 4 (11.3) : pietons, de l'agent Passants
-    assert set(arguments) - {'pietons'} == {'lieu', 'etage', 'sans_fenetre', 'monde', 'jumeau'}
+    # contrat 4.5 ; vague 4 (11.3) : pietons, de l'agent Passants ; vague 7 (14.5) : camera_tete,
+    # de l'agent Caméra de la tête
+    attendus = {'lieu', 'etage', 'sans_fenetre', 'monde', 'jumeau'}
+    assert set(arguments) - {'pietons', 'camera_tete'} == attendus
     assert arguments['jumeau'].default_value[0].text == 'false'
     assert arguments['jumeau'].choices == ['true', 'false']
 
@@ -100,7 +102,8 @@ def _actions(lancement, tmp_path, jumeau):
     contexte.launch_configurations.update({
         'lieu': str(tmp_path), 'etage': 'rdc', 'sans_fenetre': 'true', 'monde': '',
         'jumeau': 'true' if jumeau else 'false',
-        'pietons': 'acteurs'})            # vague 4 : les <actor> d'avant, sans nœud pietons
+        'pietons': 'acteurs',             # vague 4 : les <actor> d'avant, sans nœud pietons
+        'camera_tete': 'auto'})           # vague 7 : monde du test sans mire, donc sans caméra
     return contexte, lancement._lancer(contexte)
 
 

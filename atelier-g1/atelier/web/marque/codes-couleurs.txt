@@ -1,0 +1,50 @@
+﻿SINAN - CODES COULEURS
+======================
+
+BLEU NUIT  (25 % de l'usage)
+  Rôle     : Couleur principale : tête du robot, texte, fonds sombres
+  HEX      : #0A1730
+  RVB      : 10 23 48
+  CMJN     : 79 52 0 81  (approximation)
+  Pantone  : ≈ 282 C  (à valider sur nuancier)
+
+BLEU SINAN  (10 % de l'usage)
+  Rôle     : Couleur signature : durag, aiguille LED, boutons et liens
+  HEX      : #3062F0
+  RVB      : 48 98 240
+  CMJN     : 80 59 0 6  (approximation)
+  Pantone  : ≈ 2727 C / 2728 C  (à valider sur nuancier)
+
+BLEU GLACIER  (3 % de l'usage)
+  Rôle     : Accent lumineux, uniquement sur fond sombre (écran)
+  HEX      : #8FD3FF
+  RVB      : 143 211 255
+  CMJN     : 44 17 0 0  (approximation)
+  Pantone  : ≈ 291 C  (à valider sur nuancier)
+
+GRIS ARGENT  (2 % de l'usage)
+  Rôle     : Neutre : textes secondaires, filets, bordures
+  HEX      : #AAB4C3
+  RVB      : 170 180 195
+  CMJN     : 13 8 0 24  (approximation)
+  Pantone  : ≈ 536 C  (à valider sur nuancier)
+
+BLANC BRUME  (60 % de l'usage)
+  Rôle     : Fonds de pages, de slides et d’interface
+  HEX      : #F3F5F9
+  RVB      : 243 245 249
+  CMJN     : 2 2 0 2  (approximation)
+  Pantone  : —  (à valider sur nuancier)
+
+FLOCAGE T-SHIRT
+  Demander à l'imprimeur le marine le plus proche du bleu nuit
+  et le bleu roi le plus proche du bleu Sinan, dans son nuancier de flocage.
+
+POUR LE LOGICIEL (CSS)
+:root {
+  --sinan-bleu-nuit: #0A1730;
+  --sinan-bleu-sinan: #3062F0;
+  --sinan-bleu-glacier: #8FD3FF;
+  --sinan-gris-argent: #AAB4C3;
+  --sinan-blanc-brume: #F3F5F9;
+}

@@ -1,0 +1,13 @@
+# Pont ros_gz_bridge de la caméra de la tête du robot proxy (vague 7, section 14.5 du plan).
+# Lancé par simulation.launch.py avec camera_tete:=auto|true (auto : seulement si l'étage a une mire),
+# en simulation comme en répétition (jumeau:=true). Le nœud camera_tete de g1_sim compresse ensuite
+# l'image en JPEG sur /camera_tete/image/compressed, le sujet de la vraie caméra du robot.
+#
+#   GZ_TO_ROS : Gazebo publie, ROS 2 reçoit. Types Gazebo de Fortress : ignition.msgs.*
+
+# Image brute de la caméra (640 × 480 R8G8B8, 10 Hz par défaut)
+- ros_topic_name: "/g1_sim/camera_tete/image"
+  gz_topic_name: "/model/g1_proxy/camera_tete/image"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "ignition.msgs.Image"
+  direction: GZ_TO_ROS

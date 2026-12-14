@@ -16,6 +16,7 @@ export const NOMS_VUES = { '3d': '3D', plan: 'Plan 2D', camera: 'Caméra' };
 export const NOMS_CALQUES = {
   nuage: 'Nuage de points', carte2d: 'Carte 2D au sol', monde: 'Monde (murs et meubles)', points: 'Salles et accueil',
   itineraires: 'Itinéraires', zones: 'Zones', robot: 'Robot', pietons: 'Piétons', trajet: 'Trajet du scan',
+  mires: 'Mires ArUco',     // vague 7 (section 14.7) : montré quand la coque le met dans les calques disponibles
 };
 // Recadrer existe aussi en Plan 2D (tout le plan de l'étage) ; les trois vues prédéfinies, seulement en 3D
 const CADRAGES = [

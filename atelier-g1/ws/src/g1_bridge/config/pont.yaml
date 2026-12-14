@@ -27,8 +27,11 @@ pont_g1:
     zone_morte_lin: 0.05     # m/s, sous cette norme de (vx, vy) : (vx, vy) = 0
     zone_morte_rot: 0.1      # rad/s, sous ce |wz| : wz = 0
     # Mode du robot : lecture de 7001 (GetFsmId) chaque seconde ; hors de modes_marche (assis 3,
-    # pas démarré 0, course 802...) : état pas_en_marche, aucun mouvement. Un mode inconnu ne bloque rien.
+    # amorti 1, pas démarré 0...) : état pas_en_marche, aucun mouvement. Un mode inconnu ne bloque rien.
+    # Vague 7 (section 14.6) : la course (802, choisie à la télécommande) est acceptée comme la marche.
+    # Un lieu qui la refuse (robot.course: false) : navigation.launch.py donne [500, 501, 801].
+    # 0, 1 et 3 sont toujours refusés (le pont ne démarre pas s'ils sont dans la liste).
     lire_mode: true
-    modes_marche: [500, 501, 801]   # démarrage, marche normale, marche ; ajouter 802 accepte la course
+    modes_marche: [500, 501, 801, 802]   # démarrage, marche normale, marche, course
     sujet_requete: /api/sport/request
     sujet_reponse: /api/sport/response

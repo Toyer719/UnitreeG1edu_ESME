@@ -483,6 +483,79 @@ def test_echap_arrete_pendant_l_attente_du_retour(sans_ros, serveur, navigateur,
     assert nav.js("return window.erreursAtelier") == []
 
 
+def test_echap_arrete_pendant_un_recalage(sans_ros, serveur, navigateur, lieux):
+    """Revue de la vague 7 : pendant un recalage sur une mire (le robot marche à petits pas), le pont dit « prêt »
+    et le guide « arrivé » entre deux pas : Échap fermait la fenêtre du recalage sans arrêter le robot. Un recalage
+    en cours (état de moins de 3 s) compte comme un robot qui bouge : l'ARRÊT part, même si la touche sert aussi à
+    fermer une fenêtre ; un recalage fini, au repos, ou un état périmé ne compte pas."""
+    _, base = serveur
+    nav = navigateur
+    nav.taille(1366, 768)
+    C.ouvrir_espace(nav, base, "repetition")
+    d = nav.js_async("""const fini = arguments[arguments.length - 1];
+      import('/js/coque/arret.js').then((A) => {
+        const nav = { processus: { navigation: { en_cours: true } }, mode: 'repetition', simulation: null,
+          pont: { etat: 'pret', perime: false }, guide: { etat: 'arrive', age_s: 0.2, actif: false }, maitre: null };
+        const avec = (r) => Object.assign({}, nav, { recalage: r });
+        const D = (d, servi) => A.decisionEchap(A.etatMouvement(d, false), servi);
+        fini([
+          D(avec({ etat: 'placement', age_recu_s: 0.3 }), true),
+          D(avec({ etat: 'observation', age_recu_s: 0.3 }), true),
+          D(avec({ etat: 'correction', age_recu_s: 0.3 }), true),
+          D(avec({ etat: 'verification', age_recu_s: 0.3 }), true),
+          D(avec({ etat: 'fini', age_recu_s: 0.3 }), true),
+          D(avec({ etat: 'repos', age_recu_s: 0.3 }), true),
+          D(avec({ etat: 'placement', age_recu_s: 12 }), true),
+          D(avec(null), true),
+          A.etatMouvement(avec({ etat: 'placement', age_recu_s: 0.3 }), false).tourne.indexOf('recalage') >= 0,
+          A.recalageEnCours({ etat: 'placement' }), A.recalageEnCours({ etat: 'annule', age_recu_s: 0 }),
+          A.recalageEnCours(null), A.recalageEnCours('placement')]);
+      }).catch((e) => fini(String(e)));""")
+    assert d == ["arret", "arret", "arret", "arret", "local", "local", "local", "local", True, True, False, False,
+                 False], d
+    assert nav.js("return window.erreursAtelier") == []
+
+
+def test_pastille_du_robot_dit_marche_ou_course(sans_ros, serveur, navigateur, lieux):
+    """Revue de la vague 7 (décision C4) : la pastille du robot dit « marche » ou « course » quand le robot peut
+    marcher (avant : « Robot prêt » dans les deux modes, la course seulement dans l'infobulle) ; avec le texte le
+    plus long, la barre d'outils tient toujours à 1366 px (ARRÊT entier, rien ne déborde)."""
+    _, base = serveur
+    nav = navigateur
+    nav.taille(1366, 768)
+    C.ouvrir_espace(nav, base, "repetition")
+    d = nav.js_async("""const fini = arguments[arguments.length - 1];
+      import('/js/coque/coque.js').then((M) => {
+        const T = (etat, fsm, plus) => M.textePastilleRobot(Object.assign({ etat: etat, message: '',
+          mode_robot: fsm === null ? null : { fsm: fsm, nom: 'x', en_marche: true } }, plus || {}));
+        fini([T('pret', 501), T('pret', 802), T('en_mouvement', 501), T('en_mouvement', 802), T('pret', null),
+          T('pas_en_marche', 3, { mode_robot: { fsm: 3, en_marche: false } }), T('arret_verrouille', 802),
+          T('pret', 802, { message: 'Prêt, en mode course.' }), T('etrange', 501)]);
+      }).catch((e) => fini(String(e)));""")
+    assert d == [["ok", "Robot prêt, marche", "Robot prêt, marche"], ["ok", "Robot prêt, course", "Robot prêt, course"],
+                 ["ok", "En marche", "En marche"], ["ok", "En course", "En course"],
+                 ["ok", "Robot prêt", "Robot prêt"], ["ko", "Pas en marche", "Pas en marche"],
+                 ["ko", "Robot bloqué", "Robot bloqué"],
+                 ["ok", "Robot prêt, course", "Robot prêt, course : Prêt, en mode course."],
+                 ["attente", "Robot : etrange", "Robot : etrange"]], d
+    mesure = nav.js("""
+      const robot = document.querySelector('.etat-pastille[data-etat=robot] .etat-pastille-texte');
+      if (!robot) return null;
+      robot.textContent = 'Robot prêt, course';
+      // avec la batterie affichée, comme sur le vrai robot
+      const batterie = document.querySelector('.etat-pastille[data-etat=batterie]');
+      batterie.hidden = false;
+      batterie.querySelector('.etat-pastille-texte').textContent = '100 %';
+      const barre = robot.closest('header') || robot.closest('.barre-outils');
+      const arret = document.querySelector('[data-role=arret]').getBoundingClientRect();
+      const p = robot.parentNode.getBoundingClientRect();
+      return {deborde: barre.scrollWidth > barre.clientWidth + 1, arret_dedans: arret.right <= window.innerWidth + 1
+        && arret.left >= 0, coupe: robot.scrollWidth > robot.clientWidth + 1, visible: p.width > 0,
+        defile: document.documentElement.scrollWidth > window.innerWidth + 1};""")
+    assert mesure == {"deborde": False, "arret_dedans": True, "coupe": False, "visible": True, "defile": False}, mesure
+    assert nav.js("return window.erreursAtelier") == []
+
+
 def test_arret_qui_ne_repond_pas_et_fleches_lachees(sans_ros, serveur, navigateur, lieux):
     """Revue de la vague 5 : chaque appui sur ARRÊT part, même si le précédent attend encore ; sans réponse en
     1,5 s, la barre d'état dit de prendre la télécommande. Une flèche de téléopération tenue pendant l'ARRÊT
@@ -658,12 +731,13 @@ def test_fonctions_et_textes_de_la_revue(sans_ros, serveur, navigateur, lieux):
     assert r["lisible"] == ["Couloir sud 1", "Hall sud"]
     assert r["phrase"] == "Un passant reste au milieu du couloir nord, et ne voit pas le robot.", r["phrase"]
     assert r["legendes"][0].startswith("Clair : obstacle") and r["legendes"][1].startswith("Noir : obstacle")
-    assert r["frise"]["texte"] == "#f0f1f5" and r["frise"]["piste"] == "#2a2939", r["frise"]     # thème sombre
+    # la frise prend ses couleurs du thème du départ (clair depuis la refonte du 13/12/2026 : bleu nuit sur blanc)
+    assert r["frise"]["texte"] == "#0a1730" and r["frise"]["piste"] == "#f8f9fc", r["frise"]
     # l'arbre : les salles dans l'ordre des épingles, avec leur numéro ; décomptes écrits
     nav.attendre("return document.querySelectorAll('[data-role=arbre] [data-noeud^=\"salle:\"] .numero-salle').length === 5",
                  message="numéros des salles dans l'arbre")
     notes = nav.js("return Array.from(document.querySelectorAll('[data-role=arbre] .arbre-note')).map((n) => n.textContent)")
-    assert "6 points" in notes and "13 nœuds" in notes and "2 zones" in notes and "18 murs · 12 objets" in notes, notes
+    assert "6 points" in notes and "13 nœuds" in notes and "2 zones" in notes and "18 murs, 12 objets" in notes, notes
     # la fiche du lieu : chiffre au-dessus de son libellé
     nav.clic("[data-noeud=\"lieu:demo\"]")
     nav.attendre("return !!document.querySelector('.fiche-chiffre')", message="fiche du lieu")

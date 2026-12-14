@@ -1,23 +1,25 @@
-"""Flux de la caméra de poitrine (See3CAM) dans l'Atelier (vague 5, section 12.7 du plan) : agent Caméra.
+"""Flux de la caméra de poitrine (See3CAM) dans l'Atelier (vague 5, section 12.7 du plan) : agent Caméra ; vague 7
+(section 14.5) : la caméra de la tête (RealSense du Jetson, ou caméra de Gazebo), source « tete ».
 
 Les images viennent du pont ROS 2 du serveur (atelier/serveur/pont_ros.py), abonné aux sujets de
 atelier.lieu.equipe.SUJETS_IMAGES (sensor_msgs/CompressedImage, JPEG) ; il garde la dernière de
 chacun. Contrat (section 12.4) :
 
-  GET /api/camera/image?source=poitrine|visiteurs
+  GET /api/camera/image?source=poitrine|visiteurs|tete
         la dernière image (image/jpeg), avec X-Image-Numero, X-Image-Age-S, X-Image-Largeur et
         X-Image-Hauteur ; 503 en français si aucune image depuis 2 s (caméra absente, nœud arrêté).
-  GET /api/camera/flux?source=poitrine|visiteurs[&ips=10][&images=N]
+  GET /api/camera/flux?source=poitrine|visiteurs|tete[&ips=10][&images=N]
         flux MJPEG : multipart/x-mixed-replace; boundary=image-g1 ; chaque partie : Content-Type
         image/jpeg, Content-Length, X-Image-Numero ; chaque image nouvelle une seule fois, au plus ips
         par seconde (10 par défaut, 15 au plus) ; la dernière image d'abord si elle a moins de 2 s ;
         images=N : fin après N images (tests) ; fin quand la page se ferme. Une balise
         <img src="/api/camera/flux?source=poitrine"> l'affiche telle quelle. 503 sans ROS 2.
   GET /api/camera/etat
-        {ros: {actif, erreur}, sources: {poitrine|visiteurs: {recue, numero, age_s, largeur, hauteur,
-         octets, ips}}, noeud: dernier /camera_poitrine/etat (schéma etat_camera) ou null,
-         visiteurs: {age_s, nombre} ou null, messages: {poitrine|visiteurs: phrase ou null},
-         flux_ouverts}. messages dit en français pourquoi une source n'a pas d'image, et quoi faire.
+        {ros: {actif, erreur}, sources: {poitrine|visiteurs|tete: {recue, numero, age_s, largeur, hauteur,
+         octets, ips}}, noeud: dernier /camera_poitrine/etat (schéma etat_camera) ou null, noeud_tete :
+         dernier /camera_tete/etat ou null (vague 7), visiteurs: {age_s, nombre} ou null,
+         messages: {poitrine|visiteurs|tete: phrase ou null}, flux_ouverts}. messages dit en français
+         pourquoi une source n'a pas d'image, et quoi faire.
 
 Ces routes ne commandent rien : elles montrent ce que la caméra publie.
 """
@@ -29,6 +31,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response, StreamingResponse
 
 from atelier.equipe.images import FRONTIERE, SOURCES_IMAGES, Cadence, entetes_image, partie_mjpeg
+from atelier.lieu.diagnostic import SUJET_ETAT_CAMERA_TETE
 from atelier.lieu.equipe import SUJET_ETAT_CAMERA
 
 from ..communs import ErreurAtelier
@@ -42,6 +45,18 @@ PAS_S = 0.02              # le flux regarde s'il y a une image nouvelle toutes l
 DECONNEXION_S = 0.5       # et si la page est fermée toutes les 0,5 s
 SUJET_VISITEURS = "/visiteurs/detectes"
 _flux = {"ouverts": 0}    # flux MJPEG en cours (état, tests : la page fermée les arrête)
+# Les caméras du robot : le nom affiché, le sujet de l'état de leur capture (nœud camera_usb), et le détail technique
+# quand rien n'arrive (vague 7 : la caméra de la tête, capture lancée par g1-jetson demarrer, ou Gazebo)
+CAMERAS = {
+    "poitrine": ("la caméra de poitrine", SUJET_ETAT_CAMERA, "/camera_poitrine/image/compressed",
+                 "le nœud de la caméra (camera_usb) ne publie pas. Sur le robot : g1-jetson demarrer, la See3CAM "
+                 "branchée sur le Jetson ; sur ce PC : ros2 run g1_equipe camera_usb. Même ROS_DOMAIN_ID que "
+                 "l'Atelier ?"),
+    "tete": ("la caméra de la tête", SUJET_ETAT_CAMERA_TETE, "/camera_tete/image/compressed",
+             "la capture de la caméra de la tête (camera_tete) ne publie pas. Sur le robot : g1-jetson demarrer la "
+             "lance avec la navigation (sinon g1-camera-tete demarrer) ; en simulation : Gazebo ne la lance que si "
+             "l'étage a une mire. Même ROS_DOMAIN_ID que l'Atelier ?"),
+}
 
 
 def _pont(request):
@@ -65,20 +80,23 @@ def pourquoi_pas_d_image_detail(pont, source, image, maintenant=None):
         return "Pas d'image : " + pont.erreur_images + ".", None
     if image is not None and image.age(maintenant) <= AGE_MAX_S:
         return None, None
-    noeud = pont.dernier(SUJET_ETAT_CAMERA) if source == "poitrine" else None
+    camera = CAMERAS.get(source)
+    noeud = pont.dernier(camera[1]) if camera else None
     if noeud and not noeud.get("perime") and noeud.get("erreur"):
-        return f"Pas d'image : {noeud['erreur']}.", "message du nœud camera_usb (/camera_poitrine/etat)"
+        return f"Pas d'image : {noeud['erreur']}.", f"message du nœud camera_usb ({camera[1]})"
     if image is not None:
-        if source == "poitrine":
-            return (f"Pas d'image depuis {image.age(maintenant):.0f} s : la caméra s'est arrêtée (débranchée ?).",
-                    "le nœud camera_usb ne publie plus /camera_poitrine/image/compressed")
+        if camera:
+            return (f"Pas d'image depuis {image.age(maintenant):.0f} s : {camera[0]} s'est arrêtée "
+                    f"{'(débranchée ?)' if source == 'poitrine' else '(la navigation est-elle arrêtée ?)'}.",
+                    f"plus rien sur {camera[2]}")
         return (f"Pas d'image des visiteurs depuis {image.age(maintenant):.0f} s.",
                 "g1-visiteurs ne publie plus ses images")
     if source == "poitrine":
         return ("Pas d'image : la caméra de poitrine n'envoie rien. Est-elle branchée au robot, et le robot lancé ?",
-                "le nœud de la caméra (camera_usb) ne publie pas. Sur le robot : g1-jetson demarrer, la See3CAM "
-                "branchée sur le Jetson ; sur ce PC : ros2 run g1_equipe camera_usb. Même ROS_DOMAIN_ID que "
-                "l'Atelier ?")
+                CAMERAS["poitrine"][3])
+    if source == "tete":
+        return ("Pas d'image : la caméra de la tête n'envoie rien. Lancez la navigation : elle démarre avec elle.",
+                CAMERAS["tete"][3])
     return ("Pas d'image des visiteurs : la détection des visiteurs ne tourne pas.",
             "lancez g1-visiteurs --image (cadres dessinés sur l'image)")
 
@@ -167,6 +185,7 @@ def etat_camera(request: Request):
     return {"ros": {"actif": actif, "erreur": pont.erreur},
             "sources": sources,
             "noeud": pont.dernier(SUJET_ETAT_CAMERA) if actif else None,
+            "noeud_tete": pont.dernier(SUJET_ETAT_CAMERA_TETE) if actif else None,
             "visiteurs": None if visiteurs is None else {
                 "age_s": visiteurs.get("age_recu_s"), "nombre": len(visiteurs.get("personnes") or []),
                 "perime": visiteurs.get("perime")},

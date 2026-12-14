@@ -90,6 +90,14 @@ CAS = [
     ("PUT", "/api/lieux/demo/etages/rdc/monde", {}, None, "lieu", "Monde enregistré"),
     ("POST", "/api/lieux/demo/etages/rdc/monde/generer", None, None, "lieu", "Carte refaite"),
     ("PUT", "/api/lieux/demo/principal", {"theta": 1.57}, None, "lieu", "Point principal déplacé"),
+    # vague 7 (section 14.8) : le recalage et les réglages du robot
+    ("POST", "/api/recalage/recaler", {"salle": "b204"}, None, "recalage", "Recaler maintenant : Salle B204"),
+    ("POST", "/api/recalage/recaler", {}, None, "recalage", "Recaler maintenant (le point le plus proche)"),
+    ("POST", "/api/recalage/annuler", {}, None, "recalage", "Annuler le recalage"),
+    ("POST", "/api/recalage/demarrer", {"lieu": "demo"}, None, "recalage", "Lancer le recalage"),
+    ("POST", "/api/recalage/arreter", None, None, "recalage", "Arrêter le recalage"),
+    ("PUT", "/api/lieux/demo/reglages-robot", {"robot": {"course": False}}, None, "lieu",
+     "Réglages du robot enregistrés"),
     ("POST", "/api/truc/inconnu", {}, None, "autre", "POST /api/truc/inconnu"),
 ]
 

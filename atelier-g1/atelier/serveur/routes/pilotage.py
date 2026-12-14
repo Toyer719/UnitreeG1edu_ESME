@@ -19,6 +19,9 @@ g1_pilotage.logique) : ce relais les reprend telles quelles, statut et message c
   WS   /ws/pilotage                    joystick : relayé vers /joystick du nœud (homme mort au nœud)
 
 ARRÊT : si le nœud ne répond pas, le serveur publie quand même /guide/stop et le dit (503).
+Vague 7 (section 14.6) : en course (802), le nœud refuse danses et chorégraphies (409, MESSAGE_DANSE_EN_COURSE) ; le
+relais rend son refus tel quel. GET /api/pilotage/config donne aussi modes_course, modes_navigation et
+message_danse_en_course.
 Dossier des chorégraphies : $ATELIER_CHOREGRAPHIES (tests), sinon ~/robot-g1/choregraphies.
 """
 import asyncio
@@ -169,6 +172,9 @@ def config(request: Request):
         "confirmations": dict(D.TEXTES_CONFIRMATION),
         "limites_marche": limites, "vitesse_max_refusee": refus_vitesse,
         "vitesses_min": dict(R.VITESSES_MIN_PONT), "modes_marche": list(D.MODES_MARCHE),
+        # vague 7 (section 14.6) : la course, acceptée pour naviguer, pas pour les danses et chorégraphies
+        "modes_course": list(D.MODES_COURSE), "modes_navigation": list(D.MODES_NAVIGATION_DEFAUT),
+        "message_danse_en_course": D.MESSAGE_DANSE_EN_COURSE,
         "periode_joystick_s": D.PERIODE_JOYSTICK_S,
         "delai_homme_mort_s": D.DELAI_HOMME_MORT_S,
         "articulations": [{"nom": nom, "indice": i, "bas": D.LIMITES_BRAS[nom][0], "haut": D.LIMITES_BRAS[nom][1]}
@@ -650,8 +656,8 @@ async def ws_pilotage(ws: WebSocket):
             pass
         try:
             await ws.close()
-        except RuntimeError:
-            pass
+        except (RuntimeError, WebSocketDisconnect):
+            pass                            # la page est déjà partie (vague 7 : plus de trace dans le journal)
 
 
 async def _envoyer(ws, message):

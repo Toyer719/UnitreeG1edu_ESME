@@ -57,6 +57,16 @@ Vague 5 (section 12.6 du plan) :
      identity.id, et même api_id quand la réponse le donne) : les autres programmes du robot
      lisent aussi 7001 et leurs réponses arrivent sur le même sujet.
 
+Vague 7 (section 14.6 du plan) : le mode course (802, choisi à la télécommande) est accepté par
+défaut pour naviguer, comme la marche : modes_marche vaut MODES_NAVIGATION_DEFAUT (500, 501, 801,
+802). Un lieu peut refuser la course (robot.course: false de lieu.yaml : navigation.launch.py donne
+alors modes_marche [500, 501, 801]) : 802 donne pas_en_marche, avec un message qui le dit. Assis
+(3), amorti (1) et pas démarré (0) restent refusés, et modes_marche ne peut pas les contenir. Les
+seuils de marche en course ne sont pas mesurés : la vitesse minimale reste celle de la marche (à
+mesurer à la séance 3, python3 -m g1_bridge.mesure). Le pont ne change jamais le mode du robot.
+/pont/etat : champ course (vrai en 802) dans mode_robot, et le message dit « en marche normale »
+ou « en mode course ».
+
 Un /cmd_vel ignoré (garde, verrou, repérage, pilotage, mode) n'est pas gardé : il ne sert pas
 plus tard.
 """
@@ -116,6 +126,13 @@ MODES_MARCHE = (500, 501, 801)
 # Copies de atelier.lieu.pilotage (MODES_COURSE, NOMS_MODES, DANSE_PREFIXE), pour les messages ;
 # test/test_reglages.py compare nom_mode et message_pas_en_marche à ceux d'atelier
 MODES_COURSE = (802,)
+# Vague 7 (section 14.6 du plan) : modes où la navigation marche par défaut, la marche et la course
+# (copie exacte de atelier.lieu.pilotage.MODES_NAVIGATION_DEFAUT, comparée par
+# test/test_reglages.py)
+MODES_NAVIGATION_DEFAUT = MODES_MARCHE + MODES_COURSE
+# Modes où le robot ne marche jamais : pas démarré, amorti, assis. modes_marche ne peut pas les
+# contenir (un réglage qui les accepterait est refusé au lancement)
+MODES_JAMAIS_EN_MARCHE = (0, 1, 3)
 NOMS_MODES = {0: 'pas démarré', 1: 'amorti', 2: 'accroupi', 3: 'assis', 4: 'debout, verrouillé',
               500: 'démarrage', 501: 'marche', 702: 'se relève', 706: 'accroupi ↔ debout',
               801: 'marche', 802: 'course'}
@@ -162,7 +179,8 @@ class Reglages:
     zone_morte_lin: float = ZONES_MORTES['lin']
     zone_morte_rot: float = ZONES_MORTES['rot']
     lire_mode: bool = True
-    modes_marche: list = field(default_factory=lambda: list(MODES_MARCHE))
+    # vague 7 (section 14.6) : la marche et la course par défaut
+    modes_marche: list = field(default_factory=lambda: list(MODES_NAVIGATION_DEFAUT))
 
     BOOLEENS = ('exiger_reperage', 'lire_mode')
 
@@ -183,7 +201,14 @@ class Reglages:
                 if not isinstance(valeur, (list, tuple)) or not valeur or not all(
                         isinstance(m, int) and not isinstance(m, bool) and m >= 0 for m in valeur):
                     erreurs.append(f'modes_marche doit être une liste de modes (nombres entiers, '
-                                   f'ex. [500, 501, 801]), pas {valeur!r}')
+                                   f'ex. [500, 501, 801, 802]), pas {valeur!r}')
+                elif set(valeur) & set(MODES_JAMAIS_EN_MARCHE):
+                    # vague 7 : assis, amorti et pas démarré restent refusés, quoi qu'on règle
+                    interdits = ', '.join(f'{m} ({NOMS_MODES[m]})' for m in sorted(
+                        set(valeur) & set(MODES_JAMAIS_EN_MARCHE)))
+                    erreurs.append(f'modes_marche contient {interdits} : le robot n\'y marche '
+                                   'pas, ces modes restent refusés (marche 500, 501, 801 et '
+                                   'course 802 seulement)')
                 continue
             if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) \
                     or not math.isfinite(valeur):
@@ -359,8 +384,10 @@ def nom_mode(fsm):
 def message_pas_en_marche(fsm):
     """Ce qui se passe, puis quoi faire (copie de atelier.lieu.pilotage.message_pas_en_marche)."""
     if fsm in MODES_COURSE:
-        return (f'Le robot est en mode course ({fsm}) : passez en marche normale à la '
-                'télécommande. La navigation ne marche pas en mode course.')
+        # vague 7 : la course n'est refusée que si le lieu la refuse (modes_marche sans 802)
+        return (f'Le robot est en mode course ({fsm}), que ce lieu refuse pour naviguer : passez '
+                'en marche normale à la télécommande, ou acceptez la course dans Naviguer › ⚙ '
+                'Avancé › Réglages du robot (elle compte au prochain lancement de la navigation).')
     suite = ' : il ignore les ordres de marche. '
     if fsm in (0, 1):
         return (f'Le robot n\'est pas démarré (mode {fsm}, {nom_mode(fsm)})' + suite
@@ -547,9 +574,24 @@ class Pont:
                     f'pouvoir repartir.')
         if etat == 'demarrage':
             return 'Vérification du lien avec le robot (arrêt envoyé au lancement)…'
+        allure = self.allure(t)
         if etat == 'en_mouvement':
-            return 'Le robot suit la navigation.' + self._mode_inconnu(t)
-        return 'Prêt : le robot attend un ordre de déplacement.' + self._mode_inconnu(t)
+            return ('Le robot suit la navigation' + (f', {allure}' if allure else '') + '.'
+                    + self._mode_inconnu(t))
+        return ('Prêt' + (f', {allure}' if allure else '') + ' : le robot attend un ordre de '
+                'déplacement.' + self._mode_inconnu(t))
+
+    def allure(self, t=None):
+        """
+        Vague 7 : « en mode course » ou « en marche normale » d'après le mode lu, sinon ''.
+
+        Dit dans le message de /pont/etat quand le robot peut marcher (pret, en_mouvement) :
+        l'Atelier l'affiche tel quel (pastille du robot, Naviguer).
+        """
+        fsm = self.mode_connu(t)
+        if fsm is None or fsm not in self.reglages.modes_marche:
+            return ''
+        return 'en mode course' if fsm in MODES_COURSE else 'en marche normale'
 
     def etat_mode(self, t=None):
         """Champ mode_robot de /pont/etat ; None si la lecture du mode est désactivée."""
@@ -560,7 +602,9 @@ class Pont:
         return {'fsm': fsm, 'nom': nom_mode(fsm), 'en_marche': self.en_marche(t),
                 'age_s': None if self.t_mode is None else round(max(0.0, t - self.t_mode), 3),
                 'modes_marche': [int(m) for m in self.reglages.modes_marche],
-                'lectures': self.lectures_envoyees}
+                'lectures': self.lectures_envoyees,
+                # vague 7 (section 14.6) : vrai si le robot est en mode course (802)
+                'course': fsm in MODES_COURSE}
 
     def etat(self, t=None):
         """Renvoie le message de /pont/etat, conforme au schéma etat_pont."""

@@ -54,6 +54,10 @@ ECART_MAX_M = 1.0               # pose trouvée / pose annoncée : au-delà, ech
 ECART_MAX_RAD = 0.5
 SAUT_M = 0.5                    # correction de map → odom comptée comme un saut
 SAUT_RAD = 0.3
+# Vague 7 (corrections après la revue, section 14.14 du plan) : une demande de repérage dont l'id commence ainsi vient
+# du recalage sur une mire. Si elle échoue alors que le robot était repéré, le relais GARDE le repérage d'avant (la
+# mire est un plus, jamais une condition : décision D) et le dit par le champ « garde » de /reperage/etat.
+PREFIXE_DEMANDE_RECALAGE = "recalage-"
 
 # Faux G1 (paquet g1_jumeau) : dérive de son odométrie /state_estimator/odom_pelvis
 DERIVE_ECHELLE = 0.02           # les déplacements sont comptés 2 % trop longs
@@ -108,12 +112,14 @@ DELAI_MODE_PERIME_S = 3.0       # un mode lu il y a plus longtemps est inconnu (
 
 # Le pont publie ces champs depuis la vague 5 : l'exemple complet les a aussi (le test du paquet
 # g1_bridge veut les mêmes champs que Pont().etat()). Robot en marche (501), lu il y a 0,4 s.
+# Vague 7 (section 14.6) : modes_marche par défaut [500, 501, 801, 802] (la course est acceptée pour
+# naviguer) et le champ course de mode_robot (vrai en 802).
 EXEMPLE_ETAT_PONT.update(
     demande={"vx": 0.3, "vy": 0.0, "wz": 0.1},
     minimums={"vitesse_min_lin": VITESSES_MIN_PONT["lin"], "vitesse_min_rot": VITESSES_MIN_PONT["rot"],
               "zone_morte_lin": ZONES_MORTES_PONT["lin"], "zone_morte_rot": ZONES_MORTES_PONT["rot"]},
-    mode_robot={"fsm": 501, "nom": "marche", "en_marche": True, "age_s": 0.4, "modes_marche": [500, 501, 801],
-                "lectures": 412})
+    mode_robot={"fsm": 501, "nom": "marche", "en_marche": True, "age_s": 0.4, "modes_marche": [500, 501, 801, 802],
+                "lectures": 412, "course": False})
 
 # /pont/etat de la vague 5 : les champs facultatifs demande, minimums et mode_robot, avec l'état
 # pas_en_marche
@@ -124,8 +130,8 @@ EXEMPLE_ETAT_PONT_V5 = dict(
     consigne={"vx": 0.0, "vy": 0.0, "wz": 0.0}, demande={"vx": 0.1, "vy": 0.0, "wz": 0.0},
     minimums={"vitesse_min_lin": VITESSES_MIN_PONT["lin"], "vitesse_min_rot": VITESSES_MIN_PONT["rot"],
               "zone_morte_lin": ZONES_MORTES_PONT["lin"], "zone_morte_rot": ZONES_MORTES_PONT["rot"]},
-    mode_robot={"fsm": 3, "nom": "assis", "en_marche": False, "age_s": 0.4, "modes_marche": [500, 501, 801],
-                "lectures": 37})
+    mode_robot={"fsm": 3, "nom": "assis", "en_marche": False, "age_s": 0.4, "modes_marche": [500, 501, 801, 802],
+                "lectures": 37, "course": False})
 
 
 def vitesse_effective(vx, vy, wz, plafonds=None, minimums=None, zones=None):
@@ -211,6 +217,12 @@ def valider_message(type_message, donnees):
     if type_message not in TYPES_MESSAGES:
         raise ValueError(f"type de message inconnu : {type_message} (types : {', '.join(TYPES_MESSAGES)})")
     return valider_donnees(type_message, donnees)
+
+
+def demande_du_recalage(identifiant):
+    """Vrai si l'id d'une demande de repérage (/reperage/demander) est celui d'une correction demandée par le
+    recalage sur une mire (PREFIXE_DEMANDE_RECALAGE) : un échec garde alors le repérage d'avant."""
+    return isinstance(identifiant, str) and identifiant.startswith(PREFIXE_DEMANDE_RECALAGE)
 
 
 # ---------------------------------------------------------------- repère d'Unitree et marque au sol

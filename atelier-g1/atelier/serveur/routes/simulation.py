@@ -11,6 +11,8 @@
           pont, Nav2, guide) : aucune vitesse ne va directement à Gazebo
         mode robot : g1-jetson demarrer --lieu L --etage E (navigation dans le conteneur du
           Jetson) ; seulement au câble, serveur lancé après source ~/robot-g1/setup/robot.sh
+        vague 7 (section 14.4) : dans les trois modes, le nœud recalage est lancé avec la navigation, sur le PC
+        (routes/recalage.py, demarrer_avec_navigation) ; un échec n'est qu'un avertissement
   POST /api/simulation/arreter      arrête tout ce qui a été lancé (mode robot : g1-jetson arreter)
   GET  /api/simulation/etat         processus, simulation en cours, pont ROS 2
   POST /api/guide/aller {cible, accompagner?, retour?}
@@ -43,6 +45,7 @@ from atelier.lieu import (MODES_NAVIGATION, ErreurLieu, charger_itineraires, cha
 from ..communs import ErreurAtelier, dossier_du_lieu, etage_du_lieu, exiger_point_principal, verifier_id
 from ..processus import CommandeAbsente, commande, lancer_et_attendre
 from .scan import cable_branche, interface_robot, scan_robot_simule_actif
+from . import recalage as recalage_mires
 
 routeur = APIRouter(tags=["simulation et guide"])
 
@@ -172,6 +175,10 @@ async def demarrer(demande: DemandeSimulation, request: Request):
         etat.simulation = {"lieu": demande.lieu, "etage": demande.etage, "dossier": str(dossier), "monde": None,
                            "debut": time.time(), "avertissements": [], "mode": "robot", "en_cours": True,
                            "sortie": sortie}
+        avertissement = await run_in_threadpool(_recalage, "demarrer", etat, demande.lieu, demande.etage, "robot",
+                                                dossier)
+        if avertissement:
+            etat.simulation["avertissements"].append(avertissement)
         return etat_simulation(etat)
     if commande("g1-monde") is None:
         raise ErreurAtelier(503, "Impossible de lancer la simulation : la commande g1-monde n'est pas "
@@ -229,7 +236,22 @@ async def demarrer(demande: DemandeSimulation, request: Request):
         raise ErreurAtelier(503, f"Impossible de lancer la simulation : {e}.") from None
     etat.simulation = {"lieu": demande.lieu, "etage": demande.etage, "dossier": str(dossier),
                        "monde": monde, "debut": time.time(), "avertissements": avertissements, "mode": mode}
+    if navigation:
+        avertissement = await run_in_threadpool(_recalage, "demarrer", etat, demande.lieu, demande.etage, mode, dossier)
+        if avertissement:
+            avertissements.append(avertissement)
     return etat_simulation(etat)
+
+
+def _recalage(quoi, etat, *args):
+    """Vague 7 (section 14.4) : lance ou arrête le nœud recalage avec la navigation (accroches de routes/recalage.py,
+    agent Recalage) ; rend un avertissement ou None ; jamais d'exception (la navigation tourne même sans lui)."""
+    try:
+        if quoi == "demarrer":
+            return recalage_mires.demarrer_avec_navigation(etat, *args)
+        return recalage_mires.arreter_avec_navigation(etat)
+    except Exception as e:      # noqa: BLE001 : le recalage n'empêche jamais la navigation
+        return f"Le recalage sur les mires n'a pas pu être {'lancé' if quoi == 'demarrer' else 'arrêté'} : {e}."
 
 
 def _journal_avant_arret(etat):
@@ -246,6 +268,7 @@ async def arreter(request: Request):
     if etat.mode() == "robot" and etat.simulation.get("en_cours"):
         # vague 6 (section 13.3) : la boîte noire garde d'abord le journal du conteneur (fini les journaux perdus)
         await run_in_threadpool(_journal_avant_arret, etat)
+        await run_in_threadpool(_recalage, "arreter", etat)
         r = await run_in_threadpool(lancer_et_attendre, "g1-jetson", ["arreter"], 60.0) \
             if commande("g1-jetson") is not None else {"code": None, "sortie": "g1-jetson absent"}
         etat.simulation["en_cours"] = False
@@ -253,7 +276,9 @@ async def arreter(request: Request):
             raise ErreurAtelier(502, "Le conteneur du robot ne s'est pas arrêté proprement : vérifiez avec "
                                      "g1-jetson etat, puis g1-jetson arreter.", sortie=r["sortie"])
         return etat_simulation(etat)
-    # la navigation d'abord, puis le faux slam_operate, puis Gazebo (le faux service du scan continue)
+    # vague 7 : le recalage d'abord ; puis la navigation, le faux slam_operate et Gazebo (le faux service du scan
+    # continue)
+    await run_in_threadpool(_recalage, "arreter", etat)
     for role in reversed(ROLES):
         await run_in_threadpool(etat.gestionnaire.arreter, role)
     return etat_simulation(etat)

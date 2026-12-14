@@ -447,3 +447,31 @@ def test_chronologie_sans_l_accuse_de_reception_des_commandes_de_la_demo():
         d.ajouter("/accueil/evenement", "std_msgs/msg/String", T0 + 1.0 + i, _string(dict(e, version=1)))
     textes = [c["texte"] for c in A.chronologie(d, [], _manifeste()) if c["genre"] == "demo"]
     assert textes == ["Démo : Un visiteur a touché la borne.", "Démo : Pause : arrêt demandé pendant la visite."]
+
+
+def test_chronologie_des_recalages(lieu):
+    """Assemblage de la vague 7 (section 14.4) : chaque recalage sur une mire a son début et sa fin dans la chronologie
+    (/recalage/etat, 2 Hz) ; le premier message, d'avant la séance, ne compte pas s'il dit une fin ; l'échec, le refus
+    et l'annulation sont « à regarder »."""
+    d = Donnees()
+    suite = [("fini", {"salle": "accueil", "message": "Recalé : le robot est à 3 cm de sa place."}),   # d'avant
+             ("repos", {}),
+             ("observation", {"salle": "b204", "declencheur": "arrivee"}),
+             ("observation", {"salle": "b204", "declencheur": "arrivee"}),
+             ("placement", {"salle": "b204", "declencheur": "arrivee"}),
+             ("fini", {"salle": "b204", "message": "Recalé : le robot est à 4 cm de sa place."}),
+             ("fini", {"salle": "b204", "message": "Recalé : le robot est à 4 cm de sa place."}),
+             ("observation", {"salle": "cdi", "nom": "CDI", "declencheur": "manuel"}),
+             ("annule", {"salle": "cdi", "message": "Recalage annulé : ARRÊT demandé.", "probleme": "arret"}),
+             ("observation", {"salle": "b204", "declencheur": "retour"}),
+             ("echec", {"salle": "b204", "message": "La mire n'est pas vue.", "probleme": "mire_absente"})]
+    for i, (etat, plus) in enumerate(suite):
+        d.ajouter("/recalage/etat", "std_msgs/msg/String", T0 + 1.0 + i, _string(dict(plus, version=1, etat=etat)))
+    lignes = [(c["texte"], c["gravite"]) for c in A.chronologie(d, [], _manifeste(), (), lieu)
+              if c["genre"] == "recalage"]
+    assert lignes == [("Recalage : début (Salle B204, à l'arrivée)", "info"),
+                      ("Recalé : le robot est à 4 cm de sa place.", "info"),
+                      ("Recalage : début (CDI, « Recaler maintenant »)", "info"),
+                      ("Recalage annulé : ARRÊT demandé.", "attention"),
+                      ("Recalage : début (Salle B204, au retour à l'accueil)", "info"),
+                      ("Recalage : La mire n'est pas vue.", "attention")]

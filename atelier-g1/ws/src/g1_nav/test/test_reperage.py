@@ -362,3 +362,184 @@ def test_memes_entrees_pour_le_relais():
     r = ReperageAmcl(MARQUE, horloge=Horloge())
     r.sur_odometrie((1.0, 2.0, 0.3), 12.0)
     assert conforme(r)['etat'] == 'non_repere' and r.map_odom() is None
+
+
+# ----------------------------------------------------- vague 7 : corrections du recalage
+# Une correction demandée par le recalage sur une mire (id « recalage-… ») ne fait jamais perdre
+# un repérage qui marchait (décision D : la mire est un plus, jamais une condition ; 14.14).
+
+OK_1804 = json.dumps({'succeed': True, 'errorCode': 0, 'info': 'ok'})
+
+
+def banc_repere(**options):
+    """Un banc dont le robot est repéré à la marque, puis a avancé de 3 m (dérive comprise)."""
+    b = Banc(**options)
+    b.reperer()
+    b.avancer(dx=3.0)
+    b.relocaliser()
+    assert conforme(b.r)['etat'] == 'repere' and proche(b.pose_carte(), b.verite, 0.01, 0.01)
+    return b
+
+
+def correction(b, decalage=(0.05, 0.02, 0.01), ident='recalage-1-1'):
+    """La demande du recalage : la pose tirée de la mire (la vérité à quelques centimètres)."""
+    pose = composer_poses(b.verite, decalage)
+    return b.r.demander({'id': ident, 'x': pose[0], 'y': pose[1], 'theta': pose[2]})
+
+
+def garde(b):
+    """Le repérage d'avant est gardé : repéré, map → odom publié, champ garde vrai."""
+    e = conforme(b.r)
+    assert e['etat'] == 'repere' and e['repere'] is True, e
+    assert e['garde'] is True and e['raison_garde'], e
+    assert e['demande'].startswith('recalage-'), e
+    assert 'position d\'avant est gardée' in e['message'], e
+    assert b.r.map_odom() is not None
+    assert proche(b.pose_carte(), b.verite, 0.01, 0.01)
+    return e
+
+
+def test_correction_du_recalage_reussie():
+    b = banc_repere()
+    requete = correction(b)
+    assert conforme(b.r)['etat'] == 'en_cours' and b.r.map_odom() is not None
+    b.r.sur_reponse(requete['id'], 0, OK_1804)
+    b.horloge.avancer(0.1)
+    b.relocaliser()
+    e = conforme(b.r)
+    assert e['etat'] == 'repere' and e['garde'] is False and e['raison_garde'] is None, e
+    assert e['demande'] == 'recalage-1-1'
+
+
+def test_correction_du_recalage_refusee_garde_le_reperage():
+    """Le service refuse 1804 (le faux service : pose annoncée trop loin) : rien n'est perdu."""
+    b = banc_repere()
+    requete = correction(b)
+    refus = json.dumps({'succeed': False, 'errorCode': 5, 'info': 'relocalisation impossible'})
+    b.relocaliser()                      # la relocalisation continue pendant l'attente
+    assert b.r.sur_reponse(requete['id'], 0, refus)
+    e = garde(b)
+    assert 'relocalisation impossible' in e['raison_garde']
+    b.horloge.avancer(1.0)
+    b.relocaliser()
+    b.r.pas()
+    assert conforme(b.r)['etat'] == 'repere'          # et le repérage continue comme avant
+
+
+def test_correction_du_recalage_sans_reponse_garde_le_reperage():
+    """1804 sans réponse (service muet) : après le délai, le repérage d'avant est gardé."""
+    b = banc_repere()
+    correction(b)
+    for _ in range(11):
+        b.horloge.avancer(1.0)
+        b.relocaliser()
+        b.r.pas()
+    e = garde(b)
+    assert 'unitree_slam' in e['raison_garde']
+
+
+def test_correction_du_recalage_sans_relocalisation_garde_puis_perdu():
+    """1804 acceptée mais plus aucune relocalisation : map → odom reste, l'état devient perdu."""
+    b = banc_repere()
+    requete = correction(b)
+    b.r.sur_reponse(requete['id'], 0, OK_1804)
+    b.horloge.avancer(15.1)
+    b.r.pas()
+    e = conforme(b.r)
+    assert e['garde'] is True and b.r.map_odom() is not None, e
+    b.r.pas()                            # la relocalisation a cessé : perdu, comme toujours
+    e = conforme(b.r)
+    assert e['etat'] == 'perdu' and b.r.map_odom() is not None, e
+    b.relocaliser()                      # elle revient : repéré, sans rien redemander
+    assert conforme(b.r)['etat'] == 'repere'
+
+
+def test_correction_du_recalage_pose_annoncee_fausse_de_29_degres():
+    """
+    La mire donne un cap faux de 29,5° (accepté par le recalage d'avant la correction).
+
+    Le robot se retrouve où il était : la relocalisation fait foi, le repérage est gardé.
+    """
+    b = banc_repere()
+    requete = correction(b, decalage=(0.0, 0.0, math.radians(29.5)))
+    b.r.sur_reponse(requete['id'], 0, OK_1804)
+    b.horloge.avancer(0.1)
+    b.relocaliser()
+    e = garde(b)
+    assert 'de la position annoncée' in e['raison_garde']
+
+
+def test_correction_du_recalage_loin_de_tout_reste_un_echec():
+    """Pose trouvée loin de la pose annoncée ET de celle d'avant : plus rien ne se recoupe."""
+    b = banc_repere()
+    requete = correction(b)
+    b.r.sur_reponse(requete['id'], 0, OK_1804)
+    b.horloge.avancer(0.1)
+    b.relocaliser(decalage=(2.0, 0.0, 0.0))
+    e = conforme(b.r)
+    assert e['etat'] == 'echec' and e['garde'] is False and b.r.map_odom() is None, e
+
+
+def test_correction_du_recalage_mal_formee_garde_le_reperage():
+    b = banc_repere()
+    assert b.r.demander({'id': 'recalage-2-1', 'x': 1.0}) is None
+    garde(b)
+
+
+def test_correction_du_recalage_sans_reperage_avant_reste_un_echec():
+    """Robot pas repéré avant la demande : rien à garder."""
+    b = Banc()
+    b.r.sur_odometrie(b.odom, b.stamp)
+    requete = b.r.demander({'id': 'recalage-1-1', 'x': 2.5, 'y': 10.0, 'theta': 0.0})
+    b.r.sur_reponse(requete['id'], 3204, '')
+    e = conforme(b.r)
+    assert e['etat'] == 'echec' and e['garde'] is False and b.r.map_odom() is None
+
+
+def test_demande_de_l_atelier_en_echec_ne_garde_rien():
+    """« Repérer le robot » (id de l'Atelier) qui échoue : comme avant, plus de map → odom."""
+    b = banc_repere()
+    b.r.demander({'id': 'atelier-7'})
+    b.horloge.avancer(10.1)
+    b.r.pas()
+    e = conforme(b.r)
+    assert e['etat'] == 'echec' and e['garde'] is False and b.r.map_odom() is None
+
+
+def test_deux_corrections_de_suite_gardent_l_etat_d_avant_la_premiere():
+    b = banc_repere()
+    correction(b, ident='recalage-1-1')
+    requete = correction(b, ident='recalage-1-2')
+    b.relocaliser()
+    b.r.sur_reponse(requete['id'], 3204, '')
+    garde(b)
+
+
+def test_amcl_correction_du_recalage_gardee():
+    h = Horloge()
+    r = ReperageAmcl(MARQUE, horloge=h)
+    fine = [0.0] * 36
+    fine[0] = fine[7] = 0.01
+    moyenne = [0.0] * 36
+    moyenne[0] = moyenne[7] = 0.09           # 0,3 m : pas assez pour « repéré », pas « perdu »
+    r.demander({'id': 'a'})
+    r.sur_pose_amcl(MARQUE, fine)
+    assert conforme(r)['etat'] == 'repere'
+    r.demander({'id': 'recalage-1-1', 'x': 2.6, 'y': 10.0, 'theta': 0.0})
+    assert conforme(r)['etat'] == 'en_cours'
+    r.sur_pose_amcl(MARQUE, moyenne)
+    h.avancer(15.5)
+    r.pas()
+    e = conforme(r)
+    assert e['etat'] == 'repere' and e['garde'] is True and e['raison_garde'], e
+    # AMCL vraiment perdu pendant la correction : echec
+    r.demander({'id': 'recalage-1-2', 'x': 2.6, 'y': 10.0, 'theta': 0.0})
+    large = [0.0] * 36
+    large[0] = large[7] = 0.36
+    r.sur_pose_amcl(MARQUE, large)
+    h.avancer(15.5)
+    r.pas()
+    e = conforme(r)
+    assert e['etat'] == 'echec' and e['garde'] is False, e
+    assert r.demander({'id': 'recalage-1-3', 'x': 1.0}) is None
+    assert conforme(r)['etat'] == 'echec'

@@ -1,16 +1,17 @@
 # Tests de bout en bout de l'Atelier G1
 
-Scripts sans fenêtre qui reprennent les critères de recette (sections 7, 9.10, 10, 11, 12 et 13 du plan),
+Scripts sans fenêtre qui reprennent les critères de recette (sections 7, 9.10, 10, 11, 12, 13 et 14 du plan),
 et `tout.sh` qui les lance tous et affiche un bilan (agents Intégrateur et Testeur).
 
 ```bash
-~/robot-g1/tests_e2e/tout.sh            # les 42 critères, puis « N / 42 »
+~/robot-g1/tests_e2e/tout.sh            # les 48 critères, puis « N / 48 »
 ~/robot-g1/tests_e2e/tout.sh 7 8        # seulement les critères 7 et 8
 ~/robot-g1/tests_e2e/tout.sh 11 12 13   # le scan intégré (le 11 garde sa session pour le 12 et le 13)
 ~/robot-g1/tests_e2e/tout.sh 16 17 18 19 20   # le vrai robot en répétition (vague 3, section 10 du plan)
 ~/robot-g1/tests_e2e/tout.sh 21 22 23 24 25 26 27 28 29 30   # la vague 4 (section 11 du plan)
 ~/robot-g1/tests_e2e/tout.sh 31 32 33 34 35 36   # la vague 5 (section 12.10 du plan)
 ~/robot-g1/tests_e2e/tout.sh 37 38 39 40 41 42   # la vague 6 (section 13.9 du plan)
+~/robot-g1/tests_e2e/tout.sh 43 44 45 46 47 48   # la vague 7 (section 14.9 du plan)
 ~/robot-g1/tests_e2e/critere_08_service_robot.sh    # un critère seul, sortie à l'écran
 ```
 
@@ -58,6 +59,12 @@ et `tout.sh` qui les lance tous et affiche un bilan (agents Intégrateur et Test
 | `critere_40_voix.sh` | vague 6, agent Voix : le faux G1 et `g1-voix` : `/robot/dire` → 1003 bien formés (PCM 16 kHz en morceaux de 96 000 octets au plus, même stream_id, durée à 5 % près du WAV de Piper), trois phrases dans l'ordre, priorités haute et sécurité (1004 d'abord), volume 1006, taire, sortie robot_tts (1001) et borne (WAV servi), écart compté pour un 1003 mal formé, robot muet sans plantage | 40 s |
 | `critere_41_demo.sh` | vague 6, agent Borne et orchestrateur : démo complète en simulation, trois visiteurs de suite (salutation, choix à la borne, accompagnement, arrivée à moins de 0,3 m, retour à l'accueil), statistiques, la voix (sortie borne) qui dit les salutations (assemblage), arrêt propre | 6 min |
 | `critere_42_securite_demo.sh` | vague 6, agent Borne et orchestrateur : en répétition, une visite à chaque cas (ARRÊT, « Bloquer », faux G1 assis, pont tué, pilotage) : la démo se met en pause et rien ne repart seul (15 s sans mouvement, aucun 7105 non nul) ; choix refusé pendant la pause ; « Reprendre » loin de l'accueil refusé, « Ramener à l'accueil » | 3 min |
+| `critere_43_mires_pdf.sh` | vague 7, agent ArUco : mires de trois points par l'API (numéros 0, 1, 2 ; 13 à 18 jamais), refus en français (numéro réservé ou en double, mire murale liée à moins de 0,6 m, mire au sol sous un objet), lieu sans mire inchangé ; PDF du lieu et d'un point (une page A4 par mire) rendu par `pdftoppm` : un seul marqueur par page, du bon numéro, à la taille demandée à 0,5 mm près, trait de 100 mm, textes (nom, numéro, consigne de pose) ; `g1-mire imprimer --lieu` ; arrêt lié sur la mire (pose d'arrivée, pose d'arrêt) | 1 min |
+| `critere_44_mires_interface.sh` | vague 7, agent ArUco : Firefox sans fenêtre (WebGL) : ajouter une mire à un point (numéro libre, au sol à 0,8 m devant), la déplacer et la tourner en 3D, mêmes coordonnées en Plan 2D et retour en 3D, arrêt lié (0 m au sol ; mur refusé sous 0,6 m), « Imprimer les mires » et « Imprimer sa mire » (le PDF répond), Simulation et Réel, aucune erreur dans la page. **WebGL demande l'affichage X de la session (`DISPLAY=:1`)** : sans lui, « en attente » (77) | 2 à 3 min |
+| `critere_45_recalage.sh` | vague 7, agent Recalage : répétition par l'Atelier avec la caméra de la tête de Gazebo et des mires ; relocalisation décalée exprès de 0,36 m : arrivée à b204, recalage `observation → correction → placement → fini`, repérage et robot à moins de 0,1 m de la vérité, retour automatique après le recalage ; arrêt lié sur la mire du CDI (robot posé sur la mire, fin à l'aveugle) ; recalage au retour à l'accueil ; « Recaler maintenant » ; la mire de b204 écrite avec une orientation fausse de 29,3° dans `salles.yaml` : `refuse` (`ecart_enorme`), aucune correction du repérage, le robot reste repéré, le retour automatique part quand même et le robot rentre à l'accueil | 8 à 10 min |
+| `critere_46_securite_recalage.sh` | vague 7, agent Recalage : pendant un recalage, ARRÊT, « Bloquer », faux G1 assis, pilotage : `annule`, robot arrêté, rien ne repart seul (15 s sans mouvement après la levée) ; « Annuler » dans la fenêtre du recalage : la visite continue (le retour automatique part) ; quelqu'un tout près du robot (une colonne posée dans Gazebo, dans le cercle d'arrêt de la surveillance des obstacles) : aucun petit pas n'arrive au robot, `echec` (`obstacle`), puis recalage normal une fois la colonne retirée ; mire absente, écart énorme : rien ne bouge ; un « Y aller » annule le recalage avant que Nav2 ne conduise ; jamais à moins de 0,45 m d'une mire murale | 10 à 13 min |
+| `critere_47_mode_course.sh` | vague 7, agent Mode course : faux G1 en course (802) : le pont reste prêt, le robot marche (0,9 m en 3 s) et « Y aller » arrive ; 3, 1 et 0 refusés (`pas_en_marche`, aucun pas) ; un lieu qui refuse la course : `modes_marche` sans 802 et 802 refusé ; danse et chorégraphie refusées en 802 (message), jouées en 501 ; « course » dans l'Atelier | 3 min |
+| `critere_48_camera_tete.sh` | vague 7, agent Caméra de la tête : `g1-jetson demarrer --local --dry-run` avec une fausse RealSense (le nœud couleur passé au conteneur, avec ou sans See3CAM, rien sans RealSense) ; le conteneur amd64 avec la source de test : `/camera_tete/image/compressed` à 8 Hz, 640 × 480, `/camera_tete/etat` conforme ; « Vérifier le robot » ; Gazebo : la caméra de la tête voit les mires du lieu, la pose du robot tirée d'une mire à 0,05 m et 2° de la vérité | 3 à 4 min |
 
 Critères 16 à 20 (vague 3, le vrai robot en répétition, section 10 du plan) : en répétition, la vérité terrain
 est `/g1_jumeau/odom` (et non `/odom`, l'odométrie du relais). Options :
@@ -84,9 +91,13 @@ part avec `E2E_OVERLAY=~/robot-g1/ws/install_v5_<agent>` (chargé après `ws/ins
 domaine : `E2E_DOMAINE=<domaine> E2E_PARTITION=v5_<agent> tests_e2e/tout.sh N` (section 12.11). Outils :
 `outils_coque_e2e.py` (sous-commandes `critere-31`, `captures`, `contrastes`, `arret-navigateur`),
 `critere_36_outils.py`, `outils_carte3d_e2e.py`, `outils_robot_e2e.py`, `outils_camera_e2e.py` ; le critère 33
-réutilise `outils_scan_e2e.py`. **Lancez `tout.sh` depuis un terminal de la session graphique** (`DISPLAY=:1`) :
+réutilise `outils_scan_e2e.py`. **Lancez `tout.sh` depuis un terminal de la session graphique** (`DISPLAY` y est déjà réglé : `:1` d'habitude,
+`:0` quand la session est en Wayland) :
 le critère 32 a besoin de WebGL, que Firefox sans fenêtre n'a qu'avec l'affichage X (aucune fenêtre ne s'ouvre ;
-`commun.sh` retire `DISPLAY` pour Gazebo et RViz, et le critère 32 le rend à Firefox seul). Captures de la coque :
+`commun.sh` retire l'affichage de la session pour Gazebo et RViz : `DISPLAY`, `WAYLAND_DISPLAY` et `EGL_PLATFORM` ;
+le critère 32 rend `DISPLAY` à Firefox seul). Depuis la recette de la vague 7, cela marche aussi dans une session
+Wayland lancée depuis VS Code (qui met `EGL_PLATFORM=wayland` : gardé sans `WAYLAND_DISPLAY`, il faisait planter la
+sonde graphique de Firefox, et le critère 32 échouait avec « tests sautés faute de WebGL »). Captures de la coque :
 `.venv-projet/bin/python tests_e2e/outils_coque_e2e.py captures --api http://127.0.0.1:<port> --sortie <dossier>`.
 
 Critères 37 à 42 (vague 6, section 13.9 du plan) : chacun est écrit par l'agent nommé, sur des copies du demo ;
@@ -98,6 +109,20 @@ part avec `E2E_OVERLAY=~/robot-g1/ws/install_v6_<agent>`, dans son domaine :
 commande au vrai robot (faux G1, simulation). Depuis l'assemblage de la vague 6, `commun.sh` met aussi les séances de la
 boîte noire (`ATELIER_SEANCES`, une séance s'ouvre seule quand un critère ouvre l'espace en Réel) et les sons de la voix
 (`ATELIER_VOIX_SONS`) dans le dossier du test.
+
+Critères 43 à 48 (vague 7, section 14.9 du plan) : chacun est écrit par l'agent nommé, sur des copies du demo ;
+tant que la pièce d'un autre agent manque, il répond « en attente » (77). Un agent essaie ses paquets ROS compilés à
+part avec `E2E_OVERLAY=~/robot-g1/ws/install_v7_<agent>`, dans son domaine :
+`E2E_DOMAINE=<domaine> E2E_PARTITION=v7_<agent> tests_e2e/tout.sh N` (section 14.11). Outils, un par agent :
+`outils_mires_e2e.py`, `outils_recalage_e2e.py`, `outils_course_e2e.py`, `outils_camera_tete_e2e.py`. Les critères 43
+et 48 détectent les marqueurs avec OpenCV (`.venv-projet`) ; le 44 a besoin de WebGL (`DISPLAY=:1`, comme le 32) ; les
+45, 46 et 48 font tourner la caméra de la tête de Gazebo (rendu sans fenêtre). Rien n'est envoyé au vrai robot.
+Options de la vague 7 :
+- `E2E_CAMERA_TETE=fabriquee` (critères 45 et 46) : si la caméra de la tête de Gazebo manque, une caméra fabriquée
+  par l'outil du test (la vue des mires calculée par projection) la remplace, au lieu de répondre « en attente » ;
+- `E2E_IMAGE_JETSON=<image locale>` (critère 48) : une autre image du Jetson que `g1-jetson:amd64` (une image
+  d'essai) ; sans elle, l'image amd64 doit avoir été refaite (`g1-jetson construire --arch amd64`, ou le critère 16
+  avant le 48 dans `tout.sh`), sinon « en attente ».
 
 Codes de sortie : 0 réussi, 1 échoué, 77 pas encore possible (une commande, une route ou un module manque).
 

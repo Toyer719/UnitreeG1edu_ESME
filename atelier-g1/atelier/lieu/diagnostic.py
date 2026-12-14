@@ -2,8 +2,9 @@
 
 Le diagnostic contrôle tout d'un coup ce qui fait perdre du temps au début d'une séance avec le robot : câble,
 adresse du PC, connexion « robot-g1 », réglages ROS, PC1, Jetson et LiDAR qui répondent, sujets du robot,
-services de cartographie (robot_state), mode, batterie, Jetson (clé SSH, Docker, image, place, heure),
-caméra. Chaque vérification dit OK, Attention, Problème ou Inconnu, avec UNE phrase qui dit quoi faire.
+services de cartographie (robot_state), mode, batterie, caméra de la tête (vague 7), Jetson (clé SSH,
+Docker, image, place, heure), caméra. Chaque vérification dit OK, Attention, Problème ou Inconnu, avec UNE
+phrase qui dit quoi faire.
 
 Le résultat suit le schéma « diagnostic » (atelier/lieu/schemas/diagnostic.schema.json) : il sort de
 GET /api/robot/diagnostic, de g1-diagnostic --json et de diagnostic_debut.json d'une séance. Le code des
@@ -44,6 +45,7 @@ VERIFICATIONS = {
     "services": ("robot", "Services de cartographie"),
     "mode": ("robot", "Mode du robot"),
     "batterie": ("robot", "Batterie"),
+    "camera_tete": ("robot", "Caméra de la tête"),        # vague 7 (section 14.5 du plan) : sert au recalage
     "jetson_ssh": ("jetson", "Clé SSH du Jetson"),
     "jetson_docker": ("jetson", "Docker sur le Jetson"),
     "jetson_image": ("jetson", "Image du conteneur"),
@@ -52,7 +54,7 @@ VERIFICATIONS = {
     "camera": ("jetson", "Caméra de poitrine"),
 }
 # En répétition (faux G1, sans robot), seules celles-ci ont un sens ; les autres vont dans « ignorees »
-VERIFICATIONS_REPETITION = ("ros", "sujets", "services", "mode", "batterie")
+VERIFICATIONS_REPETITION = ("ros", "sujets", "services", "mode", "batterie", "camera_tete")
 MOTIF_ID_VERIFICATION = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 
 # ---------------------------------------------------------------- actions (liste blanche)
@@ -111,6 +113,16 @@ BATTERIE_ATTENTION = 30         # % : en dessous, Attention ; sous BATTERIE_PROB
 BATTERIE_PROBLEME = 15
 PLACE_JETSON_MIN_GO = 5.0       # place libre sur le Jetson sous laquelle on prévient
 ECART_HORLOGE_MAX_S = 2.0       # écart d'horloge PC / Jetson toléré
+
+# Caméra de la tête (vague 7, section 14.5 du plan) : ok si /camera_tete/etat a moins de AGE_CAMERA_TETE_MAX_S et
+# dit « ouverte », ou si les images arrivent à IPS_CAMERA_TETE_MIN au moins ; en répétition, seulement si le lieu
+# a une mire (la caméra de Gazebo ne tourne que dans ce cas)
+SUJET_ETAT_CAMERA_TETE = "/camera_tete/etat"
+SUJET_IMAGE_CAMERA_TETE = "/camera_tete/image/compressed"
+AGE_CAMERA_TETE_MAX_S = 3.0
+IPS_CAMERA_TETE_MIN = 5.0
+CONSEIL_CAMERA_TETE = ("Relancez la navigation : la caméra de la tête démarre avec elle ; sinon g1-camera-tete "
+                       "demarrer.")
 
 # Tests : un fichier JSON de résultats simulés des vérifications système (section 13.2)
 VARIABLE_FAUX = "ATELIER_DIAGNOSTIC_FAUX"

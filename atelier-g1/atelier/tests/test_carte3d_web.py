@@ -68,11 +68,12 @@ def test_exports_du_contrat():
     arbre = _arbre(CARTE3D / "carte3d.js")
     assert {"VUES", "CALQUES", "OUTILS", "HAUTEUR_COUPE", "FOND", "creerCarte3D"} <= _exports(arbre)
     texte = (CARTE3D / "carte3d.js").read_text(encoding="utf-8")
+    # vague 7 (section 14.7) : le calque « mires » et l'outil « mire » (agent ArUco)
     assert "export const CALQUES = ['nuage', 'carte2d', 'monde', 'points', 'itineraires', 'zones', 'robot', " \
-           "'pietons', 'trajet'];" in texte
+           "'pietons', 'trajet',\n  'mires'];" in texte
     assert "export const VUES = ['dessus', 'iso', 'face'];" in texte
-    assert "export const OUTILS = ['naviguer', 'salle', 'accueil', 'noeud', 'mesurer'];" in texte
-    assert "export const HAUTEUR_COUPE = 2.2;" in texte and "export const FOND = '#1e1e1e';" in texte
+    assert "export const OUTILS = ['naviguer', 'salle', 'accueil', 'noeud', 'mesurer', 'mire'];" in texte
+    assert "export const HAUTEUR_COUPE = 2.2;" in texte and "export const FOND = '#0a1730';" in texte
 
 
 def test_methodes_du_contrat_avec_et_sans_webgl():

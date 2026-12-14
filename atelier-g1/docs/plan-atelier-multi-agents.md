@@ -14,6 +14,8 @@ Vague 5 (interface à la SolidWorks, carte 3D, scan corrigé sans reconnaissance
 
 Vague 6 (diagnostic « Vérifier le robot », boîte noire et rapport de séance, borne visiteur, démo d'accueil, voix du robot) : chaque agent lit aussi la section 13 en entier. Ses contrats font foi au même titre que ceux des sections 4 et 9 à 12.
 
+Vague 7 (mires ArUco des points et PDF à imprimer, recalage du robot sur les mires, caméra de la tête avec la navigation et dans Gazebo, mode course pour naviguer) : chaque agent lit aussi la section 14 en entier. Ses contrats font foi au même titre que ceux des sections 4 et 9 à 13.
+
 ---
 
 ## 1. Le but
@@ -143,6 +145,7 @@ Principe : le serveur ne contient aucune logique robotique. Il appelle les bibli
 │   ├── g1_equipe/                 # vague 4 : chatbot, personnalités, caméra de l'équipe (section 11.6)
 │   └── g1_accueil/                # vague 6 : nœud accueil, la démo d'accueil (section 13.4)
 ├── atelier/diagnostic/, atelier/seance/, atelier/voix/   # vague 6 : diagnostic, boîte noire, voix (section 13)
+├── atelier/mires/, atelier/recalage/   # vague 7 : PDF des mires, nœud recalage (section 14) ; contrats : atelier/lieu/{mires,recalage}.py
 ├── docker/                        # vague 3 : conteneur Humble du Jetson (section 10.2)
 ├── choregraphies/                 # vague 4 : chorégraphies du G1 ; musique/ ignoré par Git (section 11.5)
 ├── lieux/demo/                    # lieu d'exemple fourni par l'agent Données
@@ -175,6 +178,7 @@ lieux/<id>/
 ├── itineraires.yaml
 ├── zones.yaml
 ├── demo.yaml                      # vague 6 : réglages de la démo d'accueil, facultatif (section 13.4)
+│                                  # vague 7 : champ facultatif mire des salles, sections robot et recalage de lieu.yaml (section 14)
 └── modes/*.yaml                   # hors périmètre de ce plan (autre piste)
 ```
 
@@ -279,6 +283,8 @@ Vague 4 (section 11) : nouveaux états et champs de `/guide/etat`, `/guide/aller
 
 Vague 5 (section 12) : requêtes 7001 du pont sur `/api/sport/request`, état `pas_en_marche` et champ `mode_robot` de `/pont/etat`, `/g1_jumeau/mode` (12.6) ; `/camera_poitrine/image/compressed`, `/camera_poitrine/etat`, `/visiteurs/image/compressed`, champs `boite` et `image` de `/visiteurs/detectes` (12.7) ; `/unitree/slam_relocation/global_map` (12.5).
 
+Vague 7 (section 14) : `/recalage/etat`, `/recalage/demande` (14.4) ; `/camera_tete/image/compressed`, `/camera_tete/etat` (14.5) ; 802 accepté par défaut dans `modes_marche` du pont (14.6).
+
 Vague 6 (section 13) : `/api/robot_state/*` et `/g1_jumeau/services` (13.2) ; `/accueil/etat`, `/accueil/evenement`, `/accueil/choix`, `/accueil/commande` (13.4) ; `/voix/etat`, `/voix/son`, `/voix/commande`, les 1003 et 1004 de `/api/voice/request` (13.6) ; source `accueil`, priorité `securite` et champ `id` de `/robot/dire`.
 
 ### 4.3 Commandes
@@ -304,6 +310,8 @@ Vague 3 (section 10) : `g1-jetson construire|envoyer|lieu|demarrer|arreter|etat|
 Vague 4 (section 11) : `g1-lieu migrer --lieu L [--depuis-depart] [--a-blanc]` (agent Point principal) ; `g1-banc … --scene ID` (agent Passants) ; `g1-pilotage` (agent Pilotage et danses, facultatif : les commandes de l'onglet Pilotage en ligne de commande).
 
 Vague 5 (section 12) : `g1-scan traiter --refaire` et `g1-scan carte-unitree --lieu L [--etage E]` (agent Scan) ; `g1-visiteurs` et l'exécutable `camera_usb` de `g1_equipe` (agent Caméra) ; `--vitesse-max` refusée sous 0,2 m/s.
+
+Vague 7 (section 14) : `g1-recalage` (14.4) ; `g1-mire imprimer --lieu L [--salle ID]` et `g1-mire mires --lieu L` (14.3) ; `g1-camera-tete` suit la capture du conteneur (14.5) ; argument `course:=` de `navigation.launch.py` (14.6).
 
 Vague 6 (section 13) : `g1-diagnostic` (13.2), `g1-seance` (13.3), `g1-accueil` (13.4), `g1-voix` (13.6), et l'exécutable `accueil` de `g1_accueil` ; `g1-atelier --distant-complet` (13.5).
 
@@ -335,6 +343,8 @@ Vague 4 (section 11) : `GET/PUT /api/lieux/{id}/principal` (11.2) ; `/api/pilota
 
 Vague 5 (section 12.4) : `POST /api/arret`, `POST /api/arret/debloquer`, `GET /api/arret`, `GET /api/robot/liaison`, `GET …/etages/{e}/nuage` et `…/nuage/info`, `GET …/etages/{e}/monde/maillage`, `GET /api/scan/nuage` et `…/info`, `GET /api/camera/image`, `…/flux` et `…/etat` ; champ `arret` dans `/ws/etat` ; retirées : `GET/PUT /api/scan/sessions/{s}/reconnaissance`, `GET /api/scan/sessions/{s}/monde`.
 
+Vague 7 (section 14.8) : `/api/lieux/{id}/mires`, `…/mires.pdf`, `…/mires/{salle}.pdf`, `/api/recalage/*`, `GET/PUT /api/lieux/{id}/reglages-robot`, source `tete` de `/api/camera/*` ; champ `recalage` dans `/ws/etat`.
+
 Vague 6 (section 13.8) : `/api/robot/diagnostic*`, `/api/seance*` et `/api/seances*`, `/borne`, `/api/borne/*` et `/ws/borne`, `/api/demo/*`, `GET/PUT /api/lieux/{id}/demo`, `/api/voix/*` ; champs `seance`, `demo` et `voix` dans `/ws/etat` ; garde de la borne depuis le réseau (13.5).
 
 ### 4.5 Lancements ROS 2
@@ -360,6 +370,7 @@ ros2 launch g1_nav navigation.launch.py lieu:=DOSSIER etage:=ID simu:=true|false
 - `moteur:=factice` (ajout de la phase 1) : `MoteurFactice`, sans Gazebo ni Nav2, pour les essais.
 - Vague 4 (section 11) : `pietons:=corps|acteurs` pour g1_sim (11.3, défaut `corps`) ; `personnes:=true|false` pour g1_nav (11.4, détecteur de personnes au LiDAR, défaut true).
 - Vague 5 (section 12.6) : `vitesse_max:=` de g1_nav baisse aussi les vitesses maximales de Nav2 et refuse moins de 0,2 m/s ; paramètre `tolerance_orientation_rad` du guide.
+- Vague 7 (section 14) : `course:=auto|true|false` pour g1_nav (14.6, défaut `auto` : `robot.course` du lieu, vrai par défaut) ; `camera_tete:=auto|true|false` pour g1_sim (14.5, défaut `auto` : la caméra de la tête et les mires dans Gazebo seulement si l'étage a une mire).
 - Vague 3 (section 10) : `jumeau:=true|false` pour g1_sim (10.4, défaut `false` : rien ne change) ; `localisation:=simu|unitree|amcl|externe` et `pont:=auto|true|false` pour g1_nav (10.7), plus `nuage:=SUJET` et `vitesse_max:=M_PAR_S` (ajouts acceptés à l'assemblage, 10.12). `simu:=false` lance le relais `odom_vers_tf` de la section 10.5, qui remplace celui de la vague 1.
 - Si `cartes/<etage>_interdit.yaml` manque, g1_nav crée un masque tout libre dans `/tmp` et le signale ; si la carte manque, il s'arrête et propose `g1-monde generer`.
 - Les deux lancements sont complets depuis la phase 1 (agents Simulation et Navigation). Ils sont compilés dans `ws/install` : `cd ~/robot-g1/ws && colcon build --symlink-install --packages-select g1_sim g1_nav`.
@@ -395,7 +406,7 @@ Sept agents. Chacun possède ses dossiers, et personne n'écrit dans les dossier
 | 6. Interface | `atelier/serveur/`, `atelier/web/`, `bin/g1-atelier` | Données, Monde ; Simulation et Navigation pour l'intégration |
 | 7. Scan et Testeur | `atelier/scan/`, `ws/src/g1_nav/g1_nav/moteur_unitree.py`, `bin/g1-slam`, `g1-carte-*`, `g1-salle`, `tests_e2e/` | Données, Simulation, Navigation (guide) |
 
-Vague 2 : agents et fichiers en 9.9. Vague 3 : agents Jetson, Pont et faux G1, Repérage, en 10.10. Vague 4 : agents Point principal, Passants, Comportement du guide, Pilotage et danses, Équipe, en 11.7. Vague 5 : agents Coquille, Carte 3D, Scan, Robot, Caméra, en 12.8. Vague 6 : agents Diagnostic, Boîte noire, Borne et orchestrateur, Voix, en 13.11.
+Vague 2 : agents et fichiers en 9.9. Vague 3 : agents Jetson, Pont et faux G1, Repérage, en 10.10. Vague 4 : agents Point principal, Passants, Comportement du guide, Pilotage et danses, Équipe, en 11.7. Vague 5 : agents Coquille, Carte 3D, Scan, Robot, Caméra, en 12.8. Vague 6 : agents Diagnostic, Boîte noire, Borne et orchestrateur, Voix, en 13.11. Vague 7 : agents ArUco, Recalage, Caméra de la tête, Mode course, en 14.11.
 
 ### Phases
 
@@ -653,7 +664,7 @@ Critères 11 à 15 (vague 2, scan intégré) : section 9.10. Critères 16 à 20 
     - consignes absurdes (NaN, 1e9) : jamais au-delà des plafonds ;
     - messages en français, jamais d'erreur 500.
 
-Critères 21 à 30 (vague 4 : point principal, passants, comportement du guide, pilotage, équipe ; section 11), ci-dessous ; `tests_e2e/tout.sh` lance les trente et affiche « N / 30 » (« N / 36 » depuis la vague 5 : critères 31 à 36 en 12.10 ; « N / 42 » depuis la vague 6 : critères 37 à 42 en 13.9). Un critère dont la pièce d'un autre agent manque répond « en attente » (77). Mesures dans le lieu `demo` (couloirs nord et sud de 2,85 m libres), sur des copies ; vérité terrain : `/odom` en simulation, `/g1_jumeau/odom` en répétition.
+Critères 21 à 30 (vague 4 : point principal, passants, comportement du guide, pilotage, équipe ; section 11), ci-dessous ; `tests_e2e/tout.sh` lance les trente et affiche « N / 30 » (« N / 36 » depuis la vague 5 : critères 31 à 36 en 12.10 ; « N / 42 » depuis la vague 6 : critères 37 à 42 en 13.9 ; « N / 48 » depuis la vague 7 : critères 43 à 48 en 14.9). Un critère dont la pièce d'un autre agent manque répond « en attente » (77). Mesures dans le lieu `demo` (couloirs nord et sud de 2,85 m libres), sur des copies ; vérité terrain : `/odom` en simulation, `/g1_jumeau/odom` en répétition.
 
 21. **Point principal** (`critere_21_point_principal.sh`, agent Point principal). Sur des copies du demo :
     - un lieu sans principal (ni étiquette ni salle `accueil`) : `g1-lieu valider` en erreur (« pas de point principal ») et `POST /api/simulation/demarrer` répond 409 ; deux principaux : `PUT …/salles` répond 422 ; un lieu migré dont `PUT …/salles` perdrait le principal : 422 ;
@@ -2651,3 +2662,387 @@ Deux relecteurs ont relu la vague 6 le 09/11/2026 : l'interface dans Firefox san
 **L'interface** : l'accueil Réel garde « Ouvrir » à l'écran (rangée collée en bas ; la fenêtre du diagnostic ouverte depuis l'accueil s'arrête au-dessus, classe `sur-accueil`) ; le badge de la séance dit « Séance » de 1366 à 1799 px (en Réel, « Enregistrer » perd son texte sous 1440 px ; la marque sous 1600 px ; « Vérifier » écrit dès 1700 px) ; les réglages de la démo ont l'étiquette au-dessus et la liste en pleine largeur, les sorties de la voix des noms courts et une phrase d'aide (`SORTIES_VOIX`, `aideSortie` de `reglages_voix.js`) ; l'écran Démo et la borne mettent les espaces insécables dans les messages.
 
 **Avant la séance 2** : refaire les images du Jetson (`g1-jetson construire`, puis `g1-jetson envoyer`) : `atelier/lieu` a changé (textes du guide, diagnostic, séance).
+
+---
+
+## 14. Mires ArUco des points, recalage et mode course (vague 7)
+
+Contrats figés par l'agent Contrats le 12/12/2026, avant le travail en parallèle de quatre agents (14.11). Comme les sections 4 et 9 à 13, cette section fait foi pour les interfaces ; on ne la modifie qu'en passant par l'assemblage. Les choix viennent des décisions de l'intégrateur (`~/robot-g1-donnees/vague7/DECISIONS.md`, qui font foi pour les choix). Ce que l'utilisateur a demandé le 12/12 (résumé) :
+- **des mires ArUco placées dans la carte pour chaque point**, que l'Atelier sait fabriquer et sortir en PDF à imprimer, pour que le robot fasse « comme un homing » sur chaque point et reste opérationnel ;
+- **la mire au sol** (la caméra de la tête regarde le sol), mais aussi **au mur** au choix ; la mire **à côté du point**, pas forcément dessus (sinon le robot « fonce dans le mur ») ;
+- **choisir où le robot s'arrête par rapport à la mire** : dessus (0 m) ou à telle distance, pour avoir plus de réglages si la patrouille pose problème ;
+- **le mode course (running) au lieu de la marche** pour naviguer : plus fluide, moins de bruit, une allure correcte.
+
+Démo finale le 18/12/2026. Le vrai robot n'est pas branché : tout se teste sans lui (faux G1, répétition, simulation Gazebo). Acquis à réutiliser : `outils/mire.py` (`g1-mire` : détection, `solvePnP`, repère du robot, pas à pas mesurés le 10/11, suivi d'une mire tenue à la main) et `bin/g1-camera-tete` (la RealSense D435i du Jetson, nœud couleur trouvé tout seul, capture `camera_usb` dans un conteneur → `/camera_tete/image/compressed`, 640 × 480 à 10 Hz), essayés sur le vrai robot le 19/11 : la caméra de la tête regarde nettement vers le bas (≈ 50°), mire vue à 0,68 m, stable au centimètre.
+
+**Règle de sécurité, partout** (12.15) : aucune levée d'un empêchement (ARRÊT, verrou, mode du robot, panne du pont, pilotage) ne relance un mouvement. Le recalage ne bouge le robot qu'en arrivant, robot arrêté, à petits pas, un axe à la fois ; tout doute l'arrête et rien ne repart seul. Aucun logiciel ne change le mode du robot (la course se choisit à la télécommande).
+
+Code partagé déjà livré et testé (`atelier/tests/test_contrats_vague7.py`) :
+- les schémas : champ facultatif `mire` de `salles` ; sections facultatives `robot` (course, caméra de la tête) et `recalage` de `lieu` ; messages `etat_recalage` (`/recalage/etat`) et `demande_recalage` (`/recalage/demande`) ; leurs règles dans `validation.py` (`regles_mires`, `regles_etat_recalage`, ids `mire_<n>` réservés dans un monde) ; `verifier_lieu` vérifie les mires (`verifier_mires`). Les lieux sans mire ne changent pas et s'enregistrent à l'identique ;
+- les modèles : `Salle.mire`, `Lieu.robot`, `Lieu.recalage` (absents du fichier quand ils valent None) ;
+- les modules de contrat `atelier.lieu.mires` (format, numéros, motif des 50 marqueurs sans OpenCV, poses liées, repère de la mire, caméra de la tête, vérification) et `atelier.lieu.recalage` (réglages du lieu, modes de la navigation, états, problèmes, messages et sujets du nœud recalage) ; `MODES_NAVIGATION_DEFAUT` et `MESSAGE_DANSE_EN_COURSE` de `atelier.lieu.pilotage` ; `/recalage/etat`, `/recalage/demande` et `/camera_tete/etat` dans `SUJETS_SEANCE` (boîte noire) et `SUJETS_EQUIPE` ; `/camera_tete/image/compressed` dans `SUJETS_IMAGES` et la source `tete` de `SOURCES_IMAGES` ;
+- le serveur : routes `atelier/serveur/routes/{mires,recalage,reglages_robot}.py` enregistrées (501 « Pas encore fait », `pas_encore_fait` connaît la section 14) ; accroches `demarrer_avec_navigation` et `arreter_avec_navigation` de `routes/recalage.py`, appelées par `routes/simulation.py` (aujourd'hui sans effet) ; champ `recalage` de `/ws/etat` ; dans `pont_ros.py`, `/recalage/etat` et `/camera_tete/etat` écoutés, `/recalage/demande` publiable ;
+- les squelettes : paquets `atelier/mires/` (`pdf_mires`) et `atelier/recalage/` (le nœud, qui sort avec le code 1) ; commande `g1-recalage` (et `gl-recalage`) ; les alias `gl-mire` et `gl-camera-tete` qui manquaient ; interface : six commandes du ruban (14.7), modules `js/coque/recalage.js`, `js/coque/reglages_robot.js` et `js/mires/mires.js` avec leurs exports, leur place dans la coque (table `MODULES_COQUE`, zone `[data-role=zone-recalage]` de la barre d'état) et dans l'écran Salles (commandes `mire` et `imprimer-mires`), trois icônes, feuilles `css/{mires,recalage,reglages_robot}.css` reliées par `index.html` ;
+- `tests_e2e/tout.sh` compte 48 critères (« N / 48 ») ; les tests qui figeaient 42 critères, la section 13 jusqu'à la fin du plan, les modules de la coque et les deux sources d'images (`test_camera_serveur.py` : « tete » n'est plus une source inconnue) acceptent la vague 7.
+
+### 14.1 Les décisions et qui les réalise
+
+| Décisions (DECISIONS.md) | Ce qui change | Agent |
+|---|---|---|
+| A1 à A5 : une mire par point, à côté du point, au sol ou au mur, arrêt libre ou lié, PDF, compatibilité | `atelier/lieu/mires.py`, `atelier/mires/` (PDF), `g1-mire imprimer --lieu`, routes des mires, l'écran Salles (panneau du point), la carte 3D et le plan 2D | ArUco |
+| B1 à B4 : le recalage à chaque arrivée et à la demande, sa sécurité, sur le PC ; le retour automatique qui attend la fin du recalage ; le décalage d'essai du faux repérage | `atelier/recalage/` (nœud), `atelier/lieu/recalage.py`, `routes/recalage.py` et le lancement avec la navigation, `js/coque/recalage.js`, `g1_nav/guide.py`, `atelier/scan/faux_slam.py` | Recalage |
+| B5, B6 : la caméra de la tête démarre avec la navigation, « Vérifier le robot » la contrôle ; caméra de la tête et mires dans Gazebo | `docker/`, `g1-jetson`, `g1-camera-tete`, `g1_equipe`, `g1_sim`, `atelier/diagnostic/`, `routes/camera.py` | Caméra de la tête |
+| C1 à C4 : le mode course accepté pour naviguer (réglage du lieu, défaut marche et course), danses refusées en course, faux G1 | `g1_bridge`, `g1_jumeau`, `g1_pilotage`, `navigation.launch.py`, `atelier/lieu/pilotage.py`, `routes/reglages_robot.py`, `js/coque/reglages_robot.js` | Mode course |
+
+### 14.2 Les mires des points (agent ArUco)
+
+**Le format** (champ facultatif `mire` d'une salle de `salles.yaml`, l'accueil compris ; schéma `salles`, module `atelier.lieu.mires`) :
+
+```yaml
+- id: b204
+  nom: "Salle B204"
+  etage: rdc
+  pose: {x: 21.0, y: 13.0, theta: 1.5708}      # la pose du point (arrêt libre) ou celle qui se déduit de la mire (lié)
+  mire:
+    numero: 5                 # 0 à 49 sauf 13 à 18 ; unique dans le lieu ; attribué tout seul (le plus petit libre)
+    cote_mm: 150              # côté du carré noir imprimé, MESURÉ sur la feuille (défaut 150, de 50 à 180)
+    montage: sol              # sol | mur
+    pose: {x: 21.0, y: 13.8, theta: 1.5708}    # centre du carré dans la carte ; theta : voir ci-dessous
+    hauteur_m: 0.40           # mur seulement : hauteur du centre au-dessus du sol (défaut 0,40, de 0,10 à 1,50)
+    arret: libre              # libre (défaut) | lie
+    distance_m: 0.8           # arrêt lié : distance d'arrêt le long de l'axe de la mire (défaut 0,8, de 0 à 3)
+    sens: face                # arrêt lié : face (défaut) | dos
+```
+
+- **Le marqueur** : un seul grand marqueur ArUco `DICT_4X4_50` (plus facile à voir de loin qu'une planche) : 4 × 4 bits et un bord noir d'une cellule, soit 6 × 6 cellules de `cote_mm / 6` ; `cote_mm` est le côté du carré noir entier, bord compris. Motif : `BITS_DICT_4X4_50` (recopié d'OpenCV, comparé par le test), `cellules_marqueur(n)` (6 × 6, 1 = noir), `image_marqueur(n, pixels_par_cellule, marge_cellules)` (texture de Gazebo). Rien dans `atelier.lieu` n'importe OpenCV (le conteneur du Jetson n'en a pas).
+- **Les numéros** : 0 à 49 ; **13 à 18 réservés** (la mire « origine » de `~/aruco`, que `g1-mire` cherche) ; 44 numéros permis (`NUMEROS_PERMIS`) ; uniques dans le lieu ; une mire neuve prend le plus petit libre (`prochain_numero(salles)`, `mire_par_defaut(salle, salles)` : au sol, à 0,8 m devant le point dans le sens de sa flèche, flèche dans le même sens, 150 mm, arrêt libre). Un numéro peut être changé à la main (panneau du point) s'il reste unique et permis.
+- **theta de la mire** (radians, comme partout) : **au sol**, le sens de la flèche imprimée, c'est-à-dire le haut de la feuille : le robot qui regarde la mire regarde dans ce sens (même convention que `g1-mire --sol`) ; **au mur**, la normale qui sort du mur, vers la salle : le robot qui regarde la mire regarde dans le sens opposé (theta + π). `pose` d'une mire murale : le pied du mur sous le centre du carré (x, y au sol), le centre est à `hauteur_m`.
+- **L'arrêt « libre »** : le point garde sa propre pose ; la mire sert de repère (le recalage corrige la position sur la carte, puis amène le robot à la pose du point). Il faut que la caméra de la tête voie la mire depuis la pose du point (sinon un avertissement de « Vérifier le lieu »).
+- **L'arrêt « lié »** : la pose du point se déduit de la mire. Trois poses (fonctions de `atelier.lieu.mires`, tout en mètres et radians) :
+  - `pose_arret_liee(mire)` : **où le robot finit**, à `distance_m` de la mire sur son axe, côté robot : au sol, en amont de la flèche (`centre − d·(cos θ, sin θ)`), au mur, devant le mur (`pied + d·(cos θ, sin θ)`) ; tourné vers la mire (`face` : θ au sol, θ + π au mur) ou dos à elle (`dos`). **Au sol, 0 m = le robot se pose sur la mire**, tourné comme sa flèche ; **au mur, `distance_m` ≥ 0,6** (`DISTANCE_MUR_MIN_M` : jamais dans le mur) ;
+  - `pose_arrivee_liee(mire)` : **où la navigation l'amène**, c'est la pose écrite dans `salles.yaml` (et le nœud de même id) : la même, sauf quand la caméra de la tête n'y verrait pas la mire (au sol à moins de `DISTANCE_VUE_MIN_SOL_M` = 0,6 m, ou `sens: dos`) : alors à `max(distance_m, DISTANCE_OBSERVATION_M)` = 0,8 m sur l'axe, tourné vers la mire ; le recalage finit le trajet à l'aveugle avec l'odométrie (`approche_aveugle(mire)` : la distance faite sans voir la mire, au plus 0,8 m) ;
+  - `pose_cible(salle)` : la pose finale du recalage : `pose_arret_liee` pour un arrêt lié, la pose du point sinon.
+  Exemple : la mire du CDI au sol en (23,0 ; 6,2), θ = −π/2, arrêt lié à 0 m, sens `face` : arrivée de la navigation en (23,0 ; 7,0 ; −π/2), puis 0,8 m à l'aveugle jusqu'à (23,0 ; 6,2 ; −π/2), sur la mire. Une mire murale en (5,0 ; 2,0), θ = π (le mur est à l'est du robot), liée à 0,6 m : arrivée et arrêt en (4,4 ; 2,0 ; 0), face au mur.
+- **Écrire un point lié** : l'écran Salles et `g1-mire` appliquent `appliquer_arret_lie(salle)` (la pose suit la mire) avant `PUT …/salles?synchroniser=true` : le nœud de même id suit, et pour l'accueil, `lieu.yaml` et `depart_robot` aussi (règles de 11.2, inchangées). `poses_de_la_mire(salle)` résume `{arrivee, arret, cible, aveugle_m}` pour l'interface.
+- **Le repère de la mire** (celui des points objet de `solvePnP`, comme `outils/mire.py`) : origine au centre du carré noir, X vers la droite de la feuille, Y vers le bas de la feuille, Z dans la feuille ; `coins_mire_local(cote_m)` dans l'ordre d'OpenCV (haut-gauche, haut-droite, bas-droite, bas-gauche du marqueur imprimé droit, le haut de la page en haut) ; `transformation_mire(mire)` → (R, t) dans la carte (z vers le haut ; t au sol à z = 0, au mur à `hauteur_m`) ; `coins_mire(mire)` dans la carte.
+- **Les règles du fichier** (`regles_mires`, appelées par `regles_salles` : `PUT …/salles` répond 422, `charger_lieu` refuse) : numéros uniques, numéros réservés, mire murale liée à moins de 0,6 m. **Les vérifications** (`verifier_mires`, appelées par `verifier_lieu` : « Vérifier le lieu », `g1-lieu valider`) : erreurs : mire au sol sous un obstacle (mur, objet du monde, pixel occupé de la carte), mire murale tournée vers le mur, point lié dont la pose n'est pas sa pose d'arrivée (à 1 cm et 0,01 rad), arrêt dans un obstacle ou une zone interdite ; avertissements : mire murale sans mur derrière elle (à 0,25 m), caméra de la tête qui ne voit pas la mire depuis la pose d'arrivée (`projeter_mire`, réglages `robot.camera_tete` du lieu), arrêt lié à moins du rayon du robot d'un obstacle, approche à l'aveugle de plus de 0,8 m, accueil qui finit loin de sa pose (la démo ne le croirait pas à l'accueil). Le champ `mire` est facultatif : un lieu sans mire ne change pas, octet pour octet.
+- **Les modèles de Gazebo** : chaque mire y devient le modèle `mire_<numero>` (`PREFIXE_MODELE`) ; les ids `mire_<n>` sont réservés dans un monde (`regles_monde`).
+
+### 14.3 Le PDF des mires et la commande en ligne (agent ArUco)
+
+**`atelier.mires.pdf_mires(lieu, salles=None) -> bytes`** (squelette livré ; reportlab 3.6, déjà sur le PC, dessin vectoriel : les tailles sont exactes), une page **A4 portrait** (210 × 297 mm) par mire, dans l'ordre de `salles.yaml`, le point principal d'abord ; `salles` : liste d'ids pour n'en garder que certaines ; `ValueError` en français si le lieu n'a pas de mire, ou pour un id inconnu ou sans mire. Le contenu d'une page :
+- en haut : le nom du point (gros), « Mire n° 5 », le nom du lieu et la date ;
+- au centre : le marqueur, **cellule par cellule** d'après `cellules_marqueur` (carrés noirs de `cote_mm / 6`), le carré noir entier à `cote_mm` exactement, avec une marge blanche d'au moins une cellule tout autour (rien d'imprimé dedans) ; le haut du marqueur en haut de la page ;
+- **au sol** : une grande flèche au-dessus du marqueur, vers le haut de la page, « Sens du robot : la flèche regarde dans le même sens que le robot arrêté devant la mire » ; la consigne « À poser au sol, à plat, la flèche vers … (orientation dans la carte, en degrés et en mots : vers le nord de la carte…) ; fixez les quatre côtés avec du ruban adhésif : le robot peut marcher dessus » ;
+- **au mur** : « ↑ Haut » et la consigne « À coller au mur, bien droite, le centre du carré à 40 cm du sol (hauteur_m en cm) » ;
+- la place de la mire : « Centre : x = 21,00 m, y = 13,80 m sur la carte, à 0,80 m devant le point « Salle B204 » » ; pour un arrêt lié, « Le robot s'arrête à 0,80 m de la mire » ou « Le robot s'arrête sur la mire » ;
+- en bas : un trait de **100 mm** avec ses deux graduations (« ce trait doit mesurer 10 cm »), « Imprimer à 100 % (taille réelle), jamais « ajuster à la page » », « Mesurez le carré noir : il doit faire 150 mm ; sinon, notez la mesure dans le panneau du point (côté de la mire) » ;
+- textes en français avec accents (polices standard Helvetica de reportlab), noms des points tels quels (aucune balise interprétée).
+
+**Les routes** (14.8) : `GET /api/lieux/{id}/mires.pdf` (tout le lieu) et `GET /api/lieux/{id}/mires/{salle}.pdf` (une page), `application/pdf`, `Content-Disposition: inline; filename="mires_<lieu>.pdf"` (ou `mire_<lieu>_<salle>.pdf`) ; `GET /api/lieux/{id}/mires` (la liste, pour l'interface). L'interface ouvre le PDF dans un nouvel onglet (« Imprimer les mires », « Imprimer sa mire »).
+
+**La commande en ligne** (`outils/mire.py`, `bin/g1-mire` et son alias `gl-mire`, ajouté par les contrats) : `g1-mire imprimer --lieu L [--salle ID] [--sortie F.pdf]` écrit le même PDF que la route (défaut : `~/mires_<lieu>.pdf`) ; `g1-mire imprimer` sans `--lieu` imprime la mire « origine » comme avant ; `g1-mire mires --lieu L` liste les mires (numéro, point, montage, arrêt, poses d'arrivée et d'arrêt, vue ou non depuis le point). Les commandes `voir`, `aller` et `suivre` ne changent pas. Fonctions partagées : la géométrie de la caméra (`rotation_rpy`, `camera_dans_robot`, `R_CORPS_OPTIQUE`) est dans `atelier.lieu.mires` ; `outils/mire.py` peut s'en servir au lieu de ses copies (même résultat, `test_mire.py` doit passer).
+
+### 14.4 Le recalage (agent Recalage)
+
+**Le nœud** `recalage` (paquet Python `atelier/recalage/`, `python -m atelier.recalage`, commande `g1-recalage --lieu L [--etage E] [-- --ros-args …]`, Python du projet `.venv-projet` avec ROS 2 : OpenCV ArUco ; **sur le PC**, comme `g1-visiteurs`, car le conteneur du Jetson n'a pas OpenCV). L'Atelier le lance **avec la navigation**, dans les trois modes (simulation, répétition, robot ; rôle `recalage` de `etat.gestionnaire`), par l'accroche `demarrer_avec_navigation(etat, lieu, etage, mode, dossier)` de `routes/recalage.py`, et l'arrête avant elle (`arreter_avec_navigation`) ; un échec n'est qu'un avertissement (la navigation tourne sans lui). Avec le vrai robot, le PC reste donc relié au robot pendant la démo. Paramètres ROS : `lieu`, `etage` (défaut : celui du point principal), `sujet_image` (`/camera_tete/image/compressed`), `sujet_odom` (vide : `/state_estimator/odom_pelvis` s'il est publié, sinon `/odom`), `suivre_pont` (vrai ; l'Atelier met faux en simulation : pas de pont, `/cmd_vel` va à Gazebo), `automatique` (défaut : `recalage.automatique` du lieu). Logique sans ROS conseillée (`atelier/recalage/logique.py`, testée à fausse horloge avec des vues fabriquées par `mire_dans_camera`).
+
+**Les sujets** (`SUJETS_RECALAGE` de `atelier.lieu.recalage`) :
+
+| Sujet | Sens | Rôle |
+|---|---|---|
+| `/camera_tete/image/compressed` | entrée | l'image de la caméra de la tête (14.5) |
+| `/guide/etat`, `/guide/evenement` | entrée | `arrivee` (cible : un point qui a une mire) et `retour_arrive` (l'accueil) déclenchent le recalage automatique ; un départ l'annule |
+| `/guide/aller`, `/guide/stop` | entrée | un nouveau « Y aller » ou l'ARRÊT : annulation immédiate (vitesse nulle trois fois) |
+| `/pont/etat`, `/pont/arret` (fiable, transient_local) | entrée | pont prêt, verrou, `pas_en_marche`, `robot_muet` ; `minimums` (vitesses les plus petites que le pont laisse passer) |
+| `/mouvement/maitre` (transient_local) | entrée | le pilotage qui prend la main annule |
+| `/reperage/etat` | entrée | repéré ou pas ; la réponse à la demande de repérage (champ `demande`) |
+| `/state_estimator/odom_pelvis` ou `/odom` | entrée | l'odométrie locale : robot immobile, et la fin à l'aveugle |
+| TF `map → base_link` | entrée | la position du robot sur la carte, à comparer à celle tirée de la mire |
+| `/recalage/demande` | entrée | schéma `demande_recalage` : `recaler` (« Recaler maintenant ») ou `annuler` |
+| `/reperage/demander` | sortie | `{"id": "recalage-<n>", "x", "y", "theta"}` (schéma `demande_reperage`) : relancer le repérage depuis la pose tirée de la mire |
+| `/cmd_vel` | sortie | les petits pas, **seulement pendant un recalage** ; vitesse nulle trois fois à la fin et à l'annulation |
+| `/recalage/etat` | sortie | schéma `etat_recalage`, 2 fois par seconde et à chaque changement |
+
+**Les déclencheurs** : `arrivee` (événement `arrivee` du guide, sa cible a une mire, guide en `arrive`) et `retour` (événement `retour_arrive`, l'accueil a une mire), si `recalage.automatique` (défaut vrai) ; `manuel` : `/recalage/demande {action: recaler, salle?}` (« Recaler maintenant », `POST /api/recalage/recaler`) : le point donné, sinon celui dont la pose d'arrivée est la plus proche du robot, à 1,5 m au plus (`DISTANCE_MANUELLE_MAX_M`) ; un point sans mire : `refuse` (`sans_mire`).
+
+**Avant de bouger** (sinon `refuse`, rien ne bouge) : le guide en `arrive` ou en `attente`, sans `immobilise` ; le robot immobile depuis 0,5 s (odométrie sous 0,03 m/s et 0,03 rad/s ; sinon `bouge`) ; avec le pont (`suivre_pont`) : `/pont/etat` de moins de 2 s, état `pret`, pas de verrou, mode du robot dans `modes_marche` (sinon `pont`, `verrou`, `pas_en_marche`, `robot_muet`) ; maître des mouvements `guide` (sinon `pilotage`) ; une image de la caméra de moins de 1 s (sinon `echec`, `camera`).
+
+**Le déroulé** (états `ETATS_RECALAGE`) :
+1. **`observation`** : robot arrêté, la médiane des poses vues pendant 1 s (au moins 5 vues : `VUES_MIN`) ; chaque vue : détection `DICT_4X4_50` du numéro de la mire du point, `cv2.solvePnPGeneric(coins_mire_local(cote), coins, K, dist, flags=SOLVEPNP_IPPE)` (pas `SOLVEPNP_IPPE_SQUARE`, qui attend un autre ordre de coins), la solution de plus faible erreur de reprojection (si les deux sont proches, à moins d'un facteur 2, celle qui est la plus proche du repérage), puis `pose_robot_depuis_mire(R, t, mire, camera_tete(lieu))` ; K : `intrinseques(camera)` (ou un étalonnage plus tard). Mire pas vue : `echec`, `mire_absente`, rien ne bouge.
+2. **Décision** : `ecart = ecart_poses(repérage, pose tirée de la mire)` ; `ecart_enorme` (plus de 1 m ou 30°, réglables) → `refuse`, « repérage douteux », rien ne bouge, aucun repérage relancé. **`correction`** si `faut_corriger` (plus de 5 cm ou 2°, et `corriger_reperage`) et si le relais de repérage tourne (`/reperage/etat` publié) : `/reperage/demander` avec la pose tirée de la mire, attente de `/reperage/etat` repéré avec cette demande (20 s au plus, sinon `echec`, `reperage`), puis une nouvelle observation ; en simulation (pas de relais) : pas de correction, `reperage_corrige: null`.
+3. **`placement`** : vers `pose_cible(salle)`, à petits pas comme `g1-mire aller` (`prochain_pas` : d'abord l'orientation, puis l'axe où l'écart est le plus grand, un seul axe à la fois ; durée qui tient compte de la vitesse atteinte et du glissement ; vitesses au moins les `minimums` du pont) ; robot arrêté et nouvelle observation entre deux pas (`ATTENTE_ARRET_S`). **La fin à l'aveugle** : quand la cible est trop près d'une mire au sol pour la voir (arrêt lié à moins de 0,6 m, ou sur la mire, ou `dos`), la dernière observation fiable donne la cible dans le repère du robot ; le nœud lit l'odométrie au départ et fait les pas restants (rotation, puis x, puis y) jusqu'à ce que l'odométrie dise la cible atteinte à la tolérance près, sans dépasser `approche_aveugle(mire)` + 0,10 m ; jamais à l'aveugle vers une mire murale.
+4. **`verification`** : une dernière observation si la mire est visible, sinon l'odométrie ; **`fini`** avec `precision` (« Recalé : le robot est à 4 cm de sa place. ») si la précision est dans la tolérance (`tolerance_m` 0,06 et `tolerance_deg` 4, réglables), sinon un pas de plus, jusqu'à `pas_max` (12, `trop_de_pas`) et `duree_max_s` (90 s, `trop_long`).
+
+**Sécurité** (B3, règle 12.15) : un ARRÊT (`/guide/stop`), un verrou (`/pont/arret` vrai, ou `/pont/etat` qui dit verrou), un mode hors de `modes_marche`, le robot muet, le pilotage qui prend la main, un nouveau « Y aller » (`/guide/aller`) ou `/recalage/demande annuler` : `annule` tout de suite, vitesse nulle, et **rien ne repart seul** (un nouveau recalage demande une nouvelle arrivée ou un nouveau « Recaler maintenant ») ; mire pas vue ou écart énorme : rien ne bouge ; jamais à moins de 0,45 m d'une mire murale (`DISTANCE_MIRE_MIN_M` : le pas est refusé, `echec`, `trop_pres`) ; jamais plus de 1,5 m de déplacement en tout (`DEPLACEMENT_MAX_M`) ; un pas dure au plus 3 s ; le nœud ne publie jamais `/cmd_vel` hors d'un recalage ; le pont reste la dernière barrière (verrou, mode, robot muet).
+
+**Le guide** (`g1_nav/guide.py`, agent Recalage) écoute `/recalage/etat` : tant qu'un recalage est en cours (`recalage_en_cours(etat, age)` : état `observation`, `correction`, `placement` ou `verification`, message de moins de 2 s), **le retour automatique attend** ; il part `delai_avant_retour_s` après l'arrivée, mais jamais avant la fin du recalage plus 1 s. Le reste du guide ne change pas : un « Y aller » est accepté (le recalage s'annule de lui-même en le voyant), la rotation finale du guide est faite avant `arrive`. Un recalage en cours n'est pas un trajet : `/guide/etat` reste `arrive` ou `attente` (champ `actif` inchangé).
+
+**Le faux repérage de la répétition** (`atelier/scan/faux_slam.py`, agent Recalage) : sujet d'essai `/faux_slam/decalage` (std_msgs/String JSON `{"x": 0.3, "y": -0.2, "theta": 0.087}`, repère map) qui décale la relocalisation publiée (comme une dérive du repérage d'Unitree) ; un 1804 réussi remet le décalage à zéro (le robot est relocalisé à la pose annoncée, que le faux service compare toujours à la vérité : `ECART_MAX_M`). `{}` retire le décalage.
+
+**L'état publié**, exemple (schéma `etat_recalage`, `EXEMPLE_ETAT_RECALAGE`) :
+
+```json
+{"version": 1, "etat": "placement", "depuis_s": 4.2, "automatique": true, "salle": "b204", "nom": "Salle B204",
+ "numero": 3, "declencheur": "arrivee", "message": "Le robot se place devant la mire n° 3 (Salle B204).",
+ "probleme": null, "ecart": {"m": 0.32, "deg": 5.1}, "reperage_corrige": true, "precision": null,
+ "cible": {"x": 21.0, "y": 13.0, "theta": 1.5708}, "pas": 2, "aveugle_m": 0.0,
+ "mire_vue": {"marqueurs": 1, "cote_px": 61.0, "distance_m": 0.82, "age_s": 0.1},
+ "dernier": {"salle": "accueil", "nom": "Accueil", "etat": "fini", "fin": "2026-12-12T14:01:10+01:00",
+             "precision": {"m": 0.03, "deg": 1.2}, "ecart": {"m": 0.08, "deg": 1.0}, "reperage_corrige": true,
+             "probleme": null},
+ "temps": "2026-12-12T14:03:05+01:00"}
+```
+
+Règles en plus du schéma : `probleme` seulement dans `echec`, `refuse` et `annule`, et toujours là (`FIN_DU_PROBLEME` dit lequel) ; `precision` dans `fini` ; `salle` pendant un recalage en cours. Messages : `MESSAGES_RECALAGE` (français simple, sans sujet ROS ; le détail technique dans les journaux). Le nœud écrit ses journaux ; la boîte noire enregistre `/recalage/etat` (2 Hz) et `/recalage/demande`.
+
+**Dans l'Atelier** : `/ws/etat` reçoit `recalage` (dernier `/recalage/etat`, avec `age_recu_s`) ; routes 14.8 ; le petit état dans la barre d'état et la fenêtre du recalage (14.7). Ctrl+C ou SIGTERM du nœud : vitesse nulle trois fois, puis arrêt.
+
+### 14.5 La caméra de la tête : conteneur, diagnostic, Gazebo (agent Caméra de la tête)
+
+**Dans le conteneur du Jetson** (`docker/`, `bin/g1-jetson`) : `g1-jetson demarrer` (navigation, et `--veille`) cherche la RealSense comme `g1-camera-tete` : un `/dev/videoN` dont le nom (`/sys/class/video4linux/videoN/name`) contient « RealSense » et qui donne du YUYV (`VIDIOC_ENUM_FMT`) ; trouvé : `--device <nœud>:/dev/g1_camera_tete`, `--group-add <groupe du périphérique>` et `-e G1_CAMERA_TETE=/dev/g1_camera_tete` ; absent : démarrage sans, avec un message, **jamais d'échec à cause de la caméra** ; `G1_CAMERA_TETE=0` : pas de caméra de la tête ; la See3CAM (12.7) reste indépendante (les deux peuvent tourner ensemble). `demarrer.sh` lance alors `camera_usb` (paquet `g1_equipe`) sous le nom `camera_tete` : `--ros-args -r __node:=camera_tete -r /camera_poitrine/image/compressed:=/camera_tete/image/compressed -r /camera_poitrine/etat:=/camera_tete/etat -p peripherique:=/dev/g1_camera_tete -p largeur:=640 -p hauteur:=480 -p ips:=30 -p largeur_publiee:=640 -p frequence_hz:=10`, et l'arrête avec le reste ; source d'essai sans caméra : `G1_CAMERA_TETE_SOURCE=mire|fichier` (paramètre `source` de `camera_usb`, pour le critère 48 et le conteneur amd64). `presence.py` publie `camera_tete` ; `g1-jetson verifier` la montre. Une recherche de périphériques simulable pour les tests (`G1_SYSFS_VIDEO` : un faux dossier `video4linux`, et un faux contrôle du format) : jamais de vraie caméra dans un test.
+
+**Les sujets** : `/camera_tete/image/compressed` (sensor_msgs/CompressedImage, `format: jpeg`, `frame_id: camera_tete`, 640 × 480, 10 Hz, QoS des capteurs : au mieux, profondeur 2) et `/camera_tete/etat` (schéma `etat_camera`, 1 Hz) ; le serveur de l'Atelier garde la dernière image (`SUJETS_IMAGES`) : `GET /api/camera/image?source=tete`, `…/flux?source=tete` (l'agent met les messages de `routes/camera.py` au bon nom : « caméra de la tête »).
+
+**`g1-camera-tete`** reste pour essayer la caméra sans la navigation : `demarrer` dit que la capture tourne déjà quand le conteneur de la navigation l'a lancée (rien ne démarre en double) ; `etat` montre l'une ou l'autre (alias `gl-camera-tete`, ajouté par les contrats).
+
+**Les réglages dans le lieu** (`lieu.yaml`, section `robot.camera_tete`, schéma `lieu`) : `position {x, y, z, roulis, tangage, lacet}` (dans base_link, au sol sous le robot ; tangage positif = vers le bas), `champ_horizontal_deg`, `largeur`, `hauteur` ; défauts `CAMERA_TETE_DEFAUT` : x 0,06 m, y 0, z 1,20 m, 50° vers le bas (0,8727 rad), champ 55° en 640 × 480. `camera_tete(lieu)` les complète. Ils servent au recalage, aux vérifications (`projeter_mire`) et à la caméra de Gazebo. La petite aide pour les mesurer (fenêtre « Réglages du robot », 14.7) : « Hauteur : du sol au centre de l'objectif, au mètre ruban. Inclinaison : posez une mire au sol à 1,00 m devant les pieds du robot ; si elle est au centre de l'image, l'inclinaison vaut l'angle dont la tangente est hauteur / 1,00 ».
+
+**« Vérifier le robot »** (`atelier/diagnostic/`, `atelier/lieu/diagnostic.py`, `js/coque/diagnostic.js` : agent Caméra de la tête) : vérification nouvelle `camera_tete` (groupe `robot`, « Caméra de la tête ») : ok si `/camera_tete/etat` a moins de 3 s et dit `ouverte`, ou si les images arrivent à 5 Hz au moins ; sinon `attention` avec un conseil (« Relancez la navigation : la caméra de la tête démarre avec elle ; sinon g1-camera-tete demarrer ») ; en répétition, elle compte aussi (la caméra de Gazebo) quand le lieu a une mire, sinon elle est ignorée (« le lieu n'a pas de mire ») ; la vérification `mode` dit ok en course (802) quand la course est acceptée (14.6). L'agent met à jour `VERIFICATIONS`, `VERIFICATIONS_REPETITION`, les titres recopiés dans `diagnostic.js` et leurs tests.
+
+**Dans Gazebo** (`ws/src/g1_sim/`) : argument `camera_tete:=auto|true|false` de `simulation.launch.py` (défaut `auto` : seulement si l'étage a au moins une mire, pour que les autres critères ne paient pas le rendu) :
+- une caméra sur le robot proxy (`g1_proxy`) à la pose `robot.camera_tete` du lieu (défauts sinon), 640 × 480, champ horizontal `champ_horizontal_deg`, 10 Hz, rendu sans fenêtre (`--headless-rendering`) ; l'image passe par `ros_gz_bridge` (sensor_msgs/Image), puis un petit nœud de `g1_sim` la compresse en JPEG (qualité 80) sur **`/camera_tete/image/compressed`** (`frame_id: camera_tete`) : le même sujet que sur le robot ;
+- les mires du lieu (étage simulé) posées dans le monde : un modèle statique `mire_<numero>` par mire, une plaque de 2 mm sans collision (le robot marche sur une feuille au sol) placée par `transformation_mire` (au sol à z = 0,001 ; au mur, 5 mm devant le plan du mur), avec la texture du marqueur et sa marge blanche (`image_marqueur(numero, 20, 1)`, PNG écrit dans le dossier de la simulation), éclairée pour être détectée à coup sûr ; le critère 48 vérifie qu'OpenCV la détecte avec le bon numéro et que la pose tirée de la mire est à 0,05 m et 2° de la vérité ;
+- une mire se retire en cours de route par le service du monde (`/world/<etage>/remove`, `mire_<n>`), pour le critère 46 (mire absente).
+
+**Les images du Jetson** sont à refaire à l'assemblage (`docker/`, `g1_equipe`, `g1_bridge`, `g1_jumeau`, `atelier/lieu` changent).
+
+### 14.6 Le mode course (agent Mode course)
+
+- **Le pont** (`g1_bridge`) : le paramètre `modes_marche` vaut par défaut **`[500, 501, 801, 802]`** (`MODES_NAVIGATION_DEFAUT` de `atelier.lieu.pilotage`, copie exacte dans `g1_bridge/logique.py` comparée par un test de l'agent ; `config/pont.yaml` aussi) : le robot navigue en marche comme en course. Assis (3), amorti (1), pas démarré (0) restent refusés (`pas_en_marche`, comme 12.6). Course refusée par le lieu (`modes_marche` sans 802) : `pas_en_marche` avec `message_pas_en_marche(802)`, qui garde « mode course » et « marche normale » et dit que ce lieu refuse la course (« Naviguer › ⚙ Avancé › Réglages du robot »). Champ facultatif `course` (vrai en 802) de `mode_robot` dans `/pont/etat`.
+- **Le réglage** : `robot.course` de `lieu.yaml` (défaut vrai ; `atelier.lieu.recalage.modes_navigation(lieu)`) ; `navigation.launch.py` (`g1_nav`, agent Mode course) a l'argument `course:=auto|true|false` (défaut `auto` : le réglage du lieu) et le passe au pont en `modes_marche` ; `g1-guide navigation … --course oui|non` le transmet ; dans le conteneur, le lieu est copié : `auto` suffit. Un changement compte au prochain lancement de la navigation.
+- **Les seuils en course** sont inconnus (le 27/10, à 0,1 m/s en course : aucun pas) : on garde ceux du pont (`vitesse_min_lin` 0,2 m/s, `vitesse_min_rot` 0,3 rad/s) et on les mesure à la séance 3 (`python3 -m g1_bridge.mesure marche|rotation` le robot en course).
+- **Aucun changement de mode par logiciel** (C4) : jamais de 7101 vers 802 ni vers 501 envoyé par l'Atelier, le pont ou le recalage ; l'utilisateur met le robot en course à la télécommande ; l'Atelier affiche « marche » ou « course » (`NOMS_MODES`, pastille du robot, Naviguer, Piloter).
+- **Le pilotage** (`g1_pilotage`, `atelier/lieu/pilotage.py`) : en 802, les **danses** (7101 `550000 + n`) et les **chorégraphies** sont refusées (409, `MESSAGE_DANSE_EN_COURSE` : « … Passez en marche normale à la télécommande, puis recommencez. »), rien n'est envoyé au robot ; le joystick reste accepté en course (12.6) ; une chorégraphie en cours s'arrête si le robot passe en course (comme pour l'assise, 12.15) ; gestes : inchangés.
+- **Le faux G1** (`g1_jumeau`) : 802 accepté, il marche (déjà vrai : `marche_possible` en course), avec les mêmes seuils ; `fsm_depart:=802` et `/g1_jumeau/mode` 802 ; ses tests le vérifient.
+- **Le critère 34** (vague 5, « course refusée ») est adapté par l'agent : la course y est refusée seulement avec un pont lancé avec `modes_marche:=[500,501,801]` ; les critères 17, 19, 20, 28, 29, 34 et 36 restent verts.
+- **La fenêtre « Réglages du robot »** et sa route sont à l'agent Mode course (14.7, 14.8).
+
+### 14.7 L'interface : ruban, panneau du point, carte 3D et plan 2D, état du recalage, réglages du robot
+
+**Le registre** `COMMANDES` de `js/coque/ruban.js` (livré) reçoit :
+
+| id | Mode, onglet, groupe | Libellé | Qui l'exécute |
+|---|---|---|---|
+| `salles.mire` | les deux modes, Placer, `mires` | Mire ArUco | l'écran Salles, commande `mire` → `commandeMire('mire', …)` de `js/mires/mires.js` : la mire du point choisi (« Choisissez d'abord un point » sinon) : ajout (numéro libre, au sol à 0,8 m devant), outil de placement dans la carte 3D et le plan 2D |
+| `salles.imprimer-mires` | les deux modes, Placer, `mires` | Imprimer les mires | l'écran Salles, commande `imprimer-mires` : ouvre `GET /api/lieux/{id}/mires.pdf` dans un nouvel onglet (« Ce lieu n'a pas encore de mire » sinon) |
+| `simulation.recaler`, `navigation.recaler` | Simulation › Simuler et Réel › Naviguer, groupe `guide` | Recaler maintenant | `executer('recaler', …)` de `js/coque/recalage.js` (champ `module: 'recalage'`) : `POST /api/recalage/recaler`, puis la fenêtre du recalage |
+| `simulation.reglages-robot`, `navigation.reglages-robot` | les mêmes onglets, ⚙ Avancé | Réglages du robot | `executer('reglages-robot', …)` de `js/coque/reglages_robot.js` (`module: 'reglages_robot'`) |
+
+Les onglets restent 4 et 5 ; Placer a 8 commandes visibles, Naviguer 8, Simuler 6. `recaler`, `imprimer-mires` et `reglages-robot` sont des actions (le balayage du critère 31 ne les clique pas). Icônes livrées : `mire`, `imprimer`, `recaler`.
+
+**Le panneau d'un point** (écran Salles, `js/ecrans/salles.js` et `panneauMire` de `js/mires/mires.js`, agent ArUco) : un bloc « Mire ArUco » (`[data-role=panneau-mire]`) : « Ajouter une mire » ([data-role=ajouter-mire]) ou, s'il y en a une : numéro ([data-champ=mire-numero]), côté en mm, montage (sol, mur), x, y, orientation en degrés, hauteur en cm (mur), « Le point garde sa place » ou « Le robot s'arrête par rapport à la mire » (arrêt libre ou lié), distance (m) et sens (« face à la mire », « dos à la mire »), « Retirer la mire », « Imprimer sa mire » ([data-role=imprimer-mire]), « Recaler maintenant » (grisé tant que la navigation ne tourne pas, que le robot n'est pas près du point ou qu'un recalage est en cours), le dernier recalage de ce point (précision, heure). Les champs se valident comme les autres (`formulaire.js`) : une mire murale liée sous 0,6 m est refusée dans le panneau avec la phrase du contrat ; un point lié recalcule sa pose (`appliquerArretLie`), qui n'est plus modifiable à la main tant que l'arrêt est lié. ✓ Enregistrer : le même `PUT …/salles?synchroniser=true` ; Annuler et Rétablir comme le reste.
+
+**La carte 3D** (`js/carte3d/`, agent ArUco) : `afficherSalles(salles, idPrincipal)` dessine aussi les mires (calque nouveau `mires` dans `CALQUES`) : au sol, un carré à plat à sa taille (cellules dessinées, ou un carré noir au centre blanc), avec sa flèche ; au mur, un carré vertical à `hauteur_m` ; une étiquette « n° 5 » (`.carte3d-etiquette[data-mire=<salle>]`, `textContent`) ; un trait pointillé entre la mire et son point ; pour un arrêt lié qui finit ailleurs que l'arrivée, un fantôme de la pose d'arrêt. Outil `outil('mire', {id: <salle>})` : un clic sur le sol pose le centre (accroché à 5 cm), un glissé règle la flèche (15°, Maj : libre), un glissé de la mire la déplace ; `surPose` émet `{outil: 'mire', id, x, y, theta, fini}` (genre `mire`, `surPose(fn, {genres: ['mire']})`) ; `etat().mires` : `[{salle, numero, montage, x, y, theta}]`. **Le plan 2D** (Leaflet, dans l'écran Salles) : un marqueur par mire (`[data-mire=<salle>]`, carré orienté avec sa flèche), déplaçable avec l'outil `mire`, le trait vers le point ; mêmes coordonnées qu'en 3D (lat = y, lng = x). **L'arbre** (`js/coque/arbre.js`) : sous chaque point qui en a une, « Mire n° 5 » (`data-noeud="mire:<salle>"`) ; un clic choisit le point et ouvre son bloc « Mire ArUco ».
+
+**L'état du recalage** (`js/coque/recalage.js`, agent Recalage) : la coque pose la zone `[data-role=zone-recalage]` dans la barre d'état (avant les coordonnées) et y monte `monterRecalage(zone, outils)` à chaque ouverture de l'espace ; le petit état `[data-role=recalage-etat]` (`data-etat`) n'apparaît que si le nœud recalage publie : « Recalé à 4 cm (Salle B204) », « Recalage en cours… », le problème en clair (`resumeRecalage(etat)`, fonction pure) ; un clic ouvre la fenêtre du recalage `[data-role=recalage]` (`data-ferme-echap`, jamais au-dessus de l'ARRÊT) : état, dernier recalage, « Recaler maintenant » (`[data-role=recaler]`), « Annuler » (`[data-role=annuler-recalage]`).
+
+**Les réglages du robot** (`js/coque/reglages_robot.js`, agent Mode course) : la fenêtre `[data-role=reglages-robot]` (`data-ferme-echap`) : « Marche » (case `[data-role=reglage-course]` « Naviguer aussi en mode course (choisi à la télécommande) »), « Caméra de la tête » (hauteur en cm, inclinaison en degrés vers le bas, avance en cm, champ en degrés, avec la petite aide de 14.5 : `[data-reglage=camera-z|camera-tangage|camera-x|camera-champ]`), « Recalage » (`[data-reglage=automatique|tolerance|ecart-max]`) ; ✓ : `PUT /api/lieux/{id}/reglages-robot` ; « compte au prochain lancement de la navigation ».
+
+**Règles** : textes simples et ludiques, aucun nom de sujet ROS à l'écran (seulement dans les infobulles, le détail technique et la documentation) ; aucune donnée insérée en HTML ; jamais de fenêtre du navigateur ; feuilles `css/mires.css`, `css/recalage.css`, `css/reglages_robot.css` avec les seuls jetons de `theme.css` ; la barre d'état et le ruban tiennent à 1366 px (critère 31 relancé par l'agent ArUco).
+
+### 14.8 Les routes nouvelles
+
+| Route | Agent | Réponse |
+|---|---|---|
+| `GET /api/lieux/{id}/mires` | ArUco | `{mires: [{salle, nom, etage, mire (complétée par les défauts), poses (poses_de_la_mire), visible, raison}], prochain_numero, numeros_libres}` |
+| `GET /api/lieux/{id}/mires.pdf` | ArUco | `application/pdf`, une page A4 par mire (14.3) ; 404 en français sans mire |
+| `GET /api/lieux/{id}/mires/{salle}.pdf` | ArUco | une page ; 404 point inconnu ou sans mire |
+| `GET /api/recalage/etat` | Recalage | `{lance, etat (dernier /recalage/etat avec age_recu_s, ou null), processus, automatique}` |
+| `POST /api/recalage/recaler {salle?}` | Recalage | `/recalage/demande` (source `atelier`) ; 200 `{envoye, id, salle}` ; 409 sans nœud recalage, robot en route ou recalage en cours ; 404 point inconnu ; 422 point sans mire |
+| `POST /api/recalage/annuler` | Recalage | `/recalage/demande {action: annuler}` ; 200 `{envoye, id}` |
+| `POST /api/recalage/demarrer {lieu, etage}`, `POST /api/recalage/arreter` | Recalage | le nœud à la main (rôle `recalage`) ; d'habitude lancé avec la navigation |
+| `GET`/`PUT /api/lieux/{id}/reglages-robot` | Mode course | `{robot, recalage, defauts, modes_navigation}` ; PUT `{robot?, recalage?}` → `atelier.lieu.recalage.ecrire_reglages` → `{enregistre, rapport}` (4.4) ; 422 en français |
+| `GET /api/camera/image?source=tete`, `…/flux?source=tete` | Caméra de la tête | l'image de la caméra de la tête (12.4, source nouvelle) |
+
+Les squelettes sont enregistrés dans `main.py` : l'agent remplit ses fonctions sans toucher à `main.py`. Erreurs en français, `{detail, …}` (4.4), jamais d'erreur 500. Champ nouveau de `/ws/etat` : `recalage`.
+
+### 14.9 Critères de recette 43 à 48
+
+Tous sans robot et sans fenêtre (Firefox sans fenêtre ; WebGL avec l'affichage X de la session, comme le critère 32 ; Gazebo en rendu sans fenêtre pour la caméra de la tête), sur des copies du demo ; `tests_e2e/tout.sh` lance les quarante-huit et affiche « N / 48 ». Un critère dont une pièce d'un autre agent manque répond « en attente » (77) en disant laquelle. Jamais rien vers le vrai robot ; aucun processus ni conteneur restant ; jamais d'erreur 500.
+
+43. **Mires et PDF** (`critere_43_mires_pdf.sh`, agent ArUco). Copie du demo :
+    - mires ajoutées par l'API à b204, cdi et l'accueil (`PUT …/salles?synchroniser=true`, numéros de `prochain_numero` : 0, 1, 2 ; jamais 13 à 18) : `g1-lieu valider` sans erreur ; refus en 422, en français : une mire n° 14 (« réservée »), deux mires n° 1 (« même mire »), une mire murale liée à 0,4 m (« 0,6 m au moins ») ; une mire au sol sous la table `t1` du monde : erreur de `g1-lieu valider` ; le demo sans mire relu puis réécrit : `salles.yaml` identique octet pour octet ;
+    - `GET …/mires.pdf` : `application/pdf`, 3 pages A4 (210 × 297 mm à 0,5 mm près) dans l'ordre (accueil d'abord) ; `GET …/mires/b204.pdf` : 1 page ; 404 pour un point sans mire ;
+    - chaque page rendue par `pdftoppm -r 300` : **exactement un marqueur `DICT_4X4_50` détecté par OpenCV, du bon numéro, son côté mesuré à `cote_mm` à 0,5 mm près** (150 mm, et 100 mm pour b204 réglé ainsi) ; le trait de 100 mm mesure 100 mm à 0,5 mm près ; `pdftotext` y trouve le nom du point, « n° N », « au sol » ou « au mur » (et la hauteur en cm), « 100 % » ;
+    - `g1-mire imprimer --lieu L --sortie F.pdf` : le même nombre de pages et les mêmes numéros ; `--salle cdi` : une page ; sans `--lieu` : la mire « origine » d'avant (marqueurs 13 à 18) ;
+    - le cdi en arrêt lié à 0 m : `salles.yaml` a la pose d'arrivée (à 0,8 m de la mire, tournée vers elle, nœud synchronisé), `GET …/mires` donne `poses.arret` au centre de la mire et `aveugle_m` 0,8.
+44. **Mires dans l'interface** (`critere_44_mires_interface.sh`, agent ArUco). Firefox sans fenêtre (WebGL), coque, copie du demo :
+    - Réel (répétition) › Placer, b204 choisie, « Ajouter une mire » : numéro 0, mire au sol à 0,8 m devant le point (`window.carte3d.etat().mires` à 1 cm près), ✓ : `salles.yaml` la contient ;
+    - commande `salles.mire` : la mire glissée en 3D vers (21,0 ; 14,5) et tournée de 90° (`versEcran`), ✓ : `salles.yaml` à 0,05 m et 2° près ; en Plan 2D, son marqueur est à ces coordonnées (lat = y, lng = x, 0,05 m) ; déplacée en 2D, retrouvée en 3D (`versEcran` de sa nouvelle pose à 3 pixels près) ;
+    - « Le robot s'arrête par rapport à la mire », distance 0 : la pose du point devient la pose d'arrivée calculée (1 cm), le trait mire–point et le fantôme de l'arrêt sont dessinés ; montage mur et distance 0,4 : refusé dans le panneau ; 0,6 : accepté et enregistré ;
+    - `salles.imprimer-mires` et « Imprimer sa mire » ouvrent le PDF (`window.open` espionné ; l'URL répond 200 `application/pdf`) ; l'arbre montre « Mire n° 0 » ;
+    - en Simulation, les mêmes commandes ; la barre d'état et le ruban tiennent à 1366 px ; `window.erreursAtelier` vide ; sans WebGL, le Plan 2D suffit pour poser et déplacer une mire.
+45. **Recalage en simulation Gazebo, montage de la répétition** (`critere_45_recalage.sh`, agent Recalage, avec la caméra de la tête de Gazebo de l'agent Caméra de la tête). Copie du demo avec des mires (b204 au sol, libre, 0,8 m devant ; cdi au sol, liée à 0 m ; accueil au sol, libre), `guide: {delai_avant_retour_s: 5}` ; `POST /api/simulation/demarrer {mode: repetition}` (Gazebo `--jumeau` avec la caméra de la tête, faux slam_operate, navigation, et le nœud recalage lancé par l'Atelier) ; vérité `/g1_jumeau/odom` :
+    - repérage, puis `/faux_slam/decalage {x: 0.30, y: -0.20, theta: 0.087}` : TF map → base_link faux de 0,36 m (au moins 0,3 m) ;
+    - « Y aller » b204 : `arrivee`, puis `/recalage/etat` : `observation` → `correction` (`/reperage/demander` reçu, sa pose à moins de 0,1 m de la vérité) → `placement` → `fini` en moins de 90 s ; **TF map → base_link à moins de 0,1 m et 3° de la vérité ; le robot (vérité) à moins de 0,1 m et 5° de la pose de b204** ; `precision` de l'état cohérente avec la vérité (5 cm près) ; le retour automatique part après `fini` (jamais pendant le recalage) ;
+    - « Y aller » cdi (arrêt sur la mire) : `fini`, **le robot (vérité) à moins de 0,1 m du centre de la mire**, tourné comme sa flèche à 5° près, `aveugle_m` au moins 0,7 ;
+    - le retour à l'accueil : un recalage `fini` (déclencheur `retour`) ;
+    - « Recaler maintenant » (`POST /api/recalage/recaler {salle: "accueil"}`) : `fini` ; `/recalage/etat` conforme (schéma et règles) tout du long ; dans Firefox, le petit état de la barre d'état dit « Recalé » ; aucun processus restant.
+46. **Sécurité du recalage** (`critere_46_securite_recalage.sh`, agent Recalage). Même montage, une visite à chaque cas ; un témoin compte les 7105 non nuls et les `/cmd_vel` du nœud recalage :
+    - ARRÊT (`POST /api/arret {mode: repetition}`) pendant le `placement` : `annule` (problème `arret`) en moins de 1 s, robot arrêté (moins de 2 cm/s) en moins de 1 s ; « Débloquer » : **aucun mouvement pendant 15 s** (vérité à moins de 5 cm, aucun 7105 non nul), aucun nouveau recalage ;
+    - « Bloquer », faux G1 assis puis remis en marche, pilotage qui prend la main, pendant un recalage : chaque fois `annule` avec le bon problème, et 15 s sans mouvement après la levée ;
+    - mire absente (retirée du monde par l'outil du test) : `echec` (`mire_absente`), aucun 7105 non nul après l'arrivée, le message le dit ; écart énorme (`/faux_slam/decalage` de 1,5 m) : `refuse` (`ecart_enorme`), aucun `/reperage/demander`, aucun 7105 non nul ;
+    - un « Y aller » pendant un recalage : `annule` (`guide`) et plus aucun `/cmd_vel` du recalage dès la demande ; le trajet part normalement ;
+    - une mire murale d'un point libre dont la pose est à 0,5 m du mur : le pas qui amènerait sous 0,45 m est refusé (`echec`, `trop_pres`) ; jamais d'erreur 500 ; aucun processus restant.
+47. **Mode course** (`critere_47_mode_course.sh`, agent Mode course). Gazebo `--jumeau` et le pont avec ses défauts, puis la répétition par l'Atelier :
+    - faux G1 en 802 (`/g1_jumeau/mode`) : `/pont/etat` reste `pret` (pas `pas_en_marche`), `mode_robot.nom` « course » ; `/cmd_vel` vx 0,3 pendant 3 s : 7105 envoyés, la vérité avance de 0,9 ± 0,25 m ; « Y aller » b204 en course : `arrive` à moins de 0,3 m ;
+    - 3, 1 et 0 : `pas_en_marche` en moins de 2 s, aucun 7105 non nul, robot immobile ; retour en 802 : `pret` sans mouvement, puis un `/cmd_vel` neuf le fait marcher ;
+    - un lieu avec `robot: {course: false}` : `navigation.launch.py` donne au pont `modes_marche` [500, 501, 801] (paramètre lu sur le nœud), 802 → `pas_en_marche` avec « mode course » ; sans réglage : [500, 501, 801, 802] ; `GET/PUT …/reglages-robot` lisent et écrivent `robot.course` ;
+    - pilotage : en 802, la danse 604 (zone libre confirmée) et une chorégraphie sont refusées (409, `MESSAGE_DANSE_EN_COURSE`), aucun 7101 au faux G1 ; le joystick marche ; en 501, la danse part (7101 `550604`) ; jamais de 7101 vers un mode de marche ;
+    - `/pont/etat` conforme ; `/ws/etat` montre « course » ; aucun processus restant.
+48. **Caméra de la tête** (`critere_48_camera_tete.sh`, agent Caméra de la tête) :
+    - conteneur, à blanc (`g1-jetson demarrer --local --dry-run`) avec une fausse RealSense (`G1_SYSFS_VIDEO`) : `--device <nœud couleur>:/dev/g1_camera_tete`, `--group-add` et `G1_CAMERA_TETE` ; avec la See3CAM en plus : les deux ; sans RealSense : ni `--device` de la tête ni échec ; `G1_CAMERA_TETE=0` : rien ;
+    - le conteneur amd64 (`g1-jetson demarrer --local`, source d'essai `G1_CAMERA_TETE_SOURCE=mire`) : depuis l'hôte, `/camera_tete/image/compressed` à 8 Hz au moins, JPEG 640 × 480, `/camera_tete/etat` conforme (`etat_camera`, `ouverte`) ; `g1-jetson verifier` la montre ; `GET /api/camera/image?source=tete` rend un JPEG ; « Vérifier le robot » en répétition : `camera_tete` ok, puis `attention` avec un conseil quand l'image cesse ;
+    - Gazebo sur une copie du demo avec une mire au sol à 0,8 m devant l'accueil et une mire murale à 0,4 m de haut (`g1-monde simuler --sans-fenetre --jumeau`) : `/camera_tete/image/compressed` à 5 Hz au moins, 640 × 480 ; depuis l'accueil, la mire au sol est détectée (bon numéro) et la pose du robot qu'on en tire (`pose_robot_depuis_mire`, réglages par défaut) est **à 0,05 m et 2° de la vérité** ; le robot tourné vers le mur à 1 m : la mire murale détectée de même ; sans mire dans le lieu : pas de caméra (rien ne change pour les autres critères) ; aucun processus ni conteneur restant.
+
+Critères existants à relancer par chaque agent (ceux qu'il peut casser) : ArUco 1, 9, 21, 31, 32 ; Recalage 4, 18, 19, 20, 22, 27, 36, 38, 42 ; Caméra de la tête 3, 16, 35, 37 ; Mode course 17, 19, 20, 28, 29, 34, 36. Les critères 1 à 42 doivent toujours passer.
+
+### 14.10 Ce qui reste à vérifier sur le robot (séance 3)
+
+1. **caméra de la tête** : la capture lancée par `g1-jetson demarrer` (avec la See3CAM branchée en même temps), 10 images par seconde sur le PC ; sa position réelle (z au mètre ruban, l'inclinaison avec une mire à 1 m) dans « Réglages du robot » ;
+2. **mires** : un PDF imprimé à 100 % (le carré mesure-t-il 150 mm ?), une mire au sol vue de 0,6 à 1,5 m sous la lumière de la salle, une mire murale à 30 et 50 cm, une feuille scotchée au sol sous les pieds du robot (glisse-t-elle ?) ;
+3. **recalage** : la relance du repérage (1804) robot debout à l'arrêt (temps, précision), un recalage complet sur un point libre puis lié, puis sur la mire (arrêt à 0 m), la précision obtenue, le glissement en course pendant les petits pas ;
+4. **course** : 7001 en course (802 ?), les seuils de marche et de rotation en course (0,1 à 0,3 m/s ; `g1_bridge.mesure`), le bruit et l'allure, « Y aller » et le retour en course, une danse demandée en course (refusée) puis en marche normale.
+
+### 14.11 Les agents de la vague 7, leurs fichiers et leurs règles
+
+Aucun fichier n'a deux propriétaires. Un agent n'écrit que dans ses fichiers ; s'il a besoin d'un changement ailleurs, il ne le fait pas : il le note dans `ecarts_contrats` de son rapport (l'assemblage tranche) et fait sans, avec un bouchon. Un fichier qui n'est dans aucune ligne appartient à l'assemblage. Tous les agents travaillent dans le même arbre : aucun commit sauf ceux des contrats et de l'assemblage (puis corrections, recette, documents), jamais `git checkout`, `reset`, `stash`, `clean` ni `git add -A`. Un nouveau fichier de test ou d'outil porte le préfixe de son agent (`test_mires_`, `test_recalage_`, `test_camera_tete_`, `test_course_`).
+
+| Agent | Domaine, partition, port | Possède (seul à y écrire) |
+|---|---|---|
+| Contrats, puis Assemblage | 160, `v7_contrats`, 8160 ; assemblage : 165, `v7_assemblage`, 8165 | `docs/plan-atelier-multi-agents.md`, `docs/journal-atelier.md`, `docs/seance-robot.md`, `docs/integration-equipe.md`, `docs/word/`, `README.md`, `.gitignore`, `setup.py`, `pytest.ini` ; `atelier/lieu/` (sauf `atelier/lieu/mires.py`, `atelier/lieu/recalage.py`, `atelier/lieu/pilotage.py` et `atelier/lieu/diagnostic.py`) ; `atelier/serveur/main.py`, `atelier/serveur/communs.py`, `atelier/serveur/etat.py`, `atelier/serveur/pont_ros.py`, `atelier/serveur/processus.py`, `atelier/serveur/routes/__init__.py`, `atelier/serveur/routes/simulation.py` ; `atelier/web/index.html`, `atelier/web/js/coque/coque.js`, `atelier/web/js/coque/accueil.js`, `atelier/web/js/coque/ruban.js`, `atelier/web/js/coque/icones.js`, `atelier/web/css/theme.css`, `atelier/web/css/atelier.css` ; `bin/g1-atelier` ; `atelier/tests/test_contrats*.py`, `atelier/tests/test_coque.py`, `atelier/tests/test_coque_communs.py`, `atelier/tests/test_lieu_validation.py` ; `tests_e2e/tout.sh`, `tests_e2e/LISEZMOI.md`, `tests_e2e/commun.sh` ; `lieux/demo/` |
+| ArUco | 161, `v7_aruco`, 8161 | `atelier/lieu/mires.py`, `atelier/mires/`, `atelier/serveur/routes/mires.py`, `outils/mire.py`, `bin/g1-mire`, `bin/gl-mire` ; `atelier/web/js/mires/`, `atelier/web/css/mires.css`, `atelier/web/js/ecrans/salles.js`, `atelier/web/js/carte3d/`, `atelier/web/css/carte3d.css`, `atelier/web/essais/carte3d.html`, `atelier/web/js/coque/arbre.js`, `atelier/web/js/coque/vue.js` ; tests `atelier/tests/test_mire.py`, `atelier/tests/test_mires*.py`, `atelier/tests/test_carte3d*.py` ; `tests_e2e/critere_43_*`, `tests_e2e/critere_44_*`, `tests_e2e/outils_mires_e2e.py`, `tests_e2e/critere_32_*`, `tests_e2e/outils_carte3d_e2e.py` |
+| Recalage | 162, `v7_recalage`, 8162 | `atelier/lieu/recalage.py`, `atelier/recalage/`, `atelier/serveur/routes/recalage.py`, `bin/g1-recalage`, `bin/gl-recalage`, `atelier/web/js/coque/recalage.js`, `atelier/web/css/recalage.css`, `ws/src/g1_nav/g1_nav/guide.py`, `ws/src/g1_nav/test/test_guide.py`, `ws/src/g1_nav/test/test_comportement.py`, `ws/src/g1_nav/test/test_noeud_guide.py`, `atelier/scan/faux_slam.py` ; tests `atelier/tests/test_recalage*.py`, `atelier/tests/test_robot_faux_slam.py` ; `tests_e2e/critere_45_*`, `tests_e2e/critere_46_*`, `tests_e2e/outils_recalage_e2e.py` |
+| Caméra de la tête | 163, `v7_camera_tete`, 8163 | `docker/`, `bin/g1-jetson`, `bin/gl-jetson`, `bin/g1-camera-tete`, `bin/gl-camera-tete`, `ws/src/g1_sim/`, `ws/src/g1_equipe/`, `atelier/diagnostic/`, `atelier/lieu/diagnostic.py`, `atelier/web/js/coque/diagnostic.js`, `atelier/web/css/diagnostic.css`, `atelier/equipe/images.py`, `atelier/serveur/routes/camera.py`, `atelier/web/js/camera/`, `docs/jetson.md` ; tests `atelier/tests/test_camera*.py`, `atelier/tests/test_diagnostic*.py` ; `tests_e2e/critere_48_*`, `tests_e2e/outils_camera_tete_e2e.py`, `tests_e2e/critere_16_conteneur.sh`, `tests_e2e/critere_16_outils.py`, `tests_e2e/critere_35_*`, `tests_e2e/outils_camera_e2e.py`, `tests_e2e/critere_37_*`, `tests_e2e/outils_diagnostic_e2e.py` |
+| Mode course | 164, `v7_course`, 8164 | `ws/src/g1_bridge/`, `ws/src/g1_jumeau/`, `ws/src/g1_pilotage/`, `ws/src/g1_nav/launch/navigation.launch.py`, `ws/src/g1_nav/test/test_lancement.py`, `atelier/lieu/pilotage.py`, `atelier/serveur/routes/pilotage.py`, `atelier/serveur/routes/reglages_robot.py`, `bin/g1-guide`, `atelier/web/js/coque/reglages_robot.js`, `atelier/web/css/reglages_robot.css` ; tests `atelier/tests/test_course*.py`, `atelier/tests/test_pont*.py`, `atelier/tests/test_pilotage_serveur.py` ; `tests_e2e/critere_47_*`, `tests_e2e/outils_course_e2e.py`, `tests_e2e/critere_34_*`, `tests_e2e/outils_robot_e2e.py`, `tests_e2e/critere_17_pont.sh`, `tests_e2e/critere_28_pilotage.sh`, `tests_e2e/critere_29_danses.sh`, `tests_e2e/outils_pont_e2e.py`, `tests_e2e/outils_pilotage_e2e.py` |
+
+Fichiers que personne ne touche dans cette vague (tous s'en servent ; un besoin va dans `ecarts_contrats`) : les autres fichiers de `ws/src/g1_nav/` (dont `odom_vers_tf.py`, le relais du repérage), `ws/src/g1_accueil/`, `atelier/scan/` (sauf `faux_slam.py`), `atelier/monde/`, `atelier/seance/`, `atelier/voix/`, `atelier/equipe/` (sauf `images.py`), les autres routes du serveur, les autres écrans et modules de `atelier/web/` (dont `js/plan.js`, `js/formulaire.js`, `js/coque/{arret,panneau,barre_etat,confirmation,ecran,anciens_hash,seance}.js`, `vendor/`), les autres commandes de `bin/` et de `setup/`, les autres critères et outils de `tests_e2e/`, les autres tests de `atelier/tests/` et des paquets.
+
+**Règles communes** (celles de 12.11 et 13.11, plus) :
+- dans chaque terminal : `export ROS_DOMAIN_ID=<domaine> ROS_LOCALHOST_ONLY=1 IGN_PARTITION=v7_<agent>` ; l'Atelier sur son port seulement (jamais 8000) ; les critères : `E2E_DOMAINE=<domaine> E2E_PARTITION=v7_<agent> tests_e2e/tout.sh N` (`commun.sh` met `ROS_LOCALHOST_ONLY=0`, exception de 12.11) ;
+- compilation : `cd ~/robot-g1/ws && colcon --log-base log_v7_<agent> build --symlink-install --packages-select <paquets> --build-base build_v7_<agent> --install-base install_v7_<agent>`, puis `source ~/robot-g1/ws/install_v7_<agent>/local_setup.bash` ; les critères avec `E2E_OVERLAY=~/robot-g1/ws/install_v7_<agent>` ; jamais `ws/build` ni `ws/install` (assemblage) ;
+- tests : `~/robot-g1/.venv-projet/bin/python -m pytest` avec `PYTHONDONTWRITEBYTECODE=1 -p no:cacheprovider` ; chaque agent lance ses tests, ceux qui en dépendent, `atelier/tests/test_contrats_vague7.py`, `test_coque.py` et `test_serveur_web.py` (syntaxe et imports des modules JS) ; les paquets ROS : leurs tests (`colcon test` dans son dossier, ou `pytest` du paquet), `flake8` et `pep257` à 99 colonnes ;
+- OpenCV et la détection des marqueurs : seulement dans `.venv-projet` (le Python du système et le conteneur n'en ont pas) ; `atelier.lieu` reste sans OpenCV ;
+- WebGL dans Firefox sans fenêtre : l'affichage X de la session (`DISPLAY`, `ls /tmp/.X11-unix`), Firefox reste `--headless` ;
+- JavaScript ES2017 lisible par esprima, sans compilation ; aucune donnée insérée en HTML ; aucune fenêtre du navigateur ; aucune adresse Internet ; textes et noms en français ; chaque fonction nouvelle a ses tests ;
+- `lieux/demo` est la référence des tests ; `lieux/seance` et `lieux/bomboclat` sont à l'utilisateur (lecture seule, copies) ;
+- jamais rien vers le vrai robot ; fichiers de travail dans `~/robot-g1-donnees/vague7/travail/<agent>/` (persistant) ; à la fin, tous les processus et conteneurs arrêtés (`pgrep`, `docker ps -a`) ; le rapport dit honnêtement ce qui marche, ce qui a échoué et ce qui n'a pas pu être essayé.
+
+### 14.12 Dépendances entre agents : contrats et bouchons
+
+| Qui a besoin | De quoi | Chez qui | Contrat | En attendant |
+|---|---|---|---|---|
+| Recalage | l'image de la caméra de la tête dans Gazebo, les mires du monde | Caméra de la tête | `/camera_tete/image/compressed` (14.5), modèles `mire_<n>` | des images fabriquées par `mire_dans_camera` et `image_marqueur` (tests de la logique) ; critères 45 et 46 « en attente » (77) sans la caméra de Gazebo |
+| Recalage | des mires dans les lieux d'essai | ArUco | champ `mire` (schéma livré), `appliquer_arret_lie` | les copies du demo écrites par l'outil du test avec les fonctions livrées |
+| Recalage | le recalage lancé avec la navigation | Contrats (livré) | `demarrer_avec_navigation`, `arreter_avec_navigation` (accroches de `routes/simulation.py`) | — |
+| Recalage | « Recaler maintenant » dans le panneau d'un point | ArUco | `POST /api/recalage/recaler {salle}` (14.8) | le ruban (`navigation.recaler`) suffit |
+| ArUco | l'état du dernier recalage d'un point | Recalage | champ `recalage` de `/ws/etat` (schéma `etat_recalage`) | `EXEMPLE_ETAT_FINI` publié par un faux `/recalage/etat` |
+| Caméra de la tête | les réglages de la caméra dans le lieu, les mires et leur texture | Contrats (livré) | `robot.camera_tete`, `camera_tete(lieu)`, `transformation_mire`, `image_marqueur` | — |
+| Mode course | `modes_navigation(lieu)`, `robot.course`, `ecrire_reglages` | Contrats (livré) | `atelier.lieu.recalage` | — |
+| Mode course (fenêtre des réglages) | les champs de la caméra et du recalage | Contrats (livré) | schéma `lieu` (`robot`, `recalage`), `ROBOT_DEFAUT`, `RECALAGE_DEFAUT` | — |
+| Tous | l'ARRÊT, le verrou, le guide, le pont, le repérage | vagues 3 à 6 | 10.3 à 10.7, 11.4, 12.4, 12.15 (inchangés, sauf le retour automatique qui attend la fin d'un recalage) | — |
+
+**Ce qui part en assemblage** : compiler `g1_sim`, `g1_nav`, `g1_bridge`, `g1_jumeau`, `g1_pilotage` et `g1_equipe` dans `ws/install` ; refaire les images du Jetson (`docker/`, `atelier/lieu`, le pont, le faux G1, la capture de la tête) ; vérifier ensemble le recalage, la caméra de Gazebo et les mires (critères 43 à 48) et relancer 31, 32, 36 ; README, tutoriel et fiches de la séance 3 (mires à imprimer et à poser, recalage, mode course), journal.
+
+### 14.13 Précisions de l'assemblage (vague 7)
+
+Écarts signalés par les quatre agents et acceptés à l'assemblage (12/12/2026), comme 10.12, 11.12, 12.13 et 13.13. Ils complètent 14.2 à 14.9 ; en cas de doute, ce paragraphe fait foi. Rien de la règle de sécurité ne change : aucune levée d'un empêchement ne relance un mouvement, le recalage ne bouge le robot qu'à l'arrivée, à petits pas, et une mire pas vue ne fait rien bouger.
+
+**Ce que l'assemblage a changé entre les modules** :
+- **thème et coque** : jeton `--repere-mire` (#3ccb85, vert lisible sur le fond toujours sombre de la vue 3D ; `--succes` du thème clair est trop sombre) dans `theme.css` ; le calque `mires` est dans les calques par défaut (visible) et dans les deux listes du menu Calques de `coque.js` (« Mires ArUco ») ;
+- **le pont** : `EXEMPLE_ETAT_PONT` et `EXEMPLE_ETAT_PONT_V5` (`atelier/lieu/robot.py`) suivent les défauts de la vague 7 (`modes_marche` [500, 501, 801, 802], champ `course` de `mode_robot`) ; le schéma `etat_pont` décrit `course` ; le test du paquet qui compare l'état du pont à l'exemple prend les réglages par défaut ;
+- **Gazebo** : `simulation.launch.py` lit `camera_tete` avec le défaut `auto` aussi dans `_lancer` (un appel direct sans cet argument, comme le test du faux G1, reste valable) ;
+- **« Vérifier le robot »** : `routes/diagnostic.py` et la séance passent `lieu=` (le dossier de la navigation qui tourne) à `diagnostiquer` : en répétition, la caméra de la tête compte exactement quand ce lieu a une mire ;
+- **la boîte noire** : genre d'action nouveau `recalage` (`GENRES_ACTION`, schéma `action_seance`) : « Recaler maintenant : Salle B204 », « Recaler maintenant (le point le plus proche) », « Annuler le recalage », « Lancer le recalage », « Arrêter le recalage » ; `PUT …/reglages-robot` : « Réglages du robot enregistrés » ; la chronologie du rapport montre chaque recalage (`/recalage/etat` du bag) : « Recalage : début (Salle B204, à l'arrivée) », puis sa fin telle que le nœud la dit (« Recalé : le robot est à 4 cm de sa place. » ; échec, refus et annulation « à regarder ») ; le premier message, d'avant la séance, ne compte pas s'il dit une fin. La séance copie déjà la fin du journal du rôle `recalage` (tous les rôles du gestionnaire).
+
+**Les mires et le PDF** (14.2, 14.3, agent ArUco) :
+- marge blanche autour du marqueur : une cellule entière jusqu'à 150 mm ; au-delà, ce que la page A4 permet (au moins 13 mm à 180 mm) : une cellule de marge à 180 mm demanderait 240 mm de large. `COTE_MAX_MM` reste 180 ;
+- `etat().mires` de la carte 3D donne en plus `hauteur`, `arret`, `trait` et `fantome` ; le nœud « Mire n° N » de l'arbre envoie `{genre: 'salle', id}` et demande l'ouverture du bloc de la mire (`demanderBlocMire`) : `coque.js` n'a pas de genre `mire` ;
+- sur la page d'une mire au sol, la phrase « Sens du robot : … » est à côté de la flèche, sur deux lignes ;
+- un point lié à sa mire a sa pose en lecture seule (panneau, épingle 3D et 2D non glissables, avec un message).
+
+**Le recalage** (14.4, agent Recalage) :
+- le nœud n'est lancé avec la navigation que si l'étage a au moins une mire (les lieux sans mire, dont le demo et les critères 1 à 42, ne changent pas) ; `POST /api/recalage/demarrer` le lance à la main ;
+- un pas qui laisserait plus de 0,8 fois l'écart n'est jamais fait (il ferait osciller le vrai robot, 11 à 22 cm de glissement mesurés le 10/11) : on finit en `fini` avec la précision réelle et « Recalé au mieux : … cm » ; la vitesse atteinte et le glissement s'apprennent pas à pas par l'odométrie (paramètre ROS `modele` : `robot` avec le vrai robot, `simulation` sinon) ;
+- la vitesse nulle trois fois (fin, annulation, Ctrl+C, SIGTERM) n'est publiée que si ce recalage a fait bouger le robot (le nœud ne publie jamais de vitesse hors d'un recalage ; **depuis 14.14**, il publie sur `/cmd_vel_smoothed`, pas sur `/cmd_vel`) ;
+- les refus d'avant le départ prennent l'état de `FIN_DU_PROBLEME` (un verrou : `annule`) ; « Annuler » (`/recalage/demande annuler`) donne le problème `arret` avec « Recalage annulé à la demande » (**changé en 14.14** : problème `demande`, la visite continue) ;
+- ajouts permis par le schéma : `cmd_vel {publies, non_nuls, age_s}` de `/recalage/etat` (le témoin des critères 45 et 46), `numero`, `declencheur` et `pas` dans `dernier` ; `GET /api/recalage/etat` donne en plus `tourne`, `points`, `lieu`, `etage` ;
+- **cap à l'arrivée** : Nav2 arrive avec jusqu'à 0,4 rad d'écart de cap (`yaw_goal_tolerance`) ; à b204, 22° ont mis la mire au bord de l'image, encore vue. Décision : accepté tel quel ; pas de rotation de recherche dans le recalage (B3 : mire pas vue, rien ne bouge). Marge : avec la mire à 0,8 m devant le point, le marqueur reste dans le champ de 55° tant que l'écart de cap est sous 23° environ ; la vraie D435i a un champ plus large (environ 69°). À regarder à la séance 3 ; si la mire sort de l'image, le remède sera une rotation finale du guide aux points qui ont une mire (comme au point principal), pas un mouvement du recalage.
+
+**La caméra de la tête** (14.5, agent Caméra de la tête) :
+- Gazebo ne publie pas `/camera_tete/etat` (l'énumération `source` d'`etat_camera` n'a pas de valeur pour la simulation) : en répétition, « Vérifier le robot » juge sur la cadence des images ;
+- les mires sont posées dans le monde même avec `camera_tete:=false` ; la face imprimée d'une mire murale est à 5 mm devant sa pose, le long de sa normale ;
+- sur le robot, `g1-jetson demarrer` arrête le conteneur de `g1-camera-tete` s'il tient la RealSense (sinon la caméra serait occupée) ;
+- une RealSense absente est un PROBLÈME dans `g1-jetson verifier` (**changé en 14.14** : « ATTENTION », la commande dit « Jetson prêt »), une Attention dans « Vérifier le robot » ;
+- ajouts : `G1_JETSON_IMAGE` (avec `--local`), `G1_CAMERA_TETE_FICHIER` (source fichier, `--local`), `E2E_IMAGE_JETSON` (critère 48), champ `repere` de `/camera_tete/etat`, champ `noeud_tete` de `GET /api/camera/etat` ; le conteneur du critère 48 tourne en `--veille`.
+
+**Le mode course** (14.6, agent Mode course) :
+- `g1-guide navigation --course oui|non|auto` passe par la variable `G1_COURSE`, que `navigation.launch.py` prend comme défaut de `course:=` ;
+- le pont refuse de démarrer si `modes_marche` contient 0, 1 ou 3 (durcissement) ; ses messages disent « en marche normale » ou « en mode course » ;
+- la posture « Démarrer » (7101 500) reste permise en course depuis Piloter (geste explicite, déjà là avant) : à essayer à la séance 3 ;
+- l'écran Piloter ne grise pas encore les danses en course : le refus (409, `MESSAGE_DANSE_EN_COURSE`) s'affiche au clic ; `GET /api/pilotage/config` donne `modes_course` et `message_danse_en_course` pour le faire plus tard.
+
+**Le build et les images** : `ws/install` compilé normalement (`colcon build --symlink-install`, 9 paquets ; exécutable `camera_tete` de `g1_sim` installé par copie : à recompiler après un changement de `scripts/camera_tete.py`) ; plus aucun dossier `ws/build_v7_*`, `ws/install_v7_*`, `ws/log_v7_*`. Les images du Jetson sont refaites (le pont, le faux G1, la capture de la tête, `demarrer.sh`, `presence.py`, le guide qui attend la fin du recalage, `atelier/lieu`) : **à envoyer au Jetson avant la séance 3** (`g1-jetson envoyer`), sinon le guide du conteneur n'attend pas la fin du recalage (le retour automatique l'annulerait : cas sûr, annulé « guide ») et l'ancien pont refuserait la course.
+
+### 14.14 Corrections après les deux revues (vague 7)
+
+Les deux revues du 13/12/2026 (interface : 17 défauts ; code et sécurité du recalage : 14 défauts) ont été reprises une par une (reproduites par un test, par une mesure, ou par la lecture du code cité quand la preuve du relecteur suffisait), puis corrigées à la cause, avec un test pour chacune. Aucune n'a été écartée. Ce paragraphe complète 14.2 à 14.13 ; en cas de doute, il fait foi. La règle de sécurité ne change pas ; la décision D (« la mire est un plus, jamais une condition ») est maintenant tenue partout : un recalage qui ne se fait pas ne bloque rien, ne fait rien perdre, et ne s'affiche jamais comme une alarme.
+
+**Le repérage n'est plus jamais perdu par le recalage** (défaut bloquant) :
+- le relais du repérage (`g1_nav/reperage.py`) garde le repérage d'avant quand une correction demandée par le recalage (identifiant `recalage-…`, `atelier.lieu.robot.PREFIXE_DEMANDE_RECALAGE`) n'aboutit pas : pose refusée, cartographie muette, pose trouvée ailleurs. `/reperage/etat` reste `repere`, avec `garde: true` et `raison_garde`. « Repérer le robot » de l'Atelier garde son comportement (un échec retire le repérage : l'utilisateur l'a demandé) ;
+- une correction qui n'a pas tenu n'est plus annoncée « corrigée » (`reperage_corrige` faux) ;
+- `ecart_max_m` et `ecart_max_deg` : défauts et plafonds 0,9 m et 25° (`ECART_MAX_PLAFOND_M`, `ECART_MAX_PLAFOND_DEG`), sous les limites du relais (1,0 m, 28,6°). Une valeur plus grande dans `lieu.yaml` compte pour le plafond ; la fenêtre « Réglages du robot » accepte 0,2 à 0,9 m ;
+- **le relais tourne dans le conteneur du Jetson** : les images sont à refaire et à renvoyer (`g1-jetson construire`, `g1-jetson envoyer`) avant la séance 3.
+
+**Les petits pas passent par la surveillance des obstacles** :
+- le nœud publie ses vitesses sur `/cmd_vel_smoothed` (`atelier.lieu.recalage.SUJET_VITESSE`, paramètre ROS `sujet_vitesse`), l'entrée du `collision_monitor` de la navigation : un obstacle à moins de 0,4 m arrête le pas, comme pendant un trajet. Avant, il publiait droit sur `/cmd_vel` ;
+- deux pas de suite sans effet (le robot ne bouge pas) finissent le recalage : problème `obstacle`, « Recalage arrêté : obstacle », la visite continue ;
+- prouvé dans Gazebo (critère 46, cas E ter) : une colonne posée à 0,46 m du robot (dans le cercle d'arrêt de 0,4 m, à côté de lui pour que la caméra de la tête voie toujours la mire) ; le nœud publie ses pas (68 vitesses non nulles), aucun ordre de marche n'arrive au faux G1, le robot ne bouge pas (0,0 cm), fin `obstacle` ; colonne retirée, le même « Recaler maintenant » place le robot à 1 cm ;
+- conséquence : sans la navigation (pas de `collision_monitor`), le recalage ne fait plus bouger le robot. `g1-recalage` seul sert à regarder la mire, pas à se placer.
+
+**Justesse du placement** :
+- arrêt lié « sur la mire » (0 m) ou à 0,3 m : avec le modèle des pas du vrai robot, la grille d'arrivées du relecteur (210 arrivées par réglage) ne donne plus aucun `trop_de_pas` (avant : environ 1 sur 4) ; il reste 8 arrivées sur 210 où la mire sort du champ (`mire_absente`, rien ne bouge, la visite continue). La fin à l'aveugle se fait en deux temps quand le robot tourne le dos à la mire ; le pré-placement est sauté quand il reste moins de 0,35 m à faire à l'aveugle ; le modèle des pas apprend une fois par pas, robot immobile ;
+- **caméra mal réglée ou feuille pas imprimée à 100 %** : la vision rend la « cohérence » de chaque vue (la hauteur et l'inclinaison que la pose tirée de la mire donnerait au robot, qui devraient être nulles). Au-delà de 3° ou de 5 cm : ni correction du repérage ni pas, problème `reglages`, « Réglages de la caméra à vérifier : on continue sans recalage » ;
+- mire murale : la limite de 0,45 m est tenue sur l'odométrie réelle (le pas est coupé si le robot glisse) ; un arrêt lié dos à une mire murale à moins de 0,8 m est refusé (contrat `atelier.lieu.mires`, panneau du point) ; « Vérifier le lieu » avertit d'un point libre à moins de 0,6 m de sa mire murale (le robot ne s'y placerait jamais) ;
+- « Recaler maintenant » : refusé sans position sur la carte ou à plus de 1,5 m du point (problème `loin`) ; le nœud ne prend la position sur la carte que tant qu'elle avance (`FraicheurTf`, 1 s) ;
+- `POST /api/recalage/demarrer` sans navigation lancée par l'Atelier : réglages du vrai robot (pont suivi, modèle `robot`), plus ceux de la simulation.
+
+**« Annuler » n'est pas un ARRÊT, et un recalage pas fait n'est pas une alarme** (D2, D3) :
+- « Annuler » donne le problème `demande` : le robot ne se replace plus, la visite continue (le retour automatique part). L'écran le dit : « Recalage annulé : le robot ne se replace plus. Pour arrêter le robot, cliquez sur ARRÊT. » ;
+- seuls `arret`, `verrou` et `pas_en_marche` bloquent (`PROBLEMES_QUI_BLOQUENT`) et disent « ne repartira pas seul » ;
+- problèmes nouveaux de `/recalage/etat` : `demande`, `reglages`, `obstacle`, `loin` (schéma `etat_recalage`) ;
+- dans l'interface, un recalage pas fait (`echec`, `refuse`, `annule`) est un cadre orange avec son icône, jamais rouge ; le texte dit « … : on continue sans recalage » quand la visite continue ; une seule forme pour l'état court : « Mire pas vue (Infirmerie) » ; « Dernier recalage : pas fait » ;
+- la touche Échap pendant un recalage fait l'ARRÊT (elle ne ferme plus la fenêtre du recalage) ;
+- `g1-jetson verifier` : une RealSense absente est « ATTENTION », pas « PROBLÈME » ; la commande rend 0 et dit « Jetson prêt (1 point(s) « ATTENTION »…) » (D4).
+
+**L'interface** (décision E : même allure, `DESIGN.md`) :
+- la pastille du robot dit le mode : « Robot prêt, marche », « Robot prêt, course », « En course » (`textePastilleRobot`, décision C4 : l'Atelier montre le mode, il ne le change pas) ;
+- la fenêtre du recalage se pose sur la vue (en bas à gauche, à côté de la boussole) : elle ne couvre plus le panneau ni ses boutons « Y aller » ; sa liste « Point » a l'allure des autres champs ; une réponse ancienne s'efface quand l'état change ;
+- « Recaler maintenant » du ruban est grisé tant que rien n'est lancé, avec la raison dans les mots de l'onglet (« Lancez d'abord la simulation », « la répétition », « la navigation ») ; outils de la coque nouveaux pour les modules : `griser(id, raison)`, `modeActuel()`, `enRepetition()`, `nomLieu` ;
+- les numéros des mires (panneau, plan 2D, carte 3D) sont écrits en sombre sur le vert `--repere-mire` (contraste de 4,5:1 au moins dans les deux thèmes, 12 px) ; dans le plan 2D, le contour vert de la mire est dessiné (la règle `box-shadow` était invalide) et les mires sont dans un volet au-dessus des étiquettes des points ;
+- le fantôme de la pose d'arrêt est dessiné par-dessus la mire, en 3D comme en 2D (avec l'arrêt « sur la mire », il était caché dessous) ;
+- la consigne de l'outil « Mire ArUco » suit le montage (au mur : « glissez la mire contre un mur ; sa flèche sort du mur, le robot lui fait face ») ; passer « au mur » ou « au sol » le dit aussi dans la barre d'état ; la barre d'état n'est plus coupée à 1366 px ;
+- dans le bloc de la mire : « La caméra de la tête voit la mire depuis le point (à 1,5 m de la caméra). » ; cette ligne et le refus d'une valeur sont des cadres de la couleur de l'état avec leur icône ; tant que la mire affichée n'est pas enregistrée, la ligne dit « Enregistrez pour savoir si la caméra de la tête voit la mire depuis le point. » ; une valeur refusée n'allume plus « Enregistrer » ;
+- l'info-bulle d'un avertissement dans l'arbre parle avec les mots de l'écran : « Infirmerie : la caméra… » (plus « salles.yaml, salle « infirmerie »… ») ;
+- « Réglages du robot » : le retour est un cadre de la couleur de l'état avec son icône, le champ refusé est marqué (bord rouge, `aria-invalid`), montré et prend le curseur, le sous-titre dit le nom du lieu, la fenêtre s'arrête au-dessus de la barre d'état ;
+- le PDF des mires : deux cellules noires voisines sont toujours sous un même rectangle (une suite par ligne, une suite par colonne) ; les fins traits gris du lecteur de PDF de Firefox ont disparu (niveau de gris 63 avant, 0 après) et rien ne déborde : le côté imprimé reste exact.
+
+**Ce qui n'a pas été fait, et pourquoi** :
+- `corriger_reperage` reste vrai par défaut. Le relecteur proposait de le couper avec le vrai robot tant que la commande de relocalisation (1804) sur place n'a pas été essayée. Avec le relais qui garde le repérage d'avant, un échec ne coûte plus rien ; la décision reste à prendre à la séance 3 (le réglage est dans `lieu.yaml`, section `recalage`) ;
+- la fenêtre du recalage ne se ferme pas seule à la fin d'un recalage : elle a été déplacée pour ne plus gêner ;
+- le rendu de pdftoppm ne montre pas les traits gris du PDF : c'est le test dans Firefox (`test_mires_navigateur`) qui les montre.
+
+**Critères** : le critère 45 a une étape de plus (5 bis, le défaut bloquant de la revue rejoué dans Gazebo : la mire de b204 écrite avec une orientation fausse de 29,3° dans `salles.yaml` ; « Y aller » b204 : `refuse` (`ecart_enorme`, écart mesuré 0,47 m et 29,1°), aucune `/reperage/demander` du recalage, `/reperage/etat` toujours `repere`, TF à moins de 0,1 m de la vérité, le retour automatique part 5 s après l'arrivée et le robot rentre à 1,6 cm de l'accueil) ; il dure maintenant 8 minutes environ (474 s mesurés). Le critère 46 a deux cas de plus (E bis : « Annuler » pendant le placement d'une visite : annulé, plus aucune vitesse, le retour automatique part, le robot rentre à l'accueil ; E ter : quelqu'un tout près du robot, une colonne posée dans Gazebo par le service `/world/<etage>/create` : aucun petit pas n'arrive au robot, `obstacle`, puis recalage normal une fois la colonne retirée) ; son cas G décale le repérage de 1,2 m (1,5 m tomberait sur le refus `loin`). Il dure maintenant 13 minutes environ (766 s mesurés). Les critères 45 et 46 passent avec les vitesses sur `/cmd_vel_smoothed`.
+
+**À vérifier sur le robot (séance 3)**, en plus de 14.10 : la relocalisation 1804 sur place et ce que répond le relais (`garde`) ; les petits pas à travers le `collision_monitor` avec les vrais minimums du pont (0,2 m/s : le ralentissement à moitié près d'un obstacle peut donner un pas plus court que prévu) ; les seuils de cohérence (3°, 5 cm) avec la vraie D435i et une mire imprimée ; « Robot prêt, course » sur la pastille quand la télécommande met le robot en course.

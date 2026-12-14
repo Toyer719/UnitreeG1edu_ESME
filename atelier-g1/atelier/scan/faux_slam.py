@@ -507,8 +507,29 @@ SUJETS_JUMEAU = {"requete": "/api/slam_operate/request", "reponse": "/api/slam_o
                  "verite": "/g1_jumeau/odom", "nuage": "/g1_jumeau/points",
                  "relocalisation": "/unitree/slam_relocation/odom", "points": "/unitree/slam_relocation/points",
                  "info": "/slam_info", "panne": "/faux_slam/panne",
-                 "carte_globale": "/unitree/slam_relocation/global_map"}
+                 "carte_globale": "/unitree/slam_relocation/global_map", "decalage": "/faux_slam/decalage"}
 PAS_CARTE_GLOBALE = 0.1             # m : points de la fausse carte globale, sur les murs et objets du monde
+DECALAGE_MAX_M = 5.0                # /faux_slam/decalage : au-delà, refusé (une faute de frappe)
+
+
+def lire_decalage(texte):
+    """/faux_slam/decalage (vague 7, section 14.4 du plan) : JSON {"x", "y", "theta"} (repère map ; champs absents :
+    0) → (dx, dy, dtheta) ; "{}" → (0, 0, 0) (plus de décalage). ValueError en français si c'est illisible."""
+    try:
+        d = json.loads(texte)
+    except (TypeError, ValueError):
+        raise ValueError("JSON illisible : il faut {\"x\": 0.3, \"y\": -0.2, \"theta\": 0.087} ou {}") from None
+    if not isinstance(d, dict) or set(d) - {"x", "y", "theta"}:
+        raise ValueError("il faut un objet JSON avec x, y et theta (m et rad), ou {}")
+    valeurs = []
+    for cle in ("x", "y", "theta"):
+        v = d.get(cle, 0.0)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            raise ValueError(f"{cle} doit être un nombre")
+        valeurs.append(float(v))
+    if math.hypot(valeurs[0], valeurs[1]) > DECALAGE_MAX_M or abs(valeurs[2]) > math.pi:
+        raise ValueError(f"décalage trop grand ({DECALAGE_MAX_M:g} m et π rad au plus)")
+    return tuple(valeurs)
 
 
 class DeplacementJumeau:
@@ -639,6 +660,10 @@ class FrontalRos:
       /unitree/slam_relocation/points le dernier nuage, placé dans le repère d'Unitree, frame map
       /slam_info                      pos_info (repère d'Unitree)
       /faux_slam/panne                « aucune » ou « muet » (plus de relocalisation : essais de perte)
+      /faux_slam/decalage             vague 7 (section 14.4 du plan) : JSON {"x", "y", "theta"} (repère map) ajouté
+                                      à la relocalisation publiée (et au nuage), comme une dérive du repérage
+                                      d'Unitree ; « {} » le retire ; un 1804 réussi le remet à zéro (le robot est
+                                      relocalisé à la pose annoncée, toujours comparée à la vérité : ECART_MAX_M)
       /unitree/slam_relocation/global_map  vague 5 (section 12.5 du plan) : la carte globale, publiée une
                                       fois après chaque 1804 réussi (QoS fiable, transient_local), comme
                                       le vrai robot d'après sa documentation ; carte_globale : ses points
@@ -670,6 +695,7 @@ class FrontalRos:
         self.publiees = 0               # relocalisations publiées
         self.carte_globale = carte_globale
         self.cartes_publiees = 0        # cartes globales publiées (une par 1804 réussi)
+        self.decalage = (0.0, 0.0, 0.0)     # vague 7 : dérive d'essai du repérage (/faux_slam/decalage)
         self._hasard = random.Random(graine)
         self._verites = deque(maxlen=200)       # (horodatage s, pose map) : vérité de chaque instant
         self._nuage = None                      # dernier PointCloud2 de /g1_jumeau/points
@@ -688,6 +714,7 @@ class FrontalRos:
         n.create_subscription(Odometry, SUJETS_JUMEAU["verite"], self._sur_verite, qos_profile_sensor_data)
         n.create_subscription(PointCloud2, SUJETS_JUMEAU["nuage"], self._sur_nuage, qos_profile_sensor_data)
         n.create_subscription(String, SUJETS_JUMEAU["panne"], self._sur_panne, fiable)
+        n.create_subscription(String, SUJETS_JUMEAU["decalage"], self._sur_decalage, fiable)
         self._pub_reponse = n.create_publisher(Response, SUJETS_JUMEAU["reponse"], fiable)
         self._pub_reloc = n.create_publisher(Odometry, SUJETS_JUMEAU["relocalisation"], 10)
         self._pub_points = n.create_publisher(PointCloud2, SUJETS_JUMEAU["points"], qos_profile_sensor_data)
@@ -700,8 +727,8 @@ class FrontalRos:
         self._executeur.add_node(n)
         self._fil = threading.Thread(target=self._tourner, name="frontal ROS 2 du faux slam", daemon=True)
         self._fil.start()
-        if carte_globale is not None:                # après chaque 1804 réussi, par ROS 2 ou par le SDK
-            faux.sur_relocalise = self._publier_carte_globale
+        # après chaque 1804 réussi, par ROS 2 ou par le SDK : plus de décalage d'essai, et la carte globale
+        faux.sur_relocalise = self._apres_relocalisation
 
     def _tourner(self):
         try:
@@ -726,6 +753,16 @@ class FrontalRos:
         r.data = texte or ""
         self._pub_reponse.publish(r)
 
+    def _apres_relocalisation(self):
+        """Un 1804 réussi : le décalage d'essai disparaît (le robot est relocalisé là où on l'a annoncé, que le faux
+        service a comparé à la vérité), puis la carte globale (vague 5) si on en a une."""
+        with self._verrou:
+            ancien, self.decalage = self.decalage, (0.0, 0.0, 0.0)
+        if any(ancien):
+            self._dire("décalage d'essai remis à zéro par le repérage (1804 réussi)")
+        if self.carte_globale is not None:
+            self._publier_carte_globale()
+
     def _publier_carte_globale(self):
         """La carte globale, une fois après un 1804 réussi (repère d'Unitree, frame map)."""
         stamp = self._noeud.get_clock().now().to_msg()
@@ -744,6 +781,23 @@ class FrontalRos:
     def _sur_nuage(self, msg):
         with self._verrou:
             self._nuage = msg
+
+    def _sur_decalage(self, msg):
+        try:
+            decalage = lire_decalage(msg.data)
+        except ValueError as e:
+            self._dire(f"décalage refusé : {e}")
+            return
+        with self._verrou:
+            self.decalage = decalage
+        self._dire("décalage d'essai : " + (f"x {decalage[0]:+.2f} m, y {decalage[1]:+.2f} m, theta "
+                                            f"{decalage[2]:+.3f} rad" if any(decalage) else "aucun"))
+
+    def decaler(self, pose):
+        """La pose (map) décalée par le décalage d'essai en cours."""
+        with self._verrou:
+            dx, dy, dth = self.decalage
+        return (pose[0] + dx, pose[1] + dy, _angle(pose[2] + dth))
 
     def _sur_panne(self, msg):
         panne = msg.data.strip()
@@ -791,7 +845,7 @@ class FrontalRos:
         if derniere is None:
             return
         _, pose_carte, stamp = derniere
-        bruitee = self._bruiter(pose_carte)
+        bruitee = self.decaler(self._bruiter(pose_carte))
         decalage = (bruitee[0] - pose_carte[0], bruitee[1] - pose_carte[1], _angle(bruitee[2] - pose_carte[2]))
         u = carte_vers_unitree(bruitee, self.repere)
         m = self._Odometry()

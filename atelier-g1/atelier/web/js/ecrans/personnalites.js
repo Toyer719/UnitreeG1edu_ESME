@@ -35,6 +35,7 @@ export function ouvrir(racine, options) {
   let choisie = null;          // id de la personnalité ouverte dans le panneau
   let annoncee = null;         // dernier /personnalite/active reçu par le serveur
   let editeur = null;
+  let ferme = false;           // écran fermé : un chargement qui finit après ne touche plus au panneau du suivant
   const afficherMessage = (texte, genre) => coque.message(texte, genre);
 
   function perso(d, id) {
@@ -50,6 +51,7 @@ export function ouvrir(racine, options) {
   }
 
   function rendre(etat) {
+    if (ferme) return;
     const d = etat.donnees;
     if (!perso(d, choisie)) choisie = d.active;
     const zone = etat.zones.contenu;
@@ -252,7 +254,7 @@ export function ouvrir(racine, options) {
     depuisExemple: (d) => { choisie = d.active; },
   });
   editeur.pret.then(() => {
-    if (!editeur.etat.donnees) {
+    if (!ferme && !editeur.etat.donnees) {
       const z = panneauEdition(ecran.panneau, 'Personnalités', null,
         { modifie: () => editeur.modifie(), enregistrer: () => editeur.enregistrer(), annuler: () => editeur.abandonner() }).corps;
       F.paragraphe(z, 'Partez de l\'exemple (au centre), puis choisissez une personnalité pour la modifier ici.', 'panneau-note');
@@ -270,6 +272,9 @@ export function ouvrir(racine, options) {
   return {
     modifie: () => editeur.modifie(),
     enregistrer: () => editeur.enregistrer(),
-    fermer: () => arreter(),
+    fermer: () => {
+      ferme = true;
+      arreter();
+    },
   };
 }

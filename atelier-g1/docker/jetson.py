@@ -32,10 +32,22 @@ ajoute --device <chemin résolu>:/dev/g1_camera, --group-add <groupe du périph�
 -e G1_CAMERA=/dev/g1_camera ; sinon le conteneur démarre sans, avec un message. G1_CAMERA=0 : pas de
 caméra ; G1_CAMERA=/dev/… : celle-là. Jamais d'échec à cause de la caméra.
 
+Caméra de la tête (vague 7, section 14.5 du plan) : demarrer (navigation et --veille) cherche la RealSense
+D435i comme g1-camera-tete : un /dev/videoN dont le nom (/sys/class/video4linux/videoN/name) contient
+« RealSense » et qui donne du YUYV (VIDIOC_ENUM_FMT) ; trouvée : --device <nœud>:/dev/g1_camera_tete,
+--group-add <groupe> et -e G1_CAMERA_TETE=/dev/g1_camera_tete (le conteneur lance alors la capture
+camera_tete : /camera_tete/image/compressed, 640 × 480 à 10 Hz) ; absente : démarrage sans, avec un
+message, jamais d'échec. G1_CAMERA_TETE=0 : pas de caméra de la tête ; G1_CAMERA_TETE=/dev/… : celle-là.
+Sur le robot, la capture seule de g1-camera-tete (conteneur g1-camera-tete) est arrêtée d'abord : elle
+tiendrait la caméra. Essais sans caméra : G1_CAMERA_TETE_SOURCE=mire (image de test) ou fichier (avec
+G1_CAMERA_TETE_FICHIER, --local seulement) ; G1_SYSFS_VIDEO : un faux dossier video4linux (videoN/name,
+et videoN/formats à la place de VIDIOC_ENUM_FMT, ex. « YUYV Z16 ») pour les tests.
+
 --dry-run (toutes les commandes) : affiche ce qui serait lancé, sans rien lancer ni rien envoyer.
 Le Jetson est joint par ssh : unitree@192.168.123.164, ou la variable G1_JETSON. Avec
 G1_SLAM_FAUX=1 (tous les tests), toute commande vers le Jetson est refusée, sauf à blanc.
-Essai sur le PC (--local) : image amd64, conteneur g1-jetson-local (G1_JETSON_NOM le change),
+Essai sur le PC (--local) : image amd64, conteneur g1-jetson-local (G1_JETSON_NOM le change ;
+G1_JETSON_IMAGE : une autre image locale, par exemple une image d'essai dérivée de g1-jetson:amd64),
 ROS_DOMAIN_ID du terminal, G1_INTERFACES=defaut, lieux de $ATELIER_LIEUX, journaux dans
 ~/robot-g1/journaux/jetson_local/. G1_SIMU, G1_INTERFACES et G1_CYCLONEDDS_URI du terminal sont
 transmis au conteneur s'ils sont définis ; G1_JETSON_ARCH=arm64 essaie l'image du robot sur le PC,
@@ -111,6 +123,69 @@ MOTIF_CAMERA = '*See3CAM*-video-index0'
 DOSSIER_BY_ID = '/dev/v4l/by-id'      # G1_CAMERA_BY_ID le remplace (tests)
 DOSSIER_SYS_VIDEO = '/sys/class/video4linux'   # G1_CAMERA_SYS le remplace (tests)
 USB3_MBPS = 5000
+# Caméra de la tête (vague 7, section 14.5 du plan) : la RealSense D435i du Jetson, son nœud couleur YUYV
+CAMERA_TETE_CONTENEUR = '/dev/g1_camera_tete'
+SOURCES_ESSAI_TETE = ('mire', 'fichier')        # G1_CAMERA_TETE_SOURCE : essais sans caméra
+FICHIER_TETE_CONTENEUR = '/camera_tete_essai'   # source fichier : le fichier monté en lecture seule
+CONTENEUR_CAMERA_SEULE = 'g1-camera-tete'       # la capture seule de bin/g1-camera-tete
+# Recherche de la RealSense, la même sur le PC et sur le Jetson (Python du système, sans outil) : une
+# ligne camera_tete=<nœud>|<groupe>|<formats>|<nom> par nœud vidéo RealSense (ou pour le nœud donné en
+# argument). G1_SYSFS_VIDEO : faux dossier video4linux (tests ; videoN/formats au lieu de l'ioctl).
+SCRIPT_REALSENSE = r'''
+import fcntl, grp, os, struct, sys
+VIDIOC_ENUM_FMT = 0xc0405602          # struct v4l2_fmtdesc (64 octets), pixelformat : octet 44
+sysfs = os.environ.get("G1_SYSFS_VIDEO") or "/sys/class/video4linux"
+faux = bool(os.environ.get("G1_SYSFS_VIDEO"))
+
+def lire(nom, fichier):
+    try:
+        with open(os.path.join(sysfs, nom, fichier)) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+def formats(nom):
+    if faux:
+        return lire(nom, "formats").split()
+    try:
+        fd = os.open("/dev/" + nom, os.O_RDWR | os.O_NONBLOCK)
+    except OSError:
+        return []
+    trouves = []
+    try:
+        for i in range(64):
+            tampon = bytearray(struct.pack("II", i, 1) + bytes(56))
+            try:
+                fcntl.ioctl(fd, VIDIOC_ENUM_FMT, tampon)
+            except OSError:
+                break
+            trouves.append(bytes(tampon[44:48]).decode("ascii", "replace"))
+    finally:
+        os.close(fd)
+    return trouves
+
+def groupe(nom):
+    try:
+        return os.stat("/dev/" + nom).st_gid
+    except OSError:
+        pass
+    if lire(nom, "gid").isdigit():
+        return int(lire(nom, "gid"))
+    try:
+        return grp.getgrnam("video").gr_gid
+    except KeyError:
+        return 44
+
+voulu = os.path.basename(os.path.realpath(sys.argv[1])) if len(sys.argv) > 1 else ""
+try:
+    noms = [voulu] if voulu else os.listdir(sysfs)
+except OSError:
+    noms = []
+for n in sorted((n for n in noms if n.startswith("video") and n[5:].isdigit()), key=lambda n: int(n[5:])):
+    nom = lire(n, "name")
+    if voulu or "RealSense" in nom:
+        print("camera_tete=/dev/%s|%d|%s|%s" % (n, groupe(n), ",".join(formats(n)), nom))
+'''
 # Vitesse maximale des premiers essais (atelier.lieu.robot.VITESSE_MAX_MIN et MESSAGE_VITESSE_MAX_BASSE,
 # copiés ici : g1-jetson tourne avec le Python du système, sans l'Atelier ; comparés par les tests)
 VITESSE_MAX_MIN = 0.2
@@ -749,6 +824,16 @@ def arch_conteneur(local):
     return arch
 
 
+def image_conteneur(local, arch):
+    """g1-jetson:<arch>, ou sur le PC G1_JETSON_IMAGE (essais : une image locale dérivée, par exemple)."""
+    autre = (os.environ.get('G1_JETSON_IMAGE') or '').strip()
+    if not local or not autre:
+        return f'{IMAGE}:{arch}'
+    if not re.fullmatch(r'[a-z0-9][a-z0-9._/-]{0,127}(:[A-Za-z0-9._-]{1,128})?', autre):
+        raise Erreur(f'G1_JETSON_IMAGE={autre} : un nom d\'image Docker (ex. g1-jetson-essai:amd64)')
+    return autre
+
+
 def nom_conteneur(local):
     return (os.environ.get('G1_JETSON_NOM') or NOM_LOCAL) if local else NOM_ROBOT
 
@@ -982,6 +1067,131 @@ def choisir_camera(cible, dossier_lieu=None):
     return camera, message + (f'\n{usb}' if usb else '')
 
 
+# --- Caméra de la tête (vague 7, section 14.5 du plan) ----------------------------------------
+
+def lire_realsenses(texte):
+    """Nœuds vidéo de la sortie de SCRIPT_REALSENSE : [{chemin, gid, formats, nom, yuyv}] ; et l'état du
+    conteneur de la capture seule (ligne capture_seule=…, sur le Jetson), ou ''."""
+    noeuds, capture_seule = [], ''
+    for ligne in str(texte).splitlines():
+        if ligne.startswith('capture_seule='):
+            capture_seule = ligne[len('capture_seule='):].strip()
+            continue
+        if not ligne.startswith('camera_tete='):
+            continue
+        morceaux = ligne[len('camera_tete='):].split('|', 3)
+        if len(morceaux) != 4 or not re.fullmatch(r'/dev/video\d+', morceaux[0]) or not morceaux[1].isdigit():
+            continue
+        formats = [f for f in morceaux[2].split(',') if f]
+        noeuds.append({'chemin': morceaux[0], 'gid': int(morceaux[1]), 'formats': formats,
+                       'nom': morceaux[3].strip(), 'yuyv': 'YUYV' in formats})
+    return noeuds, capture_seule
+
+
+def realsenses_locales(voulue=None):
+    """Les nœuds vidéo RealSense de ce PC (ou le nœud voulu), par SCRIPT_REALSENSE (G1_SYSFS_VIDEO : faux)."""
+    try:
+        r = subprocess.run([sys.executable, '-c', SCRIPT_REALSENSE] + ([voulue] if voulue else []),
+                           capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return lire_realsenses(r.stdout)[0] if r.returncode == 0 else []
+
+
+def script_realsense_jetson(voulue=None):
+    """Script shell du Jetson : la recherche de la RealSense (python3 du Jetson), puis l'état du conteneur
+    de la capture seule (g1-camera-tete demarrer), qui tiendrait la caméra."""
+    return (texte_commande(['python3', '-c', SCRIPT_REALSENSE] + ([voulue] if voulue else []))
+            + f"; echo \"capture_seule=$(docker inspect -f '{{{{.State.Status}}}}' {CONTENEUR_CAMERA_SEULE} "
+            '2>/dev/null)"; true')
+
+
+def options_camera_tete(noeud):
+    """(options de docker run, variables du conteneur) pour le nœud couleur de la RealSense."""
+    return (['--device', f'{noeud["chemin"]}:{CAMERA_TETE_CONTENEUR}', '--group-add', str(noeud['gid'])],
+            [('G1_CAMERA_TETE', CAMERA_TETE_CONTENEUR)])
+
+
+def source_essai_tete(local):
+    """G1_CAMERA_TETE_SOURCE (mire ou fichier) : (options, variables, message), ou None sans essai.
+    Erreur pour une valeur inconnue, ou pour fichier sans G1_CAMERA_TETE_FICHIER (ou sur le robot)."""
+    source = (os.environ.get('G1_CAMERA_TETE_SOURCE') or '').strip()
+    if not source:
+        return None
+    if source not in SOURCES_ESSAI_TETE:
+        raise Erreur(f'G1_CAMERA_TETE_SOURCE={source} : mire ou fichier (essais sans la RealSense)')
+    if source == 'mire':
+        return [], [('G1_CAMERA_TETE_SOURCE', 'mire')], \
+            'caméra de la tête : image de test (G1_CAMERA_TETE_SOURCE=mire), sans la RealSense'
+    fichier = Path(os.environ.get('G1_CAMERA_TETE_FICHIER') or '').expanduser()
+    if not local:
+        raise Erreur('G1_CAMERA_TETE_SOURCE=fichier : seulement avec --local (le fichier est sur le PC)')
+    if not str(fichier) or not fichier.is_file():
+        raise Erreur('G1_CAMERA_TETE_SOURCE=fichier : il faut G1_CAMERA_TETE_FICHIER, un fichier d\'images '
+                     '(YUYV, photo ou vidéo) de ce PC')
+    return (['-v', f'{fichier.resolve()}:{FICHIER_TETE_CONTENEUR}:ro'],
+            [('G1_CAMERA_TETE_SOURCE', 'fichier'), ('G1_CAMERA_TETE_FICHIER', FICHIER_TETE_CONTENEUR)],
+            f'caméra de la tête : images du fichier {fichier} (G1_CAMERA_TETE_SOURCE=fichier)')
+
+
+def choisir_camera_tete(cible):
+    """La caméra de la tête à passer au conteneur : {options, env, message, capture_seule}.
+
+    G1_CAMERA_TETE=0 : aucune ; G1_CAMERA_TETE_SOURCE=mire|fichier : une source d'essai ;
+    G1_CAMERA_TETE=/dev/… : ce nœud ; sinon le premier nœud RealSense qui donne du YUYV. Ne lève jamais
+    d'erreur pour une caméra absente : le conteneur démarre sans (seule une variable d'essai fausse est
+    refusée). capture_seule : le conteneur de g1-camera-tete tourne sur le Jetson (à arrêter)."""
+    rien = {'options': [], 'env': [], 'capture_seule': False}
+    demande = (os.environ.get('G1_CAMERA_TETE') or '').strip()
+    if demande == '0':
+        return dict(rien, message='caméra de la tête : non (G1_CAMERA_TETE=0)')
+    essai = source_essai_tete(cible.local)
+    if essai is not None:
+        return dict(rien, options=essai[0], env=essai[1], message=essai[2])
+    if demande and not demande.startswith('/dev/'):
+        return dict(rien, message=f'caméra de la tête : G1_CAMERA_TETE={demande} ignoré (0, ou un chemin /dev/…) : '
+                                  'conteneur sans caméra de la tête')
+    capture_seule = ''
+    if cible.local:
+        noeuds = realsenses_locales(demande or None)
+    elif cible.executeur.a_blanc:
+        cible.executeur.montrer(texte_commande(commande_ssh(script_realsense_jetson(demande or None))))
+        return dict(rien, message=('caméra de la tête : à blanc, la RealSense du Jetson n\'est pas cherchée ; '
+                                   f'trouvée, elle ajouterait --device <nœud couleur>:{CAMERA_TETE_CONTENEUR} '
+                                   f'--group-add <groupe> -e G1_CAMERA_TETE={CAMERA_TETE_CONTENEUR}'))
+    else:
+        r = cible.executeur.lancer(commande_ssh(script_realsense_jetson(demande or None)), delai=30)
+        noeuds, capture_seule = lire_realsenses(r.stdout) if r.returncode == 0 else ([], '')
+    couleur = next((n for n in noeuds if n['yuyv']), None)
+    seule = capture_seule in ('running', 'restarting', 'paused', 'created')
+    if couleur is None:
+        if noeuds:
+            vus = ', '.join(f'{n["chemin"]} ({"/".join(n["formats"]) or "aucun format"})' for n in noeuds)
+            quoi = f'aucun nœud de la RealSense ne donne du YUYV ({vus})'
+        else:
+            quoi = f'pas de RealSense sur {cible.nom_hote}' + (f' ({demande})' if demande else '')
+        return dict(rien, message=f'caméra de la tête : {quoi} : conteneur lancé sans caméra de la tête '
+                                  '(pas de recalage sur les mires)')
+    options, env = options_camera_tete(couleur)
+    return {'options': options, 'env': env, 'capture_seule': seule,
+            'message': (f'caméra de la tête : {couleur["nom"] or "nœud imposé"} {couleur["chemin"]} '
+                        f'(couleur YUYV) → {CAMERA_TETE_CONTENEUR} (dans le conteneur)')}
+
+
+def ajouter_peripheriques(peripheriques, options):
+    """Ajoute les options d'une caméra à celles du lancement, sans répéter un même --group-add (la
+    See3CAM et la RealSense sont toutes deux dans le groupe video)."""
+    resultat = list(peripheriques)
+    i = 0
+    while i < len(options):
+        option, valeur = options[i], options[i + 1]
+        if option != '--group-add' or not any(resultat[j] == '--group-add' and resultat[j + 1] == valeur
+                                              for j in range(len(resultat) - 1)):
+            resultat += [option, valeur]
+        i += 2
+    return resultat
+
+
 def etat_docker(cible, nom):
     """{'status', 'code', 'image', 'debut', 'env'} du conteneur, ou None s'il n'existe pas."""
     r = cible.lancer_docker('inspect', nom, delai=30, toujours=cible.local)
@@ -1009,7 +1219,7 @@ def demarrer(args, executeur):
         creer_jeton_pilotage(executeur)
     nom = nom_conteneur(local)
     arch = arch_conteneur(local)
-    image = f'{IMAGE}:{arch}'
+    image = image_conteneur(local, arch)
     ident = None
     if not args.veille:
         dossier, ident = resoudre_lieu(args.lieu, args.etage)
@@ -1022,6 +1232,11 @@ def demarrer(args, executeur):
         peripheriques, env_camera = options_camera(camera)
         env += env_camera
     dire(message_camera)
+    # Caméra de la tête (vague 7) : la RealSense, seulement si elle est là ; jamais d'échec à cause d'elle
+    tete = choisir_camera_tete(cible)
+    peripheriques = ajouter_peripheriques(peripheriques, tete['options'])
+    env += tete['env']
+    dire(tete['message'])
     if local:
         if ident is not None:
             lieux = f'{dossier.parent}:/lieux:ro'
@@ -1046,12 +1261,20 @@ def demarrer(args, executeur):
             raise Erreur(f'le conteneur {nom} tourne déjà sur {cible.nom_hote} (lieu '
                          f'{e.get("G1_LIEU", "aucun")}, étage {e.get("G1_ETAGE", "-")}) : '
                          f'g1-jetson arreter{" --local" if local else ""}, puis recommencez')
-        if empreinte_image(cible, arch) is None:
+        if image != f'{IMAGE}:{arch}':
+            if cible.lancer_docker('image', 'inspect', image, delai=60).returncode != 0:
+                raise Erreur(f'pas d\'image {image} sur {cible.nom_hote} (G1_JETSON_IMAGE)')
+        elif empreinte_image(cible, arch) is None:
             conseil = (f'g1-jetson construire --arch {arch}' if local else
                        'g1-jetson construire, puis g1-jetson envoyer')
             raise Erreur(f'pas d\'image {image} sur {cible.nom_hote} : {conseil}')
         if existant:            # arrêté : on garde son journal jusqu'au démarrage suivant
             cible.lancer_docker('rm', '-f', nom, delai=60)
+    if not local and tete['capture_seule']:
+        # La capture seule de g1-camera-tete tiendrait la caméra : la navigation lance la sienne
+        cible.lancer_docker('rm', '-f', CONTENEUR_CAMERA_SEULE, delai=60)
+        dire(f'la capture seule de g1-camera-tete ({CONTENEUR_CAMERA_SEULE}) est arrêtée : la navigation '
+             'lance la sienne')
     if not local and ident is not None:
         copier_lieu(executeur, dossier, ident)
     if not local:
@@ -1213,7 +1436,7 @@ def etat(args, executeur):
     if dernier:
         dire(f'  /g1_jetson/etat ({source}) : version {dernier.get("version")}, '
              f'{dernier.get("arch")}, depuis {dernier.get("depuis_s")} s, '
-             f'caméra {dernier.get("camera") or "non"}')
+             f'caméra {dernier.get("camera") or "non"}, caméra de la tête {dernier.get("camera_tete") or "non"}')
     elif en_marche:
         dire('  /g1_jetson/etat : rien reçu (le nœud de présence démarre, ou DDS ne passe pas)')
     return 0 if en_marche else 1
@@ -1263,7 +1486,7 @@ echo "conteneur=$(docker inspect -f '{{.State.Status}}' g1-jetson 2>/dev/null)"
 echo "internet=$(timeout 5 bash -c 'exec 3<>/dev/tcp/registry-1.docker.io/443' 2>/dev/null && echo oui || echo non)"
 for d in /dev/v4l/by-id/*See3CAM*-video-index0; do [ -e "$d" ] || continue; v=$(readlink -f "$d"); n=${v##*/}
   echo "camera=$d|$v|$(stat -L -c %g "$d")|$(cat /sys/class/video4linux/$n/device/../speed 2>/dev/null)"; done
-echo "---ip"
+''' + "python3 - <<'FIN_REALSENSE'\n" + SCRIPT_REALSENSE + "FIN_REALSENSE\n" + r'''echo "---ip"
 ip -o -4 addr
 '''
 
@@ -1271,8 +1494,10 @@ ip -o -4 addr
 def lire_verification(texte):
     """(champs, sortie de ip) depuis la sortie de SCRIPT_VERIFIER."""
     avant, _, ip = texte.partition('---ip')
-    champs = dict(x.split('=', 1) for x in avant.splitlines() if '=' in x and not x.startswith('camera='))
+    champs = dict(x.split('=', 1) for x in avant.splitlines()
+                  if '=' in x and not x.startswith(('camera=', 'camera_tete=')))
     champs['cameras'] = lire_cameras(avant)
+    champs['cameras_tete'] = lire_realsenses(avant)[0]          # vague 7 : la RealSense de la tête
     return champs, ip
 
 
@@ -1348,7 +1573,27 @@ def bilan_verification(champs, ip, heure_pc):
             vitesse = f'USB {debit} Mbit/s' if debit else 'débit USB inconnu'
             lignes.append(('ok', f'caméra See3CAM : {camera["by_id"]} → {camera["chemin"]} ({vitesse}, groupe '
                                  f'{camera["gid"]})'))
+    # vague 7 : la caméra de la tête (RealSense), qui sert au recalage sur les mires
+    lignes.append(bilan_camera_tete(champs.get('cameras_tete') or []))
     return lignes
+
+
+def bilan_camera_tete(noeuds):
+    """(niveau, texte) de la caméra de la tête vue sur le Jetson (nœuds de SCRIPT_REALSENSE). Sans elle, le niveau
+    est « attention », jamais « probleme » : la mire est un plus, la navigation marche sans (décision D4 de la
+    vague 7) ; g1-jetson verifier dit quand même « Jetson prêt. » et g1-jetson demarrer démarre sans elle."""
+    couleur = next((n for n in noeuds if n['yuyv']), None)
+    if couleur is not None:
+        return ('ok', f'caméra de la tête : RealSense {couleur["chemin"]} (couleur YUYV, groupe {couleur["gid"]}) ; '
+                      'g1-jetson demarrer lance sa capture')
+    if noeuds:
+        vus = ', '.join(f'{n["chemin"]} ({"/".join(n["formats"]) or "aucun format"})' for n in noeuds)
+        return ('attention', f'caméra de la tête : la RealSense est vue, mais aucun de ses nœuds ne donne d\'image '
+                             f'couleur YUYV ({vus}). La navigation marche sans elle ; seul le recalage sur les mires '
+                             'est coupé. Pour la retrouver : redémarrez le robot')
+    return ('attention', 'caméra de la tête : RealSense introuvable sur le Jetson. La navigation marche sans elle ; '
+                         'seul le recalage sur les mires est coupé. Pour la retrouver : redémarrez le robot (la '
+                         'caméra est dans sa tête)')
 
 
 def commande_verification_robot():
@@ -1375,10 +1620,12 @@ def verifier(args, executeur):
         raise Erreur(f'vérification impossible sur le Jetson : {r.stderr.strip()[-300:]}')
     champs, ip = lire_verification(r.stdout)
     lignes = bilan_verification(champs, ip, (heure_pc + time.time()) / 2)
-    marques = {'ok': 'OK      ', 'probleme': 'PROBLÈME', 'info': 'info    '}
+    marques = {'ok': 'OK      ', 'probleme': 'PROBLÈME', 'attention': 'ATTENTION', 'info': 'info    '}
     for niveau, texte in lignes:
         dire(f'  {marques[niveau]} {texte}')
     problemes = sum(1 for niveau, _ in lignes if niveau == 'probleme')
+    # « attention » : à savoir, mais rien n'empêche de lancer la navigation (caméra de la tête absente, D4)
+    attentions = sum(1 for niveau, _ in lignes if niveau == 'attention')
     if champs.get('image') and champs.get('docker_ok') == 'oui':
         dire(f'Conteneur de vérification : il doit voir {" et ".join(SUJETS_ROBOT)} (20 s au plus)')
         r = executeur.lancer(commande_verification_robot(), delai=180)
@@ -1404,7 +1651,8 @@ def verifier(args, executeur):
     if problemes:
         dire(f'{problemes} problème(s) : voir ci-dessus et docs/jetson.md')
         return 1
-    dire('Jetson prêt.')
+    dire('Jetson prêt.' if not attentions else
+         f'Jetson prêt ({attentions} point(s) « ATTENTION » ci-dessus : la navigation marche quand même).')
     return 0
 
 

@@ -109,6 +109,20 @@ def _capture(nav, nom):
     (Path(dossier) / f"{nom}.png").write_bytes(base64.b64decode(png))
 
 
+# Retarde les lectures (GET) de l'adresse donnée, de tant de millisecondes : la page attend sa réponse plus longtemps
+RETARDER_CHOREGRAPHIE = """
+const [adresse, retard] = arguments;
+const lire = window.fetch;
+window.fetch = function (url, options) {
+  const lecture = !options || !options.method || options.method === 'GET';
+  if (lecture && String(url).indexOf(adresse) >= 0 && String(url).indexOf(adresse + '/') < 0) {
+    return new Promise((suite) => setTimeout(suite, retard)).then(() => lire.call(window, url, options));
+  }
+  return lire.call(window, url, options);
+};
+"""
+
+
 def _legende(nav):
     return nav.js("return document.querySelector('.vue-robot-legende').innerText")
 
@@ -217,6 +231,9 @@ def test_vue_du_robot(noeud, relais, serveur, navigateur, faux_bin):
     assert attendre(lambda: noeud.robot.fsm in MODES_MARCHE, 20, 0.2)
     nav.js("document.querySelector('.pilotage-gestes [data-geste=\"99\"]').click()")      # le geste tenait les bras
     assert attendre(lambda: not noeud.coeur.etat()["bras_tenus"], 5, 0.1)
+    # la page lit la chorégraphie avec deux secondes de retard (réseau lent) : pendant ce temps, la légende ne dit
+    # pas « absente de ce PC » (elle le disait le temps de la lecture, et ce test lisait parfois la légende trop tôt)
+    nav.js(RETARDER_CHOREGRAPHIE, "/api/pilotage/choregraphies/exemple_kpop", 2000)
     r = urllib.request.Request(base + "/api/pilotage/choregraphies/exemple_kpop/jouer", method="POST",
                                data=json.dumps({"zone_libre": True}).encode(),
                                headers={"Content-Type": "application/json"})
@@ -224,7 +241,10 @@ def test_vue_du_robot(noeud, relais, serveur, navigateur, faux_bin):
         assert reponse.status == 200
     nav.attendre("return document.querySelector('.vue-robot-activite').textContent.startsWith('Chorégraphie « ')",
                  delai=10, message="chorégraphie montrée")
-    assert _legende(nav).endswith("Poses exactes de la chorégraphie (bras et pas).")
+    assert nav.js("return window.vueRobot.choregraphies.exemple_kpop") is False       # en cours de lecture
+    assert "absente" not in _legende(nav), _legende(nav)
+    nav.attendre("return document.querySelector('.vue-robot-legende').innerText.endsWith(arguments[0])",
+                 "Poses exactes de la chorégraphie (bras et pas).", delai=10, message="poses exactes")
     time.sleep(3.0)
     ecarts = nav.js_async("""const fini = arguments[arguments.length - 1];
       Promise.all([import('/js/pilotage/choregraphie.js'), fetch('/api/pilotage/choregraphies/exemple_kpop').then((r) => r.json())])

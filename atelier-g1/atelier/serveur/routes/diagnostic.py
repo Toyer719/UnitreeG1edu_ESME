@@ -127,7 +127,11 @@ def _diagnostic(app, mode, rapide):
     etat = app.state.atelier
 
     def faire():
-        return diagnostiquer(mode, pont=etat.pont, contexte=contexte_par_defaut(), source="atelier", rapide=rapide)
+        # vague 7 (section 14.5) : le lieu de la navigation qui tourne, pour que la caméra de la tête compte en
+        # répétition exactement quand ce lieu a une mire
+        lieu = (getattr(etat, "simulation", None) or {}).get("dossier")
+        return diagnostiquer(mode, pont=etat.pont, contexte=contexte_par_defaut(), source="atelier", rapide=rapide,
+                             lieu=lieu)
     return memoire(app).diagnostic((mode, bool(rapide)), faire)
 
 

@@ -6,7 +6,7 @@
   "required": ["id"],
   "additionalProperties": false,
   "properties": {
-    "id": {"description": "Identifiant de la demande, repris dans le champ demande de /reperage/etat.", "type": "string", "minLength": 1, "maxLength": 64},
+    "id": {"description": "Identifiant de la demande, repris dans le champ demande de /reperage/etat. Un id qui commence par « recalage- » est une correction demandée par le recalage sur une mire (vague 7) : si elle échoue alors que le robot était repéré, le relais garde le repérage d'avant (champ garde de /reperage/etat).", "type": "string", "minLength": 1, "maxLength": 64},
     "x": {"description": "Position x du robot, en mètres, repère map.", "type": "number"},
     "y": {"description": "Position y du robot, en mètres, repère map.", "type": "number"},
     "theta": {"description": "Cap du robot, en radians, repère map.", "type": "number", "minimum": -6.2832, "maximum": 6.2832}

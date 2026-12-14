@@ -18,6 +18,7 @@
 // redessine le panneau).
 
 import { apresValidations } from '../formulaire.js';
+import { icone } from './icones.js';
 
 function el(balise, classe, texte) {
   const e = document.createElement(balise);
@@ -30,7 +31,9 @@ function bouton(role, classe, symbole, texte) {
   const b = el('button', 'bouton-panneau ' + classe);
   b.type = 'button';
   b.setAttribute('data-role', role);
-  b.appendChild(el('span', 'bouton-panneau-symbole', symbole));
+  const s = el('span', 'bouton-panneau-symbole');
+  s.appendChild(icone(symbole, 16));
+  b.appendChild(s);
   b.appendChild(el('span', 'bouton-panneau-texte', texte));
   return b;
 }
@@ -45,8 +48,8 @@ export function construireEntete(cadre, corps) {
   const titre = el('h2', 'panneau-titre-principal');
   titre.setAttribute('data-role', 'panneau-titre');
   const boutons = el('div', 'panneau-boutons');
-  const ok = bouton('ok', 'bouton-ok', '✓', 'OK');
-  const annuler = bouton('annuler', 'bouton-annuler', '✗', 'Annuler');
+  const ok = bouton('ok', 'bouton-ok', 'coche', 'OK');
+  const annuler = bouton('annuler', 'bouton-annuler', 'croix', 'Annuler');
   boutons.appendChild(ok);
   boutons.appendChild(annuler);
   entete.appendChild(titre);

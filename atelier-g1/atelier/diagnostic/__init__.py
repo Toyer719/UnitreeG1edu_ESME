@@ -1,7 +1,7 @@
 """Diagnostic « Vérifier le robot » (vague 6, section 13.2 du plan) : agent Diagnostic.
 
 Contrat :
-  diagnostiquer(mode="reel", pont=None, contexte=None, source="atelier", rapide=False) -> dict
+  diagnostiquer(mode="reel", pont=None, contexte=None, source="atelier", rapide=False, lieu=None) -> dict
       toutes les vérifications de atelier.lieu.diagnostic.VERIFICATIONS (en répétition : VERIFICATIONS_REPETITION,
       les autres dans « ignorees »), en parallèle, en DELAI_DIAGNOSTIC_S au plus (moins de 10 s : ECHEANCE_S) ; le
       résultat suit le schéma diagnostic (atelier.lieu.diagnostic.diagnostic le fabrique). pont : le PontRos du
@@ -9,6 +9,8 @@ Contrat :
       g1-diagnostic démarre le sien. contexte : les vérifications système (fichiers, commandes, ping, ssh,
       variables) ; None : contexte_par_defaut(). rapide : sans ssh vers le Jetson (rafraîchissement de l'accueil).
       Ne lève que ValueError (mode ou source hors contrat) : une vérification qui échoue devient « inconnu ».
+      lieu (vague 7, facultatif) : le lieu de la navigation (dossier, id ou Lieu) ; en répétition, la caméra de la
+      tête ne compte que s'il a une mire ; inconnu : seulement si elle a déjà donné signe de vie.
   faire_action(action, mode="reel", pont=None, contexte=None, services=None) -> dict
       une action de ACTIONS_DIAGNOSTIC, déjà confirmée par l'utilisateur : {action, ok, message, ...} ;
       « demarrer-services » : 1001 {"name", "switch": 1} pour chaque service arrêté de SERVICES_CARTOGRAPHIE
@@ -65,7 +67,8 @@ def demarrer_pont(nom_noeud=NOEUD_COMMANDE, attente=10.0):
     return pont
 
 
-def diagnostiquer(mode="reel", pont=None, contexte=None, source="atelier", rapide=False, echeance_s=ECHEANCE_S):
+def diagnostiquer(mode="reel", pont=None, contexte=None, source="atelier", rapide=False, echeance_s=ECHEANCE_S,
+                  lieu=None):
     """Le diagnostic complet (schéma diagnostic), en parallèle, en moins de echeance_s secondes."""
     mode = normaliser_mode(mode)
     if source not in SOURCES:
@@ -82,7 +85,7 @@ def diagnostiquer(mode="reel", pont=None, contexte=None, source="atelier", rapid
         neuf = propre is not None
         faits = collecter(mode, pont, contexte, rapide=rapide, echeance=time.monotonic() + reste,
                           delai_sujets=DELAI_SUJETS_COMMANDE_S if neuf else DELAI_SUJETS_S,
-                          delai_appel=DELAI_APPEL_COMMANDE_S if neuf else DELAI_APPEL_S)
+                          delai_appel=DELAI_APPEL_COMMANDE_S if neuf else DELAI_APPEL_S, lieu=lieu)
     finally:
         if propre is not None:
             propre.arreter()

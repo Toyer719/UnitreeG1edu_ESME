@@ -44,7 +44,7 @@ commandes (`g1_jumeau/robot.py`, logique sans ROS, classe `FauxG1`) :
 |---|---|
 | sport 7001 à 7006 | lectures ; 7001 rend toujours `{"data": mode}` (501 au lancement : en marche ; paramètre `fsm_depart`) |
 | sport 7101 | modes 0, 1, 3, 500 (puis 501 après 1 s), 702 (puis 501 après 2 s), 706 (accroupi ↔ debout) ; autre mode : 7302 (2, 4, 501, 801, 802 : aussi comptés comme interdits) ; danse 550000 + n depuis un mode de marche (500, 501, 801 ; 7301 sinon), durée de la liste (paramètre `echelle_danses`), puis retour seul au mode d'avant (501 ou 801) |
-| sport 7105 | appliqué en marche (500, 501, 801) et en course (802), par FauxSport avec son seuil de marche ; hors marche : code 0 sans bouger (`hors_marche`) ; pendant une danse : 7301, sauf l'arrêt `[0, 0, 0]`, sans effet |
+| sport 7105 | appliqué en marche (500, 501, 801) et en course (802), par FauxSport avec son seuil de marche (le même en course : les seuils réels en course sont à mesurer, vague 7) ; hors marche : code 0 sans bouger (`hors_marche`) ; pendant une danse : 7301, sauf l'arrêt `[0, 0, 0]`, sans effet ; `fsm_depart:=802` pour partir en course (vague 7 : le pont accepte la course par défaut) |
 | sport 7100 | `{"fsm_id": 550, "api_id": 1}` : la liste `{"fsm_id", "api_id", "motion": {"604": {"name", "duration"}}}` (602, 603, 604, 574, et 401, 402, 403 pour éprouver les refus) ; autre paramètre : 3204 |
 | sport 7106 | tâches 0 à 3 (7303 sinon) |
 | sport 7102, 7103, 7104, 7107, 7110, 7111 | acceptées comme par le vrai robot, mais **comptées** (`nombre_interdits`) : les tests vérifient qu'il n'en arrive jamais |

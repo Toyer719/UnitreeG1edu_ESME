@@ -446,6 +446,9 @@ def verifier_lieu(lieu):
     monde ou carte pas encore faits, carte plus ancienne que le monde, id lu comme un booléen.
     Vague 4 : les fichiers facultatifs de l'équipe (personnalites.yaml, dialogues.yaml, camera.yaml),
     par atelier.lieu.equipe.verifier_equipe, quand le lieu a un dossier. Vague 6 : demo.yaml (réglages de la démo).
+    Vague 7 (section 14.2) : les mires ArUco des points (atelier.lieu.mires.verifier_mires : mire au sol sous un
+    obstacle, mire murale tournée vers le mur ou sans mur, point lié qui n'a pas sa pose, arrêt dans un obstacle ou
+    une zone interdite, mire que la caméra de la tête ne voit pas depuis le point).
     """
     r = Rapport(lieu=lieu)
     for e in lieu.etages:
@@ -454,11 +457,18 @@ def verifier_lieu(lieu):
     _verifier_itineraires(lieu, r)
     _verifier_zones(lieu, r)
     _verifier_mondes(lieu, r)
+    _verifier_mires(lieu, r)
     if lieu.dossier is not None:
         _verifier_cartes(lieu, r)
         _verifier_equipe(lieu, r)
         _verifier_demo(lieu, r)
     return r
+
+
+def _verifier_mires(lieu, r):
+    """Mires ArUco des points (vague 7, section 14.2) : atelier.lieu.mires.verifier_mires."""
+    from .mires import verifier_mires        # ici : mires importe ce module dans ses fonctions
+    verifier_mires(lieu, r)
 
 
 def _verifier_demo(lieu, r):

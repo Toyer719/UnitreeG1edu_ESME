@@ -15,8 +15,9 @@ import json
 import threading
 import time
 
-from atelier.lieu.diagnostic import (ADRESSES_ROBOT, DELAI_APPEL_S, PROFIL_RESEAU, SUJETS_ROBOT, SUJETS_SLAM,
-                                     lire_liste_services, parametre_service_list)
+from atelier.lieu.diagnostic import (ADRESSES_ROBOT, AGE_CAMERA_TETE_MAX_S, DELAI_APPEL_S, IPS_CAMERA_TETE_MIN,
+                                     PROFIL_RESEAU, SUJET_ETAT_CAMERA_TETE, SUJET_IMAGE_CAMERA_TETE, SUJETS_ROBOT,
+                                     SUJETS_SLAM, lire_liste_services, parametre_service_list)
 from atelier.lieu.equipe import SUJET_ETAT_CAMERA
 from atelier.lieu.robot import API_SPORT_GET_FSM_ID, DELAI_MODE_PERIME_S
 
@@ -54,6 +55,8 @@ echo "place_docker_ko=$(df -Pk "$racine" 2>/dev/null | awk 'NR==2 {print $4}')"
 echo "conteneur=$(docker inspect -f '{{.State.Status}}' g1-jetson 2>/dev/null)"
 for d in /dev/v4l/by-id/*See3CAM*-video-index0; do [ -e "$d" ] || continue; v=$(readlink -f "$d"); n=${v##*/}
   echo "camera=$d|$v|$(cat /sys/class/video4linux/$n/device/../speed 2>/dev/null)"; done
+for f in /sys/class/video4linux/video*/name; do
+  grep -qs RealSense "$f" && echo "realsense=$(basename "$(dirname "$f")")"; done
 echo "heure=$(date +%s.%N)"
 echo "fin=oui"
 '''
@@ -84,7 +87,8 @@ def lire_terse(ligne):
 
 
 def lire_champs_jetson(sortie):
-    """{cle: valeur} et la liste des caméras ({by_id, chemin, usb_mbps}) de la sortie de SCRIPT_JETSON."""
+    """{cle: valeur} et la liste des caméras ({by_id, chemin, usb_mbps}) de la sortie de SCRIPT_JETSON. Vague 7 : les
+    nœuds vidéo de la RealSense (caméra de la tête) dans champs["realsense"], séparés par des virgules."""
     champs, cameras = {}, []
     for ligne in (sortie or "").splitlines():
         cle, egal, valeur = ligne.partition("=")
@@ -98,6 +102,8 @@ def lire_champs_jetson(sortie):
             except ValueError:
                 debit = None
             cameras.append({"by_id": morceaux[0], "chemin": morceaux[1], "usb_mbps": debit})
+        elif cle == "realsense":
+            champs["realsense"] = ",".join(x for x in (champs.get("realsense", ""), valeur.strip()) if x)
         else:
             champs[cle] = valeur.strip()
     return champs, cameras
@@ -277,7 +283,10 @@ def sonde_mode(pont, delai=DELAI_APPEL_S):
         mode = etat["mode_robot"]
         age = mode.get("age_s")
         if isinstance(mode.get("fsm"), int) and (age is None or age < DELAI_MODE_PERIME_S):
-            return {"fsm": mode["fsm"], "source": "pont", "age_s": age}
+            fait = {"fsm": mode["fsm"], "source": "pont", "age_s": age, "etat_pont": etat.get("etat")}
+            if isinstance(mode.get("modes_marche"), list):          # vague 7 : la course est-elle acceptée ?
+                fait["modes_marche"] = [m for m in mode["modes_marche"] if isinstance(m, int)]
+            return fait
     r = _appel(pont, "sport", API_SPORT_GET_FSM_ID, "{}", delai)
     if isinstance(r, dict):
         return r
@@ -315,6 +324,50 @@ def sonde_camera(pont):
     return {"etat": pont.dernier(SUJET_ETAT_CAMERA)}
 
 
+def _fait_camera_tete(pont):
+    lire_images = getattr(pont, "etat_images", None)
+    images = (lire_images() or {}).get(SUJET_IMAGE_CAMERA_TETE) if callable(lire_images) else None
+    infos = pont.infos_sujet(SUJET_IMAGE_CAMERA_TETE) or {}
+    return {"etat": pont.dernier(SUJET_ETAT_CAMERA_TETE), "images": images,
+            "publieurs": len(infos.get("publieurs") or [])}
+
+
+def _camera_tete_vivante(fait):
+    """Vrai si la caméra de la tête a donné de quoi juger : un état récent, ou des images à la bonne cadence."""
+    etat, images = fait.get("etat") or {}, fait.get("images") or {}
+    return bool(etat and (etat.get("age_recu_s") or 0) <= AGE_CAMERA_TETE_MAX_S) or bool(
+        images.get("recue") and (images.get("ips") or 0) >= IPS_CAMERA_TETE_MIN)
+
+
+def sonde_camera_tete(pont, delai=DELAI_SUJETS_S):
+    """Vague 7 : la caméra de la tête : le dernier /camera_tete/etat (capture du conteneur, avec son âge), la cadence
+    des images reçues par le serveur (/camera_tete/image/compressed : capture du conteneur ou caméra de Gazebo) et
+    le nombre de leurs publieurs. Attend au plus delai qu'elle donne signe de vie (un nœud neuf, g1-diagnostic,
+    n'a encore rien reçu : l'état n'est publié qu'une fois par seconde)."""
+    if not pont_actif(pont):
+        return {"sans_ros": True}
+    fin = time.monotonic() + delai
+    fait = _fait_camera_tete(pont)
+    while not _camera_tete_vivante(fait) and time.monotonic() < fin:
+        time.sleep(PERIODE_SUJETS_S)
+        fait = _fait_camera_tete(pont)
+    return fait
+
+
+def lieu_a_des_mires(lieu):
+    """Vague 7 : vrai si une salle du lieu (dossier, id ou Lieu) a une mire, faux sinon ; None si on ne sait pas."""
+    if lieu is None:
+        return None
+    salles = getattr(lieu, "salles", None)
+    if salles is None:
+        try:
+            from atelier.lieu import charger_salles
+            salles = charger_salles(lieu)
+        except Exception:               # noqa: BLE001 : lieu illisible : on ne sait pas
+            return None
+    return any(getattr(s, "mire", None) for s in salles)
+
+
 def sonde_image_pc(ctx):
     """L'empreinte de l'image g1-jetson:arm64 sur le PC (docker local, lecture seule)."""
     r = ctx.commande(list(COMMANDE_EMPREINTE_PC), delai=DELAI_DOCKER_PC_S)
@@ -346,9 +399,11 @@ def sonde_jetson(collecte, ctx, rapide):
 
 # ---------------------------------------------------------------- tout le recueil
 
-def collecter(mode, pont, ctx, rapide=False, echeance=None, delai_sujets=DELAI_SUJETS_S, delai_appel=DELAI_APPEL_S):
+def collecter(mode, pont, ctx, rapide=False, echeance=None, delai_sujets=DELAI_SUJETS_S, delai_appel=DELAI_APPEL_S,
+              lieu=None):
     """Les faits de toutes les sondes du mode ({nom: dict}), en parallèle, avant l'échéance (time.monotonic).
-    delai_sujets, delai_appel : plus longs pour un nœud neuf (g1-diagnostic : la découverte DDS du robot)."""
+    delai_sujets, delai_appel : plus longs pour un nœud neuf (g1-diagnostic : la découverte DDS du robot).
+    lieu (vague 7) : le lieu de la navigation, s'il est connu (faits["_mires"] : a-t-il une mire ?)."""
     echeance = echeance if echeance is not None else time.monotonic() + ECHEANCE_DEFAUT_S
     collecte = Collecte(echeance)
     interface = interface_robot(ctx)
@@ -357,6 +412,7 @@ def collecter(mode, pont, ctx, rapide=False, echeance=None, delai_sujets=DELAI_S
     collecte.lancer("services", sonde_services, pont, delai_appel)
     collecte.lancer("mode", sonde_mode, pont, delai_appel)
     collecte.lancer("batterie", sonde_batterie, pont)
+    collecte.lancer("camera_tete", sonde_camera_tete, pont, delai_sujets)
     if mode == "reel":
         lieux = adresses(ctx)
         collecte.lancer("cable", sonde_cable, ctx, interface)
@@ -370,4 +426,5 @@ def collecter(mode, pont, ctx, rapide=False, echeance=None, delai_sujets=DELAI_S
             collecte.lancer("image_pc", sonde_image_pc, ctx)
     faits = collecte.resultats()
     faits["_interface"] = interface
+    faits["_mires"] = lieu_a_des_mires(lieu)
     return faits

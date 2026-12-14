@@ -31,7 +31,7 @@ ou `g1-guide navigation ... --pont oui`.
 | Lancement et sortie | un arrêt (vérification du lien au lancement, dès que le service est vu) ; relancé, le pont suit tout `/cmd_vel` frais, même un flux d'avant son lancement : le guide annule son trajet dès que le pont se tait (`pont_absent`, section 12.15), et un `/cmd_vel` envoyé à la main s'arrête (Ctrl+C) avant de relancer le pont |
 | `/mouvement/maitre` « pilotage » (vague 4) | état `pilotage` : `/cmd_vel` ignoré, un arrêt s'il bougeait ; « guide » (ou aucun message) : comme avant, reprise seulement avec un `/cmd_vel` neuf |
 | Vitesse minimale (vague 5, règle 11) | le 27/10, le vrai G1 ne faisait aucun pas à 0,1 m/s et marchait à 0,2 m/s. Si la norme de (vx, vy) atteint `vitesse_min_lin` (0,2 m/s) ou si \|wz\| atteint `vitesse_min_rot` (0,3 rad/s), la consigne passe telle quelle ; sinon toute la consigne est petite : sous `zone_morte_lin` (0,05 m/s, sur la norme) et `zone_morte_rot` (0,1 rad/s), la composante vaut 0 ; puis la marche est portée à 0,2 m/s dans la même direction (sans dépasser les plafonds), ou la rotation seule à ± 0,3 rad/s. 0 désactive. Exemples : (0,1 ; 0 ; 0) → (0,2 ; 0 ; 0) ; (0,1 ; 0,1 ; 0) → (0,141 ; 0,141 ; 0) ; (0 ; 0 ; 0,15) → (0 ; 0 ; 0,3) ; (0,03 ; 0 ; 0) → arrêt. `vx_max` (ou `wz_max`) sous le minimum est refusé au démarrage, sauf avec le minimum à 0 (mesures) |
-| Mode du robot (vague 5, règle 12) | lecture de 7001 (GetFsmId, `{}`) une fois par seconde ; hors de `modes_marche` (500, 501, 801 : assis 3, pas démarré 0, course 802...) : état `pas_en_marche`, un arrêt s'il bougeait, `/cmd_vel` ignoré, message qui dit quoi faire ; de retour en marche : `pret`, reprise avec un `/cmd_vel` neuf. Un mode inconnu (pas de réponse lisible, lecture refusée, lu il y a plus de 3 s) ne bloque rien. Seules les réponses à nos requêtes comptent (identity.id, et api_id quand il est rempli) : les 7001 des autres programmes du robot arrivent sur le même sujet |
+| Mode du robot (vague 5, règle 12 ; vague 7) | lecture de 7001 (GetFsmId, `{}`) une fois par seconde ; hors de `modes_marche` (500, 501, 801 et, depuis la vague 7, 802 la course : assis 3, amorti 1, pas démarré 0...) : état `pas_en_marche`, un arrêt s'il bougeait, `/cmd_vel` ignoré, message qui dit quoi faire ; de retour en marche : `pret`, reprise avec un `/cmd_vel` neuf. Un mode inconnu (pas de réponse lisible, lecture refusée, lu il y a plus de 3 s) ne bloque rien. Seules les réponses à nos requêtes comptent (identity.id, et api_id quand il est rempli) : les 7001 des autres programmes du robot arrivent sur le même sujet |
 
 **Zones « ralentir » de Nav2 et vitesse minimale** (revue de la vague 5) : le Collision Monitor de Nav2
 ralentit le robot (× 0,5) près d'un obstacle ou d'une personne, puis le pont monte toute consigne
@@ -49,8 +49,9 @@ réellement publiée par `g1_loco_client_example`.
 État : `/pont/etat` (JSON, schéma `atelier/lieu/schemas/etat_pont.schema.json`), 2 Hz et à chaque
 changement. Vague 5 : `demande` (le dernier `/cmd_vel`, après les plafonds), `consigne` (ce qui est
 vraiment envoyé, après la vitesse minimale), `minimums` (les quatre réglages) et `mode_robot`
-(`{fsm, nom, en_marche, age_s, modes_marche, lectures}`, null avec `lire_mode:=false`). Ordre des
-états : `arret_verrouille`, `robot_muet`, `pas_en_marche`, `refus`, `pilotage`,
+(`{fsm, nom, en_marche, age_s, modes_marche, lectures, course}`, null avec `lire_mode:=false` ;
+`course` vrai en 802, vague 7). Le message dit « en marche normale » ou « en mode course » quand le
+robot peut marcher (l'Atelier l'affiche tel quel). Ordre des états : `arret_verrouille`, `robot_muet`, `pas_en_marche`, `refus`, `pilotage`,
 `attente_reperage`, `arret`, `demarrage`, `en_mouvement`, `pret`.
 
 | Réglage (vague 5) | Défaut | Rôle |
@@ -59,7 +60,14 @@ vraiment envoyé, après la vitesse minimale), `minimums` (les quatre réglages)
 | `vitesse_min_rot` | 0,3 rad/s (à mesurer) | rotation sur place minimale ; 0 désactive ; 0,5 au plus |
 | `zone_morte_lin`, `zone_morte_rot` | 0,05 m/s, 0,1 rad/s | en dessous : 0 ; pas plus que le minimum ; avec le minimum actif, au moins 0,01 m/s et 0,02 rad/s (une zone nulle ferait marcher le robot sur le moindre résidu de consigne : refusée au démarrage) ; une composante sous 0,001 n'est jamais montée au minimum |
 | `lire_mode` | true | lecture de 7001 chaque seconde |
-| `modes_marche` | [500, 501, 801] | ajouter 802 accepte la course |
+| `modes_marche` | [500, 501, 801, 802] | vague 7 : la marche et la course ; un lieu qui refuse la course (`robot.course: false`, « Réglages du robot ») : `navigation.launch.py` donne [500, 501, 801] ; 0, 1 et 3 sont toujours refusés (le pont ne démarre pas) |
+
+**Le mode course (vague 7, section 14.6 du plan)** : la course (802) se choisit à la télécommande ;
+le pont l'accepte par défaut pour naviguer, comme la marche normale (plus fluide, moins de bruit).
+Aucun logiciel ne change le mode du robot (jamais de 7101 vers 802 ni vers 501). Les seuils de
+marche en course sont inconnus (le 27/10, à 0,1 m/s en course : aucun pas) : le pont garde ses
+minimums (0,2 m/s, 0,3 rad/s) ; à mesurer à la séance 3 (ci-dessous). Les danses et les
+chorégraphies restent jouées depuis la marche normale (le nœud pilotage les refuse en course).
 
 Pour bloquer le robot à la main :
 
@@ -67,7 +75,7 @@ Pour bloquer le robot à la main :
 ros2 topic pub --once --qos-durability transient_local --qos-reliability reliable /pont/arret std_msgs/msg/Bool "{data: true}"
 ```
 
-## Mesures pour la séance 2 (vague 5)
+## Mesures pour les séances 2 et 3 (vagues 5 et 7)
 
 `python3 -m g1_bridge.mesure` envoie un échelon de vitesse sur `/cmd_vel`, donc toujours à travers
 le pont (rien n'est envoyé si `/pont/etat` n'est pas « pret »), et lit l'odométrie du robot
@@ -78,7 +86,21 @@ français. Au plus 0,3 m/s, 0,6 rad/s et 5 s ; télécommande en main.
 python3 -m g1_bridge.mesure marche --vx 0.2 --duree 2       # en avant (aussi --vy pour le côté)
 python3 -m g1_bridge.mesure rotation --wz 0.3 --duree 3     # rotation sur place
 python3 -m g1_bridge.mesure cap --pendant 20 --angle 90     # suit le cap pendant un Spin de Nav2 lancé à côté
+# vague 7 : les seuils en course (robot mis en course à la télécommande ; pont au portique sans minimum)
+python3 -m g1_bridge.mesure seuil --axe vx --de 0.1 --a 0.3 --pas 0.05 --mode course \
+    --enregistrer ~/robot-g1-donnees/mesures/course.jsonl
+python3 -m g1_bridge.mesure seuil --axe wz --de 0.1 --a 0.5 --pas 0.1 --mode course \
+    --enregistrer ~/robot-g1-donnees/mesures/course.jsonl
 ```
+
+Vague 7 : chaque mesure affiche le mode du robot lu par le pont (« marche normale (501) » ou
+« course (802) ») ; `--mode marche|course` refuse de mesurer si le robot n'est pas dans ce mode
+(le logiciel ne change jamais le mode : passez-le à la télécommande) ; `seuil` enchaîne des échelons
+de plus en plus rapides (8 au plus, pause robot arrêté entre deux) et donne la plus petite consigne
+qui fait marcher le robot ; il est refusé si le pont monterait la consigne (vitesse minimale ou zone
+morte au-dessus de la première consigne : relancez le pont au portique comme à l'étape 1) ;
+`--enregistrer F.jsonl` ajoute chaque mesure au fichier (une ligne JSON : date, mode, consigne,
+mesures, 7105 envoyé, marche ou non). Essayé sans robot contre un robot simulé (`test/test_mesure.py`).
 
 Déroulé (chaque terminal : `source ~/robot-g1/setup/robot.sh` d'abord ; essayé le 31/10 contre le faux
 G1, qui a un seuil de marche de 0,15 m/s et de rotation de 0,2 rad/s) :
@@ -116,6 +138,11 @@ G1, qui a un seuil de marche de 0,15 m/s et de rotation de 0,2 rad/s) :
 
 Les valeurs mesurées remplacent celles de `config/pont.yaml` et du contrat (`VITESSES_MIN_PONT`
 d'`atelier.lieu.robot`, à l'assemblage) : un minimum un peu au-dessus du seuil mesuré.
+
+**Séance 3, en course (vague 7)** : mêmes étapes 1 à 4, le robot mis en course à la télécommande,
+avec `seuil … --mode course` (ci-dessus) au lieu des échelons un par un ; puis l'étape 5 en course
+(`marche --vx 0.1 --duree 3 --mode course` : le pont envoie 0,2) et un « Y aller » en course. Si le
+seuil en course dépasse 0,2 m/s, le minimum du pont doit monter avant de naviguer en course.
 
 ## Tests
 

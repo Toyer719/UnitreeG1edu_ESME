@@ -77,6 +77,7 @@ def resultats(etat_services):
     faits = faits_robot(sujets={"vus": dict(GRAPHE_FAUX_G1)}, services={"code": 0, "services": [
         {"name": "lidar_driver", "status": statut, "protect": False},
         {"name": "unitree_slam", "status": statut, "protect": False}]})
+    faits["_mires"] = False             # vague 7 : un lieu sans mire, la caméra de la tête ne compte pas
     verifications, ignorees = V.juger(faits, "repetition")
     return G.diagnostic(verifications, "repetition", "2026-11-12T14:03:05+01:00", 1.8, ignorees=ignorees,
                         source="atelier")

@@ -1,0 +1,128 @@
+/* Vague 7 (section 14 du plan) : styles de js/mires/mires.js, des mires du plan 2D (écran Salles), de la carte 3D et
+   de l'arbre (agent ArUco). Seulement les jetons de css/theme.css, aucune couleur en dur. La couleur des mires est
+   --succes (vert), comme dans la carte 3D. */
+
+/* ------------------------------------------------------------------ le bloc « Mire ArUco » du panneau d'un point */
+.bloc-mire {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--bord);
+}
+.bloc-mire-titre { display: flex; align-items: center; gap: 8px; }
+.bloc-mire-icone {
+  width: 14px; height: 14px; flex: none; border-radius: 2px;
+  background:
+    linear-gradient(var(--surface), var(--surface)) 3px 3px / 4px 4px no-repeat,
+    linear-gradient(var(--surface), var(--surface)) 7px 7px / 4px 4px no-repeat,
+    var(--texte);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--succes);
+}
+.bloc-mire-montre { animation: bloc-mire-eclat 1.4s ease-out 1; }
+@keyframes bloc-mire-eclat {
+  from { box-shadow: 0 0 0 3px var(--selection); }
+  to { box-shadow: 0 0 0 3px transparent; }
+}
+.bloc-mire-entete { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+/* le numéro d'une mire (badge du panneau, plan 2D, carte 3D) : --vue-fond sur --repere-mire, 8,5:1 dans les deux
+   thèmes (sur --succes, le thème clair ne donnait que 2,5:1 : revue de la vague 7) */
+.badge-mire {
+  display: inline-block; padding: 1px 9px; border-radius: var(--rayon-petit); font-weight: 600; font-size: 0.87rem;
+  line-height: 1.6; background: var(--repere-mire); color: var(--vue-fond);
+}
+.bloc-mire-place { font-size: 0.9rem; color: var(--texte-doux); min-width: 0; overflow-wrap: anywhere; }
+.champs-mire { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.champs-mire .champ { flex: 1 1 130px; min-width: 0; }
+.champs-mire .champ-libelle, .champs-mire-pose .champ-libelle, .bloc-mire-arret .champ-libelle { min-width: 72px; }
+.champs-mire input[type="number"] { max-width: 92px; }
+.champs-mire-large .champ { flex-basis: 100%; }
+.champs-mire-large select, .bloc-mire-arret select { flex: 1 1 160px; min-width: 0; max-width: 100%; }
+.bloc-mire-arret {
+  margin: 8px 0 4px; padding: 6px 10px 2px; border-radius: var(--rayon-petit); background: var(--surface-2);
+  border: 1px solid var(--bord);
+}
+.bloc-mire-resume { margin: 4px 0 6px; }
+/* un état = un cadre complet de sa couleur, avec son icône (DESIGN.md) : le refus d'une valeur, et « la caméra voit
+   (ou ne voit pas) la mire » */
+.bloc-mire-refus, .bloc-mire-vue {
+  display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; padding: 6px 10px;
+  border-radius: var(--rayon-petit); font-size: 0.9rem; border: 1px solid var(--bord-fort); overflow-wrap: anywhere;
+}
+.bloc-mire-refus[hidden], .bloc-mire-vue[hidden] { display: none; }
+.bloc-mire-refus svg, .bloc-mire-vue svg { flex: 0 0 auto; margin-top: 2px; color: var(--texte-doux); }
+.bloc-mire-refus { color: var(--danger-texte); border-color: var(--danger); background: var(--surface-2); }
+.bloc-mire-refus svg { color: var(--danger-texte); }
+.bloc-mire-vue { color: var(--texte); }
+.bloc-mire-vue[data-etat="oui"] { border-color: var(--succes); }
+.bloc-mire-vue[data-etat="oui"] svg { color: var(--succes); }
+.bloc-mire-vue[data-etat="non"] { border-color: var(--avertissement); }
+.bloc-mire-vue[data-etat="non"] svg { color: var(--avertissement); }
+.bloc-mire-actions .bouton { flex: 1 1 auto; }
+.bouton-danger-discret { color: var(--danger-texte); }
+.bloc-mire-dernier { margin-top: 8px; }
+.bouton-ajouter-mire { margin-top: 4px; }
+/* la pose d'un point lié à sa mire se déduit de la mire */
+.champs-pose-lies .champ input[readonly] { background: var(--surface-2); }
+
+/* ------------------------------------------------------------------ plan 2D (Leaflet, écran Salles) */
+.icone-mire { display: flex; align-items: center; justify-content: center; }
+.mire-2d-corps { position: relative; width: 20px; height: 20px; }
+.mire-2d-carre {
+  position: absolute; inset: 1px; border-radius: 3px; background: var(--vue-texte);
+  /* --ombre est déjà une ombre entière : « 0 1px 4px var(--ombre) » était invalide, le contour n'était pas dessiné */
+  box-shadow: 0 0 0 2px var(--succes), var(--ombre);
+  transform-origin: 50% 50%;
+}
+/* le motif du marqueur, le haut de la feuille vers la droite de l'icône (theta = 0) */
+.mire-2d-motif {
+  position: absolute; inset: 2px; display: grid; grid-template-columns: repeat(6, 1fr);
+  grid-template-rows: repeat(6, 1fr); transform: rotate(90deg);
+}
+.mire-2d-motif span.noir { background: var(--vue-fond); }
+/* la flèche : le sens du robot (au sol), le sens où regarde la mire (au mur) */
+.mire-2d-fleche {
+  position: absolute; top: 50%; right: -8px; width: 0; height: 0; margin-top: -4px;
+  border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 6px solid var(--succes);
+}
+/* au mur : le mur derrière la feuille */
+.mire-2d-mur::before {
+  content: ""; position: absolute; left: -5px; top: -3px; bottom: -3px; width: 3px; border-radius: 1px;
+  background: var(--texte-doux);
+}
+.mire-2d-numero {
+  position: absolute; left: 50%; top: 23px; transform: translateX(-50%); white-space: nowrap; padding: 0 5px;
+  border-radius: var(--rayon-petit); font-size: 12px; line-height: 16px; font-weight: 600;
+  background: var(--repere-mire); color: var(--vue-fond); pointer-events: none;
+}
+/* les mires au-dessus des étiquettes des points (volet « mires » créé par js/ecrans/salles.js) */
+.leaflet-mires-pane { z-index: 660; }
+.icone-mire.choisi .mire-2d-carre { box-shadow: 0 0 0 2px var(--succes), 0 0 0 5px var(--accent-actif); }
+.icone-mire.trace { opacity: 0.6; }
+.trait-mire { stroke: var(--succes); stroke-width: 2; stroke-dasharray: 5 5; fill: none; }
+.poignee-mire { background: var(--succes); box-shadow: 0 0 0 1px var(--succes); }
+.ligne-poignee-mire { stroke: var(--succes); }
+.fantome-arret .icone-fleche { opacity: 0.55; background: var(--succes); border-color: var(--surface); }
+.fantome-arret .icone-fleche::after { border-left-color: var(--succes); }
+
+/* ------------------------------------------------------------------ carte 3D : le numéro de chaque mire */
+.carte3d-etiquette.carte3d-mire {
+  margin: 18px 0 0 -18px;        /* sous le marqueur, sans mordre dessus */
+  padding: 0 7px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  background: var(--repere-mire);
+  color: var(--vue-fond);
+}
+.carte3d-etiquette.carte3d-mire.choisi { box-shadow: 0 0 0 2px var(--repere-choisi); }
+
+/* ------------------------------------------------------------------ arbre du lieu */
+.arbre-icone-mire { color: var(--succes); }
+
+/* ------------------------------------------------------------------ « Où s'arrête le robot ? » (deux choix) */
+.choix-arret-mire { flex-direction: column; align-items: stretch; gap: 4px; margin: 4px 0 8px; }
+.option-arret-mire {
+  display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 2px 4px; border-radius: var(--rayon-petit);
+  font-size: 0.9rem; color: var(--texte); cursor: pointer;
+}
+.option-arret-mire:hover { background: var(--survol); }
+.option-arret-mire input { accent-color: var(--succes); margin: 0; }

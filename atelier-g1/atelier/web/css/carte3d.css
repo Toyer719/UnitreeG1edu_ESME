@@ -88,7 +88,7 @@
   border: 2px solid var(--vue-texte);
   box-shadow: var(--ombre);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -127,7 +127,6 @@
   max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
-  backdrop-filter: blur(6px);
 }
 
 .carte3d-etiquette.doublon {
@@ -239,7 +238,6 @@
   background: var(--vue-barre);
   color: var(--vue-texte);
   font-size: 12px;
-  backdrop-filter: blur(8px);
 }
 
 .carte3d-legende-titre {
@@ -326,7 +324,6 @@
   padding: 3px;
   border-radius: var(--rayon-pilule);
   background: var(--vue-barre);
-  backdrop-filter: blur(8px);
   max-width: calc(100% - 20px);
 }
 
@@ -366,8 +363,20 @@
   display: none;
 }
 
+.carte3d-menu > summary::before {
+  content: none;
+}
+
+/* le chevron du menu, dessiné (pas un caractère) */
 .carte3d-menu > summary::after {
-  content: " ▾";
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 2px 3px 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
 }
 
 .carte3d-menu-liste {
@@ -380,7 +389,6 @@
   background: var(--vue-barre);
   color: var(--vue-texte);
   font-size: 13px;
-  backdrop-filter: blur(8px);
   box-shadow: var(--ombre);
 }
 

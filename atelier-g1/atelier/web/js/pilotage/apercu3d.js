@@ -91,7 +91,7 @@ function couleurCote(nom) {
   return COULEUR_CORPS;
 }
 
-const FOND_VUE = 0x1e1e1e;          // --vue-fond de theme.css
+const FOND_VUE = 0x0a1730;          // --vue-fond de theme.css
 
 export class Apercu3D {
   // element : le conteneur. charger() lit le modèle ; poser(q, base, led, corps) place le G1.
@@ -139,7 +139,7 @@ export class Apercu3D {
       const soleil = new THREE.DirectionalLight(0xffffff, 1.3);
       soleil.position.set(3, -2, 5);
       this.scene.add(soleil);
-      const grille = new THREE.GridHelper(4, 8, 0x6b6b88, 0x3a3a48);
+      const grille = new THREE.GridHelper(4, 8, 0x5d6c8b, 0x2b3b5e);
       grille.rotation.x = Math.PI / 2;
       this.scene.add(grille);
     } else {
@@ -365,14 +365,14 @@ export class Apercu3D {
     this.camera.lookAt(this.cible);
     this.camera.updateMatrixWorld();
     this.scene.updateMatrixWorld(true);
-    c.fillStyle = '#1e1e1e';
+    c.fillStyle = '#0a1730';
     c.fillRect(0, 0, l, h);
     const projeter = (v) => {
       const p = v.clone().project(this.camera);
       return { x: (p.x + 1) * l / 2, y: (1 - p.y) * h / 2, z: p.z };
     };
     // sol : une grille de 4 m
-    c.strokeStyle = '#3a3a48';
+    c.strokeStyle = '#2b3b5e';
     c.lineWidth = 1;
     for (let i = -4; i <= 4; i += 1) {
       [[new THREE.Vector3(i * 0.5, -2, 0), new THREE.Vector3(i * 0.5, 2, 0)],

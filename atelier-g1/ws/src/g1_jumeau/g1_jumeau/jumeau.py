@@ -43,6 +43,10 @@ Vague 5 (section 12.6 du plan), fidèle au vrai G1 du 27/10 :
   - /g1_jumeau/mode (std_msgs/Int32, fiable) : sujet d'essai, le mode changé d'un coup (comme à la
     télécommande : 3 assis, 802 course, 501 marche...), lu ensuite par 7001.
 
+Vague 7 (section 14.6 du plan) : le pont accepte la course par défaut ; le faux G1 y marche comme
+en marche normale, avec le même seuil (fsm_depart:=802 pour partir en course) ; une danse demandée
+en course est refusée (7301).
+
 Vague 6 (section 13 du plan) :
   /api/robot_state/request → /api/robot_state/response : services du robot (ServiceList 1003,
       ServiceSwitch 1001 ; etat_robot.py, agent Diagnostic) ; paramètre services_arretes (texte

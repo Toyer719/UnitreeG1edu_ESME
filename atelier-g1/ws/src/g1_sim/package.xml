@@ -24,12 +24,14 @@
   <exec_depend>nav_msgs</exec_depend>
   <exec_depend>ros_gz_interfaces</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
+  <!-- Caméra de la tête (vague 7) : images de Gazebo compressées en JPEG par Pillow -->
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>python3-pil</exec_depend>
 
   <test_depend>ament_cmake_pytest</test_depend>
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
   <test_depend>python3-pytest</test_depend>
-  <test_depend>sensor_msgs</test_depend>
   <test_depend>sensor_msgs_py</test_depend>
   <test_depend>tf2_msgs</test_depend>
 

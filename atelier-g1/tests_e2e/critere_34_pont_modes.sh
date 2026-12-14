@@ -6,7 +6,9 @@
 #   - vx 0,1 : 7105 à 0,2 (même direction), la vérité avance de 0,6 ± 0,2 m en 3 s ; /pont/etat
 #     demande 0,1, consigne 0,2, minimums ; wz 0,15 seul : 0,3 ; vx 0,03 : rien, robot immobile ;
 #   - faux G1 assis : pas_en_marche (« assis »), /cmd_vel ignoré ; « Démarrer » : pret sans
-#     mouvement, puis un /cmd_vel neuf le fait avancer ; course (802) : pas_en_marche (« course ») ;
+#     mouvement, puis un /cmd_vel neuf le fait avancer ; vague 7 (section 14.6) : course (802)
+#     acceptée par le pont avec ses défauts (pret) ; refusée (pas_en_marche, « course ») seulement
+#     par un pont lancé avec modes_marche:=[500,501,801] (lieu qui refuse la course) ;
 #   - 7001 à 1 Hz au format « {} », 7105 au format de 10.3, /pont/etat conforme tout du long ;
 #   - refus : vitesse_max:=0.15 (lancement et g1-guide navigation --vitesse-max 0.15) avec « le
 #     robot ne marche pas sous 0,2 m/s » ; vx_max:=0.1 sans vitesse_min_lin:=0 refusé par le pont ;
@@ -21,6 +23,7 @@ exiger_paquet_ros g1_sim g1_nav g1_bridge g1_jumeau
 g1-monde simuler --help 2>/dev/null | grep -q -- --jumeau || en_attente "g1-monde simuler n'a pas l'option --jumeau"
 PONT_YAML="$(ros2 pkg prefix g1_bridge)/share/g1_bridge/config/pont.yaml"
 grep -q "vitesse_min_lin" "$PONT_YAML" || en_attente "le pont compilé ne connaît pas encore la vitesse minimale (recompilez g1_bridge)"
+grep -q "modes_marche: \[500, 501, 801, 802\]" "$PONT_YAML" || en_attente "le pont compilé refuse encore la course par défaut (vague 7 : recompilez g1_bridge)"
 
 copier_demo essai
 generer essai
@@ -65,6 +68,14 @@ dire "3. vitesse minimale et mode du robot, par /cmd_vel"
 "$PY" "$OUTILS_ROBOT" pont-modes || echoue "vitesse minimale ou mode du robot : une vérification a échoué"
 arreter_groupe "$GROUPE_PONT"
 
+dire "3 bis. vague 7 : un pont qui refuse la course (modes_marche:=[500,501,801], lieu avec robot.course: false)"
+lancer_fond pont_sans_course ros2 run g1_bridge pont --ros-args --params-file "$PONT_YAML" -p "modes_marche:=[500, 501, 801]"
+GROUPE_PONT=$DERNIER
+"$PY" "$OUTILS" attendre-sujets /pont/etat --delai 30 || echoue "le pont sans la course ne publie pas"
+sleep 2
+"$PY" "$OUTILS_ROBOT" course-refusee || echoue "course refusée par un lieu : une vérification a échoué"
+arreter_groupe "$GROUPE_PONT"
+
 dire "4. vitesse_max:=0.25 : les vitesses maximales de Nav2 lancé"
 lancer_fond navigation g1-guide navigation --lieu essai --etage rdc --simu --localisation externe --pont oui --vitesse-max 0.25
 "$PY" "$OUTILS_PONT" attendre-nav2 --delai 120 || echoue "Nav2 ne devient pas actif"
@@ -83,4 +94,4 @@ for (( i=${#GROUPES[@]}-1; i>=0; i-- )); do arreter_groupe "${GROUPES[$i]}"; don
 sleep 2
 "$PY" "$OUTILS_ROBOT" restes --lieux "$ATELIER_LIEUX" || echoue "des processus restent après l'arrêt"
 
-reussi "vitesse minimale (0,1 → 0,2 m/s, 0,15 → 0,3 rad/s, zone morte), mode du robot (assis, Démarrer, course), refus sous 0,2 m/s, Nav2 à 0,25"
+reussi "vitesse minimale (0,1 → 0,2 m/s, 0,15 → 0,3 rad/s, zone morte), mode du robot (assis, Démarrer ; course acceptée par défaut, refusée par modes_marche sans 802), refus sous 0,2 m/s, Nav2 à 0,25"

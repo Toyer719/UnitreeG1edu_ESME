@@ -25,7 +25,10 @@ import time
 # les clique pas (leur bouton est mesuré avec le reste du ruban)
 ACTIONS = {"lancer", "arreter", "reperer", "bloquer", "debloquer", "main", "utiliser", "scan", "fin", "refaire",
            # vague 6 (section 13.7 du plan) : « Vérifier le robot » et la séance ouvrent une fenêtre, ce sont des actions
-           "verifier", "terminer", "rapport"}
+           "verifier", "terminer", "rapport",
+           # vague 7 (section 14.7 du plan) : « Recaler maintenant » envoie une demande au robot, « Imprimer les mires »
+           # ouvre un onglet, « Réglages du robot » ouvre une fenêtre : des actions
+           "recaler", "imprimer-mires", "reglages-robot"}
 
 ESPIONS = """
 if (!window.espionsCoque) {
@@ -462,25 +465,26 @@ def parcours_anciens_hash(nav, base):
 def parcours_theme(nav, base):
     ouvrir_espace(nav, base, "simu")
     avant = nav.js("return [document.documentElement.getAttribute('data-theme'), localStorage.getItem('atelier.theme')]")
-    assert avant[0] == "sombre" and avant[1] in (None, "sombre"), f"thème au départ : {avant} (sombre attendu)"
+    # refonte du 13/12/2026 : le thème clair est celui du départ ; le bouton passe au sombre, puis revient au clair
+    assert avant[0] == "clair" and avant[1] in (None, "clair"), f"thème au départ : {avant} (clair attendu)"
     fond = "return getComputedStyle(document.querySelector('[data-role=vue-3d]')).backgroundColor"
-    fond_sombre = nav.js(fond)
+    fond_clair = nav.js(fond)
     nav.clic("[data-role=theme]")
     apres = nav.attendre("const t = document.documentElement.getAttribute('data-theme');"
-                         "return t === 'clair' ? [t, localStorage.getItem('atelier.theme')] : null", message="thème clair")
-    assert apres[1] == "clair", f"atelier.theme vaut {apres[1]} après le passage au clair"
+                         "return t === 'sombre' ? [t, localStorage.getItem('atelier.theme')] : null", message="thème sombre")
+    assert apres[1] == "sombre", f"atelier.theme vaut {apres[1]} après le passage au sombre"
     page = nav.js("return getComputedStyle(document.body).backgroundColor")
-    fond_clair = nav.js(fond)
-    assert fond_clair == fond_sombre == "rgb(30, 30, 30)", \
-        f"la vue 3D doit rester sombre (#1e1e1e) : {fond_sombre} puis {fond_clair}"
+    fond_sombre = nav.js(fond)
+    assert fond_clair == fond_sombre == "rgb(10, 23, 48)", \
+        f"la vue 3D doit rester sombre (bleu nuit #0a1730) : {fond_clair} puis {fond_sombre}"
     charger(nav, base + "/?recharger=1", ESPACE, "rechargement")
-    assert nav.js("return document.documentElement.getAttribute('data-theme')") == "clair", \
-        "le thème clair n'est pas gardé au rechargement"
+    assert nav.js("return document.documentElement.getAttribute('data-theme')") == "sombre", \
+        "le thème sombre n'est pas gardé au rechargement"
     nav.clic("[data-role=theme]")
-    nav.attendre("return document.documentElement.getAttribute('data-theme') === 'sombre' && "
-                 "localStorage.getItem('atelier.theme') === 'sombre'", message="retour au thème sombre")
-    return (f"thème : clair (data-theme, atelier.theme, fond de page {page}), gardé au rechargement, puis sombre ; "
-            f"vue 3D toujours sombre ({fond_clair})")
+    nav.attendre("return document.documentElement.getAttribute('data-theme') === 'clair' && "
+                 "localStorage.getItem('atelier.theme') === 'clair'", message="retour au thème clair")
+    return (f"thème : sombre (data-theme, atelier.theme, fond de page {page}), gardé au rechargement, puis clair ; "
+            f"vue 3D toujours sombre ({fond_sombre})")
 
 
 def parcours_arret(nav, base, mode, lieu="demo", verrou=False, tourne=True):

@@ -5,6 +5,9 @@ Interdits, confirmations, verrou, homme mort, danses, chorégraphies (rampes, li
 taille tenue, jambes jamais écrites, pas) et ARRÊT. Vague 5 (section 12.6) : marche en 501,
 joystick par la vitesse minimale et refusé hors marche, danses depuis 501 et retour, pas des
 chorégraphies montés à la vitesse minimale (même trajet), vitesse maximale sous 0,2 refusée.
+Vague 7 (section 14.6) : en course (802), danses et chorégraphies refusées
+(MESSAGE_DANSE_EN_COURSE), joystick permis, chorégraphie arrêtée si le robot passe en course, sans
+reprise.
 """
 import copy
 import json
@@ -1090,3 +1093,86 @@ def test_exemple_kpop_sans_avertissement_et_meme_deplacement():
     for pas in d['pas']:
         if pas['vx'] or pas['vy']:
             assert math.hypot(pas['vx'], pas['vy']) >= D.VITESSES_MIN_PONT['lin']
+
+
+# ---------------------------------------------------------------- vague 7 : le mode course
+
+def test_danse_refusee_en_course_rien_d_envoye(p, h):
+    """Section 14.6 : en 802, la danse est refusée (MESSAGE_DANSE_EN_COURSE), même confirmée."""
+    prendre(p, h)
+    danses_lues(p)
+    en_mode(p, h, 802)
+    for zone_libre in (False, True):
+        r = p.danser(604, zone_libre=zone_libre)
+        assert r.statut == 409 and r.corps['detail'] == D.MESSAGE_DANSE_EN_COURSE
+        assert r.corps['fsm'] == 802 and r.corps['course'] is True and not r.sorties
+    # la requête avancée (7101 550604) passe par les mêmes règles
+    r = p.requete('sport', 7101, {'data': 550604}, zone_libre=True)
+    assert r.statut == 409 and r.corps['detail'] == D.MESSAGE_DANSE_EN_COURSE and not r.sorties
+    assert p.danse is None and p.activite() == 'repos'
+    # jamais de changement de mode par le logiciel : 7101 vers la marche reste interdit
+    for fsm in (501, 801, 802):
+        assert p.posture(fsm).statut == 403
+    # en marche normale, la même danse part
+    en_mode(p, h, 501)
+    h.t += 1.1
+    r = p.danser(604, zone_libre=True)
+    assert r.statut == 200
+    assert [json.loads(e.parametre) for e in envois(r, 'sport', 7101)] == [{'data': 550604}]
+
+
+def test_choregraphie_refusee_en_course(p, h):
+    prendre(p, h)
+    en_mode(p, h, 802)
+    p.sur_lowstate([0.01 * i for i in range(35)])
+    d = D.charger_choregraphie('exemple_kpop')
+    for zone_libre in (False, True):
+        r = p.jouer(d, zone_libre=zone_libre)
+        assert r.statut == 409 and r.corps['detail'] == D.MESSAGE_DANSE_EN_COURSE
+        assert not r.sorties and p.lecture is None
+    sorties = avancer(p, h, 3.0)
+    assert not [s for _, s in sorties if isinstance(s, (Bras, Dire))]
+    assert not marche_non_nulle([s for _, s in sorties])
+    # une chorégraphie fausse reste refusée d'abord pour ses erreurs (422)
+    d['bras']['poses'][3]['q']['left_elbow'] = 2.5
+    assert p.jouer(d, zone_libre=True).statut == 422
+    # en marche normale, elle part
+    en_mode(p, h, 501)
+    p.sur_lowstate([0.01 * i for i in range(35)])
+    assert p.jouer(D.charger_choregraphie('exemple_kpop'), zone_libre=True).statut == 200
+
+
+def test_joystick_permis_en_course(p, h):
+    prendre(p, h)
+    en_mode(p, h, 802)
+    r = p.ordre_joystick(0.3, 0.0, 0.0)
+    assert r.statut == 200 and marche_non_nulle(r.sorties)
+    (e,) = envois(r, 'sport', 7105)
+    assert json.loads(e.parametre)['velocity'] == [0.3, 0.0, 0.0]
+
+
+def test_choregraphie_arretee_si_le_robot_passe_en_course(p, h):
+    """Règle 12.15 : passé en course à la télécommande, elle s'arrête et ne reprend jamais."""
+    d, _ = prete(p, h)
+    avancer(p, h, 9.0)
+    assert p.lecture is not None
+    en_mode(p, h, 802)
+    sorties = avancer(p, h, 1.5)
+    assert p.lecture is None and p.activite() != 'choregraphie'
+    assert 'passé en mode course' in p.message and 'marche normale' in p.message
+    assert 'rejouez-la' in p.message
+    arrets = [s for _, s in sorties if isinstance(s, Envoi) and s.api_id == 7105]
+    assert arrets and json.loads(arrets[0].parametre)['velocity'] == [0.0, 0.0, 0.0]
+    bras = [s for _, s in sorties if isinstance(s, Bras)]
+    assert bras and bras[-1].poids == 0.0
+    en_mode(p, h, 501)
+    apres = avancer(p, h, 20.0)
+    assert not marche_non_nulle([s for _, s in apres])
+    assert not [s for _, s in apres if isinstance(s, (Bras, Dire))]
+    assert not envois([s for _, s in apres], 'sport', 7101)
+
+
+def test_refus_danse_en_course_du_contrat():
+    assert D.refus_danse_en_course(802) == D.MESSAGE_DANSE_EN_COURSE
+    for fsm in (None, 0, 3, 500, 501, 801, 550604, True, '802'):
+        assert D.refus_danse_en_course(fsm) is None, fsm

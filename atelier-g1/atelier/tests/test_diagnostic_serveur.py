@@ -66,7 +66,7 @@ def test_diagnostic_en_repetition(client):
 def test_diagnostic_reel_par_defaut_et_rapide(client):
     client.etat.pont = FauxPont()
     d = client.get("/api/robot/diagnostic").json()
-    assert d["mode"] == "reel" and d["etat"] == "ok" and d["faux"] is True and len(d["verifications"]) == 17
+    assert d["mode"] == "reel" and d["etat"] == "ok" and d["faux"] is True and len(d["verifications"]) == 18
     d = client.get("/api/robot/diagnostic?mode=reel&rapide=1").json()
     assert "jetson_ssh" in {x["id"] for x in d["ignorees"]}
     assert [x["genre"] for x in lire_journal(client.faux)].count("ssh") == 1       # le seul : celui du premier

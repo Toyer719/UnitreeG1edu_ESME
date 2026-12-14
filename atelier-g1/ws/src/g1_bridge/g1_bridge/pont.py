@@ -18,6 +18,9 @@ etat_pont, 2 Hz et à chaque changement d'état ou de mode).
 Les règles (plafonds, délais, garde, verrou, repérage, robot muet, refus, vitesse minimale, mode
 du robot) sont dans logique.py. Seules les réponses à nos requêtes comptent : les autres programmes
 du robot (appli, pilotage) reçoivent aussi les leurs sur /api/sport/response.
+Vague 7 (section 14.6 du plan) : modes_marche vaut par défaut [500, 501, 801, 802], la marche et
+la course ; navigation.launch.py le règle d'après le lieu (robot.course). Le pont ne change jamais
+le mode du robot.
 Tous les délais comptent en temps mural monotone (minuteries sur l'horloge STEADY), jamais en
 temps simulé. Le pont ne publie jamais sur /cmd_vel ni sur un sujet de Gazebo. Au lancement, il
 envoie un arrêt (vérification du lien) ; à la sortie (Ctrl+C, SIGTERM), un arrêt, avant de quitter.
@@ -26,7 +29,7 @@ import json
 import signal
 import sys
 
-from .logique import ErreurReglages, Pont, Reglages
+from .logique import ErreurReglages, MODES_COURSE, Pont, Reglages
 from .requete import remplir_requete, SUJET_REPONSE, SUJET_REQUETE
 
 # Les règles sont évaluées toutes les 20 ms (chien de garde, cadence de 10 Hz, arrêts répétés)
@@ -57,7 +60,7 @@ def lire_reglages(noeud):
         try:
             valeurs[nom] = noeud.declare_parameter(nom, defaut).value
         except InvalidParameterTypeException:
-            exemple = ("'[500, 501, 801]'" if isinstance(defaut, list) else
+            exemple = ("'[500, 501, 801, 802]'" if isinstance(defaut, list) else
                        'true (ou false)' if isinstance(defaut, bool) else f'{defaut!r}')
             raise ErreurReglages(f'{nom} : mauvais type de valeur ; par exemple '
                                  f'-p {nom}:={exemple}') from None
@@ -130,8 +133,9 @@ def creer_noeud():
                 f'{r.vitesse_min_rot:g} rad/s ; zones mortes {r.zone_morte_lin:g} m/s et '
                 f'{r.zone_morte_rot:g} rad/s (0 : désactivé) ; '
                 + (f'lecture du mode (7001) chaque seconde, modes marche '
-                   f'{", ".join(str(m) for m in r.modes_marche)}' if r.lire_mode
-                   else 'lecture du mode désactivée (lire_mode:=false)'))
+                   f'{", ".join(str(m) for m in r.modes_marche)} (course '
+                   f'{"acceptée" if set(MODES_COURSE) & set(r.modes_marche) else "refusée"})'
+                   if r.lire_mode else 'lecture du mode désactivée (lire_mode:=false)'))
             if not r.exiger_reperage:
                 journal.warning('exiger_reperage est faux : le robot bougera sans être repéré. '
                                 'À n\'utiliser qu\'au portique, télécommande en main.')

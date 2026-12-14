@@ -19,7 +19,8 @@ import { idDepuisNom, verifierId } from '../geometrie.js';
 import { etatMouvement, monterArret } from './arret.js';
 import { demanderConfirmation } from './confirmation.js';
 import { monterDiagnosticAccueil } from './diagnostic.js';
-import { icone, ILLUSTRATIONS } from './icones.js';
+import { icone } from './icones.js';
+import { logoSinan } from './marque.js';
 
 const PERIODE_LIAISON_MS = 4000;
 const TEXTES_MODES = {
@@ -98,9 +99,11 @@ export function afficherAccueil(racine, options) {
   page.setAttribute('data-role', 'accueil');
   // en-tête
   const entete = el('header', 'accueil-entete');
-  const marque = el('div', 'marque');
-  marque.appendChild(icone('robot', 22));
-  marque.appendChild(el('span', '', 'Atelier G1'));
+  // le logo de l'équipe (version horizontale, sur le bleu nuit de la barre), puis le nom du logiciel
+  const marque = el('div', 'marque marque-accueil');
+  marque.appendChild(logoSinan('horizontal', 'fonce', 135));
+  marque.appendChild(el('span', 'barre-separateur'));
+  marque.appendChild(el('span', 'marque-nom', 'Atelier G1'));
   entete.appendChild(marque);
   entete.appendChild(el('span', 'espace-flexible'));
   const etatServeur = el('span', 'accueil-serveur', 'Serveur…');
@@ -134,13 +137,15 @@ export function afficherAccueil(racine, options) {
     b.setAttribute('data-role', 'mode-' + m);
     b.setAttribute('role', 'radio');
     const image = el('span', 'carte-mode-image');
-    image.innerHTML = ILLUSTRATIONS[m];          // gabarit fixe (aucune donnée des fichiers)
+    image.appendChild(icone(m === 'simu' ? 'mode-simulation' : 'mode-reel', 48));
     b.appendChild(image);
     const textes = el('span', 'carte-mode-textes');
     textes.appendChild(el('span', 'carte-mode-titre', TEXTES_MODES[m].titre));
     textes.appendChild(el('span', 'carte-mode-texte', TEXTES_MODES[m].texte));
     b.appendChild(textes);
-    b.appendChild(el('span', 'carte-mode-coche', '✓'));
+    const coche = el('span', 'carte-mode-coche');
+    coche.appendChild(icone('coche', 14));
+    b.appendChild(coche);
     b.addEventListener('click', () => choisirMode(m));
     b.addEventListener('dblclick', () => {
       choisirMode(m);
@@ -440,7 +445,7 @@ export function afficherAccueil(racine, options) {
       const textes = el('span', 'ligne-lieu-textes');
       textes.appendChild(el('span', 'ligne-lieu-nom', l.nom));
       const etages = l.erreur ? 'fichier invalide' : l.etages.map((e) => e.nom).join(', ');
-      textes.appendChild(el('span', 'ligne-lieu-detail', l.id + (etages ? ' · ' + etages : '')));
+      textes.appendChild(el('span', 'ligne-lieu-detail', l.id + (etages ? ', ' + etages : '')));
       b.appendChild(textes);
       const scan = l.etages.some((e) => e.source_carte === 'scan');
       if (scan) b.appendChild(el('span', 'puce puce-scan', 'scanné'));
@@ -576,7 +581,7 @@ export function afficherAccueil(racine, options) {
   document.addEventListener('keydown', clavier);
 
   api.lire('/api/etat').then((e) => {
-    etatServeur.textContent = e.ros && e.ros.actif ? 'Serveur prêt · ROS 2' : 'Serveur prêt · sans ROS 2';
+    etatServeur.textContent = e.ros && e.ros.actif ? 'Serveur prêt, ROS 2 actif' : 'Serveur prêt, sans ROS 2';
     etatServeur.setAttribute('data-genre', e.ros && e.ros.actif ? 'ok' : 'partiel');
   }).catch(() => {
     etatServeur.textContent = 'Serveur injoignable';

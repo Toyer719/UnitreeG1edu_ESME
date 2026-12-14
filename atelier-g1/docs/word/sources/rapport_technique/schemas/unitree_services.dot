@@ -1,0 +1,29 @@
+// Ce que le logiciel utilise du robot d'Unitree
+digraph unitree {
+  graph [fontname="DejaVu Sans", fontsize=10.5, rankdir=LR, nodesep=0.22, ranksep=1.1];
+  node  [fontname="DejaVu Sans", fontsize=9.5, shape=box, style="rounded,filled", fillcolor="#E3ECF7", color="#2F5597", margin="0.10,0.05"];
+  edge  [fontname="DejaVu Sans", fontsize=8.5, color="#4A4A4A", arrowsize=0.7];
+  subgraph cluster_nous {
+    label="Notre logiciel (PC et conteneur du Jetson)"; style="rounded"; color="#2F5597"; fontcolor="#1F3A5F";
+    pont [label="Pont g1_bridge\n(Nav2 → marche)"];
+    pilotage [label="Nœud pilotage\n(joystick, gestes)"];
+    scan [label="Scan et repérage\n(g1-scan, odom_vers_tf)"];
+    voix [label="Nœud voix\n(Piper, français)"];
+    diag [label="Vérifier le robot\n(diagnostic)"];
+    recal [label="Caméra de la tête\net recalage ArUco"];
+  }
+  subgraph cluster_unitree {
+    label="Robot Unitree G1 (matériel et services d'Unitree)"; style="rounded"; color="#C55A11"; fontcolor="#843C0C";
+    node [fillcolor="#FDEBD9", color="#C55A11"];
+    sport [label="service sport\n7001 lire le mode · 7105 vitesse"];
+    arm [label="service arm\ngestes des bras"];
+    slam [label="service slam_operate\n1801 · 1802 scan, 1804 repérage"];
+    sujets [label="sujets du SLAM et de l'odométrie\n/unitree/slam_mapping/points …\n/state_estimator/odom_pelvis"];
+    voice [label="service voice\n1003 son vers le haut-parleur"];
+    state [label="service robot_state\n1003 liste · 1001 démarrer un service"];
+    lidar [label="LiDAR Livox MID-360\n(lu par le SLAM)"];
+    rs [label="Caméra RealSense D435i\n(sur le Jetson, /dev/video5)"];
+  }
+  pont -> sport; pilotage -> sport; pilotage -> arm; scan -> slam; sujets -> scan; voix -> voice; diag -> state;
+  rs -> recal; lidar -> slam [style=dashed];
+}

@@ -50,6 +50,53 @@
         "delai_perdu_s": {"description": "Défaut 30 : le robot perdu (repérage perdu, plus de position sur la carte) attend ce temps qu'on le retrouve, puis le trajet échoue.", "type": "number", "minimum": 1, "maximum": 600},
         "delai_passant_s": {"description": "Défaut 20 : un passant qui bouche le passage (état attente_passage) est attendu ce temps avant que le couloir soit marqué bloqué (détour).", "type": "number", "minimum": 0, "maximum": 300}
       }
+    },
+    "robot": {
+      "description": "Facultatif (vague 7, sections 14.5 et 14.6 du plan ; atelier.lieu.recalage.reglages_robot) : le robot dans ce lieu. Chaque champ absent prend sa valeur par défaut (ROBOT_DEFAUT).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "course": {"description": "Défaut true : la navigation accepte aussi le mode course (802), choisi à la télécommande ; false : seulement la marche normale (500, 501, 801). Paramètre modes_marche du pont, donné par navigation.launch.py.", "type": "boolean"},
+        "camera_tete": {
+          "description": "Caméra de la tête (RealSense du Jetson) : position et champ, pour le recalage sur les mires et la caméra de la tête dans Gazebo. Défaut : atelier.lieu.mires.CAMERA_TETE_DEFAUT (x 0,06 m, z 1,20 m, 50° vers le bas, champ 55°, 640 × 480).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+              "position": {
+                "description": "Pose du repère de la caméra dans base_link (base_link au sol sous le robot ; x vers l'avant, y à gauche, z vers le haut ; mètres et radians), comme camera.yaml.",
+                "type": "object",
+                "required": ["x", "y", "z", "roulis", "tangage", "lacet"],
+                "additionalProperties": false,
+                "properties": {
+                  "x": {"type": "number", "minimum": -1, "maximum": 1},
+                  "y": {"type": "number", "minimum": -1, "maximum": 1},
+                  "z": {"description": "Hauteur au-dessus du sol, en mètres.", "type": "number", "minimum": 0.3, "maximum": 2},
+                  "roulis": {"type": "number", "minimum": -3.1416, "maximum": 3.1416},
+                  "tangage": {"description": "Convention de ROS : positif, la caméra regarde vers le bas (50° : 0,8727).", "type": "number", "minimum": -3.1416, "maximum": 3.1416},
+                  "lacet": {"type": "number", "minimum": -3.1416, "maximum": 3.1416}
+                }
+              },
+              "champ_horizontal_deg": {"description": "Champ de vision horizontal, en degrés (défaut 55 en 640 × 480).", "type": "number", "minimum": 30, "maximum": 120},
+              "largeur": {"description": "Largeur de l'image publiée, en pixels (défaut 640).", "type": "integer", "minimum": 160, "maximum": 1920},
+              "hauteur": {"description": "Hauteur de l'image publiée, en pixels (défaut 480).", "type": "integer", "minimum": 120, "maximum": 1080}
+          }
+        }
+      }
+    },
+    "recalage": {
+      "description": "Facultatif (vague 7, section 14.4 du plan ; atelier.lieu.recalage.reglages_recalage) : le recalage du robot sur les mires des points. Chaque champ absent prend sa valeur par défaut (RECALAGE_DEFAUT).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "automatique": {"description": "Défaut true : le robot se recale à chaque arrivée à un point qui a une mire (fin de « Y aller », retour à l'accueil) ; false : seulement sur « Recaler maintenant ».", "type": "boolean"},
+        "corriger_reperage": {"description": "Défaut true : si la mire montre un écart, le repérage est relancé depuis la pose tirée de la mire (/reperage/demander).", "type": "boolean"},
+        "tolerance_m": {"description": "Défaut 0,06 : précision visée du placement, en mètres.", "type": "number", "minimum": 0.02, "maximum": 0.3},
+        "tolerance_deg": {"description": "Défaut 4 : précision visée de l'orientation, en degrés.", "type": "number", "minimum": 1, "maximum": 20},
+        "ecart_max_m": {"description": "Défaut 0,9 : écart repérage / mire au-delà duquel le repérage est jugé douteux ; le robot ne se replace pas. Une valeur au-dessus de 0,9 compte pour 0,9 (limite du relais du repérage : 1,0 m).", "type": "number", "minimum": 0.2, "maximum": 2},
+        "ecart_max_deg": {"description": "Défaut 25 : le même, en degrés. Une valeur au-dessus de 25 compte pour 25 (limite du relais du repérage : 28,6°).", "type": "number", "minimum": 5, "maximum": 90},
+        "pas_max": {"description": "Défaut 12 : nombre de pas au plus.", "type": "integer", "minimum": 1, "maximum": 30},
+        "duree_max_s": {"description": "Défaut 90 : durée d'un recalage au plus, en secondes.", "type": "number", "minimum": 10, "maximum": 300}
+      }
     }
   },
   "definitions": {

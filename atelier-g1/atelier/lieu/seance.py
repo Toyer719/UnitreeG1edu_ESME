@@ -65,6 +65,8 @@ SUJETS_SEANCE = {
     "/personnalite/active": None, "/robot/dire": None, "/robot/geste": None, "/accueil/etat": 2.0,
     "/accueil/evenement": None, "/accueil/choix": None, "/accueil/commande": None, "/voix/etat": 2.0,
     "/voix/son": None, "/voix/commande": None, "/g1_jetson/etat": None, "/camera_poitrine/etat": None,
+    # vague 7 (section 14 du plan) : le recalage sur les mires et l'état de la caméra de la tête
+    "/recalage/etat": 2.0, "/recalage/demande": None, "/camera_tete/etat": None,
     # journaux de tous les nœuds (Nav2, pont, guide… y compris ceux du conteneur du Jetson)
     "/rosout": 50.0,
 }
@@ -96,7 +98,7 @@ CHEMINS_IGNORES = ("/api/simulation/teleop",)   # flèches du robot simulé : 10
 LIMITE_CORPS_OCTETS = 4096                      # corps de la demande et de la réponse gardés, au plus
 GENRES_ACTION = ("arret", "bloquer", "debloquer", "y_aller", "stop", "reperer", "lancer", "arreter", "scan",
                  "pilotage", "choregraphie", "diagnostic", "seance", "demo", "borne", "voix", "lieu", "equipe",
-                 "autre")
+                 "recalage", "autre")      # recalage : vague 7 (section 14.8, routes /api/recalage/*)
 
 
 def dossier_seances():

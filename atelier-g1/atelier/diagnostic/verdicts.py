@@ -9,11 +9,12 @@ Les vérifications qui dépendent d'une autre la citent dans leur conseil (« Br
 celles qui n'ont pas pu être faites ici vont dans « ignorees », avec leur raison (en répétition : le réseau et le
 Jetson ; sans câble : l'adresse et les pings ; sans réponse du Jetson ou en vérification rapide : le Jetson).
 """
-from atelier.lieu.diagnostic import (ADRESSES_ROBOT, BATTERIE_ATTENTION, BATTERIE_PROBLEME, ECART_HORLOGE_MAX_S,
+from atelier.lieu.diagnostic import (ADRESSES_ROBOT, AGE_CAMERA_TETE_MAX_S, BATTERIE_ATTENTION, BATTERIE_PROBLEME,
+                                     CONSEIL_CAMERA_TETE, ECART_HORLOGE_MAX_S, IPS_CAMERA_TETE_MIN,
                                      PLACE_JETSON_MIN_GO, PROFIL_RESEAU, SERVICES_CARTOGRAPHIE, STATUT_ACTIF,
                                      SUJETS_SLAM, VERIFICATIONS, VERIFICATIONS_REPETITION, accord_services,
                                      majuscule, noms_services, services_arretes, verification)
-from atelier.lieu.pilotage import DANSE_PREFIXE, MODES_COURSE, MODES_MARCHE, nom_mode
+from atelier.lieu.pilotage import DANSE_PREFIXE, MODES_COURSE, MODES_MARCHE, MODES_NAVIGATION_DEFAUT, nom_mode
 
 from .sondes import COTES_SUJETS, SUJETS_PAR_MODE
 
@@ -395,9 +396,20 @@ class Juge:
             detail = {500: f"{qui} démarre la marche."}.get(fsm, f"{qui} est en mode marche, prêt à se déplacer.")
             self.ajouter("mode", "ok", detail, technique=technique, fait=f, donnees=donnees)
         elif fsm in MODES_COURSE:
-            self.ajouter("mode", "attention", f"{qui} est en mode course.",
-                         conseil="Passez en marche normale à la télécommande : la navigation ne marche pas en course.",
-                         technique=technique, fait=f, donnees=donnees)
+            # Vague 7 (section 14.6) : la course est acceptée pour naviguer, sauf si le lieu la refuse (modes_marche
+            # du pont sans 802, ou pont « pas_en_marche » dans ce mode)
+            modes = f.get("modes_marche")
+            refusee = fsm not in modes if isinstance(modes, list) else (
+                f.get("etat_pont") == "pas_en_marche" or fsm not in MODES_NAVIGATION_DEFAUT)
+            technique += f", modes acceptés {modes}" if isinstance(modes, list) else ""
+            if refusee:
+                self.ajouter("mode", "attention", f"{qui} est en mode course, que ce lieu refuse pour naviguer.",
+                             conseil=("Passez en marche normale à la télécommande, ou acceptez la course (Naviguer › "
+                                      "⚙ Avancé › Réglages du robot), puis relancez la navigation."),
+                             technique=technique, fait=f, donnees=donnees)
+            else:
+                self.ajouter("mode", "ok", f"{qui} est en mode course : il peut naviguer (les danses se font en marche "
+                             "normale).", technique=technique, fait=f, donnees=donnees)
         elif DANSE_PREFIXE < fsm < DANSE_PREFIXE + 1000:
             self.ajouter("mode", "attention", f"{qui} est en train de danser.",
                          conseil="Attendez la fin de la danse, puis vérifiez à nouveau.", technique=technique, fait=f,
@@ -610,6 +622,68 @@ class Juge:
         else:
             self.ajouter("camera", "ok", "La caméra See3CAM est branchée sur le Jetson.", technique=technique, fait=s)
 
+    def camera_tete(self, ssh_fait):
+        """Vague 7 (section 14.5) : la caméra de la tête, qui sert au recalage sur les mires. Réel : toujours ;
+        répétition : seulement si le lieu a une mire (la caméra de Gazebo), sinon ignorée ; lieu inconnu : si elle a
+        déjà donné signe de vie (état, image ou publieur)."""
+        f = self.fait("camera_tete")
+        if f.get("sans_ros"):
+            if self.mode == "repetition" and self.faits.get("_mires") is False:
+                self.ignorer("camera_tete", "le lieu n'a pas de mire")
+            else:
+                self.sans_ros("camera_tete", f)
+            return
+        etat = f.get("etat") if isinstance(f.get("etat"), dict) else None
+        images = f.get("images") if isinstance(f.get("images"), dict) else {}
+        if self.mode == "repetition":
+            mires = self.faits.get("_mires")
+            signe_de_vie = bool(etat) or bool(images.get("recue")) or (f.get("publieurs") or 0) > 0
+            if mires is False or (mires is None and not signe_de_vie):
+                self.ignorer("camera_tete", "le lieu n'a pas de mire")
+                return
+        frais = etat is not None and (etat.get("age_recu_s") or 0) <= AGE_CAMERA_TETE_MAX_S
+        ips = float(images.get("ips") or 0.0)
+        age_image = images.get("age_s")
+        images_ok = bool(images.get("recue")) and ips >= IPS_CAMERA_TETE_MIN and (
+            age_image is None or age_image <= AGE_CAMERA_TETE_MAX_S)
+        morceaux = []
+        if etat is not None:
+            morceaux.append(f"/camera_tete/etat il y a {etat.get('age_recu_s')} s : source {etat.get('source')}, "
+                            f"{etat.get('largeur')}×{etat.get('hauteur')}, {etat.get('ips_mesuree')} images lues/s, "
+                            f"{etat.get('peripherique')}"
+                            + (f", erreur : {etat['erreur']}" if etat.get("erreur") else ""))
+        if images.get("recue"):
+            morceaux.append(f"/camera_tete/image/compressed : {ips:g} images/s reçues, la dernière il y a "
+                            f"{age_image} s ({images.get('largeur')}×{images.get('hauteur')})")
+        else:
+            morceaux.append(f"/camera_tete/image/compressed : aucune image reçue ({f.get('publieurs') or 0} publieur)")
+        technique = " ; ".join(morceaux)
+        donnees = {"ips": round(ips, 1), "source": etat.get("source") if etat else None}
+        if (frais and etat.get("ouverte")) or images_ok:
+            vitesse = f" ({nombre(ips)} images par seconde)" if images_ok else ""
+            self.ajouter("camera_tete", "ok", f"La caméra de la tête envoie ses images{vitesse}.", technique=technique,
+                         fait=f, donnees=donnees)
+            return
+        if frais:
+            detail = "La caméra de la tête ne donne pas d'image."
+        else:
+            detail = "La caméra de la tête n'envoie pas d'image."
+        conseil = CONSEIL_CAMERA_TETE
+        if self.mode == "repetition":
+            conseil = ("Relancez la répétition (Naviguer › Lancer) : la caméra de la tête de la simulation démarre "
+                       "avec elle quand le lieu a une mire.")
+        elif self.cable_absent():
+            conseil = CABLE
+        elif ssh_fait:
+            champs = self.fait("ssh").get("champs") or {}
+            if champs.get("fin") == "oui" and not champs.get("realsense"):
+                detail = "Le Jetson ne voit pas la caméra de la tête."
+                conseil = "Redémarrez le robot (la caméra est dans sa tête), puis relancez la navigation."
+            elif champs.get("conteneur") not in ("running", None):
+                conseil = ("Lancez la navigation : la caméra de la tête démarre avec elle ; sinon g1-camera-tete "
+                           "demarrer.")
+        self.ajouter("camera_tete", "attention", detail, conseil=conseil, technique=technique, fait=f, donnees=donnees)
+
     # ------------------------------------------------------------ tout
 
     def juger(self):
@@ -627,8 +701,10 @@ class Juge:
         self.batterie()
         if self.mode == "reel":
             ssh_fait = self.jetson()
+            self.camera_tete(ssh_fait)
             self.camera(ssh_fait)
         else:
+            self.camera_tete(False)
             for ident in VERIFICATIONS:
                 if ident not in VERIFICATIONS_REPETITION:
                     self.ignorer(ident, "sans objet en répétition")

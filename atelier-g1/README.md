@@ -32,6 +32,9 @@ Toutes les commandes s'utilisent dans un terminal ouvert après l'installation (
 | `g1-seance` | La boîte noire des séances avec le robot : liste, rapport, `.zip` à donner à Claude (section « La boîte noire ») | non |
 | `g1-voix` | La voix du robot : ses phrases dites par son haut-parleur (Piper sur le PC), par la borne ou par la synthèse d'Unitree (section « La démo d'accueil ») | non (oui pour le haut-parleur du robot) |
 | `g1-accueil` | Le nœud de la démo d'accueil, lancé d'habitude par Équipe › Démo › Lancer la démo (section « La démo d'accueil ») | non |
+| `g1-mire` | Les mires ArUco : `imprimer --lieu L` (le PDF des mires des points), `mires --lieu L` (leur liste) ; `voir`, `aller`, `suivre` avec la mire « origine » (section « Les mires ArUco des points et le recalage ») | non pour imprimer (oui pour voir, aller, suivre) |
+| `g1-camera-tete` | La caméra de la tête (RealSense du Jetson) sans la navigation : `demarrer`, `voir`, `etat`, `arreter` (section « La caméra de la tête ») | oui |
+| `g1-recalage` | Le recalage du robot sur les mires des points, lancé d'habitude par l'Atelier avec la navigation (section « Les mires ArUco des points et le recalage ») | non (répétition) |
 
 Le calendrier jour par jour, avec toutes les commandes de chaque étape, est sur la page du
 projet : https://claude.ai/artifact/3sjPDb9CYcwJGrTZ8vgxNP
@@ -63,7 +66,9 @@ cartes, **Simulation** (dessiner un lieu et essayer le guide sur l'ordinateur, s
 sans robot** joue tout contre un faux G1 dans Gazebo). Choisissez un lieu (ou « Nouveau lieu »),
 puis **Ouvrir**. En Robot réel, l'accueil vérifie aussi le câble, le robot et la télécommande.
 
-L'espace de travail ne défile jamais (habillage d'Unitree Explore, thème sombre ou clair ◐) :
+L'espace de travail ne défile jamais. Il a l'allure d'un logiciel de bureau (SolidWorks, CATIA, MATLAB), aux
+couleurs de la charte de l'équipe Sinan : thème clair, ou sombre avec ◐ ; la barre de titre est bleu nuit, et
+un liseré orange la surmonte quand on travaille avec le vrai robot (règles : `atelier/web/DESIGN.md`) :
 
 - la **barre d'outils** : ⌂ (retour à l'accueil), lieu et étage, mode, Annuler / Rétablir,
   **Enregistrer**, et le gros bouton **ARRÊT** : il arrête le guide, la téléopération et le
@@ -104,7 +109,9 @@ dialogues, caméra). Depuis la vague 5 (section 12) : cette interface, la carte 
 la vitesse minimale du pont et la caméra de poitrine. Depuis la vague 6 (section 13) : **Vérifier le
 robot** (le diagnostic en un clic), la **boîte noire** de chaque séance avec le robot (badge
 « ● Enregistrement » et rapport de séance) et la **démo d'accueil** (borne visiteur sur une tablette,
-voix du robot). Chacun a sa section ci-dessous.
+voix du robot). Depuis la vague 7 (section 14) : les **mires ArUco** des points (posées au sol ou au mur à
+côté d'un point, PDF à imprimer), le **recalage** du robot sur ces mires à chaque arrivée, la **caméra de la
+tête** lancée avec la navigation et le **mode course** pour naviguer. Chacun a sa section ci-dessous.
 
 ### Les mêmes étapes en ligne de commande
 
@@ -381,7 +388,8 @@ Jetson (`G1_PILOTAGE=1`, défaut de `g1-jetson demarrer`), joint par le Wi-Fi ou
 La caméra de la tête passe par le service `videohub` du robot (une image JPEG à chaque demande,
 5 par seconde au plus, partagée entre les pages) : le nœud pilotage la demande seulement quand une
 page la regarde, et l'Atelier la relaie (`GET /api/pilotage/camera`). Le flux H264 de
-`/frontvideostream` n'est jamais lu. **À vérifier sur le robot** (`docs/seance-robot.md`, 6.12).
+`/frontvideostream` n'est jamais lu. Le 19/11, `videohub` ne répondait pas sur ce robot : la caméra
+de la tête se lit maintenant par la RealSense du Jetson (section « La caméra de la tête »).
 
 ### L'équipe : personnalités, dialogues, caméra
 
@@ -471,11 +479,84 @@ g1-voix --mesurer                         # temps de synthèse de Piper sur ce P
 g1-accueil --lieu demo                    # la démo sans l'Atelier (le guide doit tourner)
 ```
 
+### Les mires ArUco des points et le recalage
+
+Pour que le robot reste juste au fil des visites (vague 7, sections 14.2 à 14.4 du plan), chaque point
+(une salle, l'accueil) peut avoir sa **mire** : une feuille A4 avec un grand marqueur ArUco, posée **au
+sol** (le mieux : la caméra de la tête regarde vers le bas) ou **collée au mur** assez bas (30 à 50 cm),
+**à côté du point** et non dessus. À chaque arrivée, le robot la regarde avec la caméra de sa tête,
+**corrige sa position sur la carte** (il relance le repérage depuis la position donnée par la mire), puis
+se place précisément à petits pas : c'est le **recalage** (« homing »).
+
+1. **Placer › choisir un point › bloc « Mire ArUco » › Ajouter une mire** : un numéro libre (13 à 18 sont
+   réservés à la mire « origine » de `g1-mire`), au sol, 0,8 m devant le point dans le sens de sa flèche.
+   On la déplace et on la tourne dans la carte 3D ou le Plan 2D (commande **Mire ArUco** du ruban), ou en
+   chiffres dans le panneau : montage (sol ou mur, hauteur du centre au mur), x, y, orientation, côté.
+2. **Où s'arrête le robot ?** « Le point garde sa place » (la mire sert seulement de repère), ou « Le
+   robot s'arrête par rapport à la mire » : à telle distance, face à elle ou dos à elle ; **0 m au sol :
+   le robot se pose sur la mire** (la navigation l'amène à 0,8 m pour la voir, puis il finit les derniers
+   centimètres à l'aveugle avec son odométrie). Au mur, 0,6 m au moins (jamais dans le mur). Le point lié
+   suit sa mire ; ces réglages laissent des choix si la patrouille pose problème.
+3. **Imprimer les mires** (Placer, ou « Imprimer sa mire » dans le panneau d'un point) : un PDF, une page
+   A4 par mire, **à imprimer à 100 %** (jamais « ajuster à la page »). Mesurez le carré noir (150 mm) et le
+   trait de 10 cm ; si le carré mesure autre chose, notez la mesure dans le champ « Côté » du point. Posez
+   la feuille comme dit la page (au sol : la flèche dans le sens du robot arrêté, scotchée des quatre côtés ;
+   au mur : bien droite, le centre à la hauteur écrite).
+4. **Vérifier le lieu** signale une mire sous un meuble, tournée vers le mur, ou que la caméra de la tête ne
+   verrait pas depuis le point.
+
+Le **recalage** tourne sur le PC (OpenCV), lancé par l'Atelier avec la navigation quand l'étage a au moins
+une mire (en simulation, en répétition et avec le robot) : le PC reste donc relié au robot pendant la démo.
+Il part tout seul à chaque arrivée et au retour à l'accueil (réglage « Recalage » des **Réglages du robot**),
+ou à la demande : **Recaler maintenant** (Simuler et Naviguer, et dans le panneau du point). La barre d'état
+dit « Recalé à 4 cm (Salle B204) » ou le problème ; un clic ouvre la fenêtre du recalage (dernier recalage,
+« Recaler maintenant », « Annuler »). Le retour automatique attend la fin du recalage.
+
+**Sécurité** : le recalage ne bouge le robot qu'à l'arrivée, robot arrêté, à petits pas, un axe à la fois,
+1,5 m au plus en tout, jamais à moins de 45 cm d'une mire murale ni à l'aveugle vers un mur. Ses pas passent
+par la surveillance des obstacles de la navigation : un obstacle tout près les arrête. Mire pas vue, caméra
+mal réglée ou écart énorme avec la carte (plus de 0,9 m ou 25°) : **rien ne bouge** et **la visite continue
+sans recalage** (la mire est un plus, jamais une condition) ; l'Atelier le dit en orange, pas en rouge. Un
+ARRÊT, « Bloquer » ou le robot assis l'annulent tout de suite, et **rien ne repart seul**. « Annuler » dans
+la fenêtre du recalage n'est pas un ARRÊT : le robot ne se replace plus, la visite continue. La touche Échap
+pendant un recalage fait l'ARRÊT.
+
+```bash
+g1-mire imprimer --lieu demo                    # le PDF de toutes les mires du lieu (~/mires_demo.pdf)
+g1-mire imprimer --lieu demo --salle b204       # une seule page
+g1-mire mires --lieu demo                       # la liste : numéro, point, montage, arrêt, vue depuis le point
+g1-recalage --lieu demo                         # le nœud seul (d'habitude lancé par l'Atelier)
+```
+
+### Le mode course
+
+Depuis la vague 7 (section 14.6 du plan), le robot **navigue aussi en mode course** (802, « running ») :
+plus fluide, moins bruyant, à une allure correcte. On le met en course **à la télécommande** : aucun
+logiciel ne change le mode du robot. Le pont accepte la marche (500, 501, 801) et la course (802) ; assis,
+amorti ou pas démarré restent refusés. La pastille du robot, en haut, dit « Robot prêt, marche » ou « Robot
+prêt, course » (« En course » pendant un trajet) ; Naviguer l'écrit en entier (« en marche normale », « en
+mode course »). Les **danses et les chorégraphies** se font en marche normale : en course, elles sont
+refusées avec un message qui dit quoi faire (le joystick reste permis).
+
+**Réglages du robot** (Simuler ou Naviguer › ⚙ Avancé) : « Naviguer aussi en mode course », la position de la
+caméra de la tête (hauteur, inclinaison, avance, champ, avec une petite aide pour les mesurer) et le recalage
+(automatique, tolérance, écart maximal). Ils sont écrits dans `lieu.yaml` et comptent au prochain lancement de
+la navigation. En ligne de commande : `g1-guide navigation … --course oui|non|auto`.
+
+Les seuils de marche en course sont encore inconnus (le 27/10, à 0,1 m/s en course : aucun pas) : on garde
+ceux du pont et on les mesure à la séance 3, au portique, pont en consignes brutes (étape M de
+`docs/tutoriel-seance-3.md`, qui donne aussi les mesures de côté et en rotation) :
+
+```bash
+python3 -m g1_bridge.mesure seuil --axe vx --de 0.1 --a 0.3 --pas 0.05 --mode course --enregistrer ~/robot-g1-donnees/mesures/course.jsonl
+```
+
 ### Les fichiers d'un lieu
 
 ```
 lieux/<id>/
-├── lieu.yaml                          nom, étages, accueil
+├── lieu.yaml                          nom, étages, accueil ; sections facultatives robot (course, caméra de la
+│                                      tête) et recalage (vague 7, « Réglages du robot »)
 ├── mondes/<etage>.monde.yaml          monde dessiné : murs, objets, piétons, départ du robot
 ├── mondes/<etage>.sdf                 monde Gazebo (généré)
 ├── cartes/<etage>.pgm + .yaml         carte de navigation (générée, ou issue du scan)
@@ -485,7 +566,8 @@ lieux/<id>/
 ├── cartes/<etage>_unitree.pcd, _unitree.nuage.bin + .json   carte d'Unitree (g1-scan carte-unitree)
 ├── mondes/<etage>_carte.stl           carte d'un étage scanné, extrudée en un maillage (monde de simulation)
 ├── salles.yaml                        salles : nom, alias, position devant la porte, phrase d'arrivée ;
-│                                      la salle qui porte l'étiquette « principal » est le point principal
+│                                      la salle qui porte l'étiquette « principal » est le point principal ;
+│                                      champ facultatif mire (vague 7) : numéro, côté, sol ou mur, pose, arrêt
 ├── itineraires.yaml                   nœuds et couloirs du guide
 ├── zones.yaml                         zones interdites et lentes
 ├── personnalites.yaml, dialogues.yaml, camera.yaml   pour l'équipe (vague 4, facultatifs)
@@ -499,26 +581,29 @@ Les formats exacts sont dans `atelier/lieu/schemas/` et dans la section 4 du pla
 ### Tester
 
 ```bash
-cd ~/robot-g1 && .venv-projet/bin/python -m pytest atelier/tests -q --ignore=atelier/tests/test_robot_reperage_ros.py   # bibliothèques, scan, serveur, interface, vague 6 : 20 min environ
+cd ~/robot-g1 && .venv-projet/bin/python -m pytest atelier/tests -q --ignore=atelier/tests/test_robot_reperage_ros.py   # bibliothèques, scan, serveur, interface, vagues 6 et 7 : 25 min environ
 cd ~/robot-g1 && ROS_LOCALHOST_ONLY=0 .venv-projet/bin/python -m pytest atelier/tests/test_robot_reperage_ros.py -q   # ce fichier à part (ses programmes l'imposent)
 cd ~/robot-g1 && .venv-projet/bin/python -m pytest docker/tests -q    # conteneur du Jetson : 1 min
 cd ~/robot-g1/ws && colcon test --executor sequential --packages-select g1_sim g1_nav g1_bridge g1_jumeau g1_pilotage g1_equipe g1_accueil && colcon test-result --all   # paquets ROS 2
-~/robot-g1/tests_e2e/tout.sh            # les 42 critères de recette, sans fenêtre : « N / 42 »
+~/robot-g1/tests_e2e/tout.sh            # les 48 critères de recette, sans fenêtre : « N / 48 »
 ~/robot-g1/tests_e2e/tout.sh 1 2 3 4    # seulement certains (11 à 15 : le scan ; 16 à 20 : le vrai robot en répétition ;
                                         # 21 à 30 : point principal, passants, guide, pilotage, équipe ;
                                         # 31 à 36 : coque, carte 3D, scan corrigé, pont, caméra, ARRÊT ;
-                                        # 37 à 42 : diagnostic, boîte noire, borne, voix, démo, sécurité de la démo)
+                                        # 37 à 42 : diagnostic, boîte noire, borne, voix, démo, sécurité de la démo ;
+                                        # 43 à 48 : mires et PDF, mires dans l'interface, recalage, sécurité du
+                                        # recalage, mode course, caméra de la tête)
 ```
 
 Tous les tests tournent sans robot et sans écran, sur des copies de `lieux/demo` dans des
 dossiers temporaires. Journaux : `~/robot-g1/journaux/`. La carte 3D a besoin de WebGL : Firefox
-sans fenêtre n'en a qu'avec l'affichage de la session graphique (`DISPLAY=:1`, aucune fenêtre ne
-s'ouvre) ; lancez donc les tests depuis un terminal de la session (sinon, le critère 32 répond « en
-attente » et quelques tests de la carte 3D sont sautés).
+sans fenêtre n'en a qu'avec l'affichage de la session graphique (la variable `DISPLAY`, déjà réglée
+dans un terminal de la session : `:1` d'habitude, `:0` quand la session est en Wayland ; aucune fenêtre
+ne s'ouvre) ; lancez donc les tests depuis un terminal de la session (sinon, les critères 32 et 44
+répondent « en attente » et quelques tests de la carte 3D sont sautés). `tout.sh` dure 3 h environ.
 
 Après une modification de `ws/src` (nouveau fichier, lancement, réglage), recompilez, puis
 refaites l'image du Jetson (elle contient `g1_nav`, `g1_bridge`, `g1_pilotage`, `g1_equipe` et
-`atelier/lieu`, `atelier/equipe`) :
+`atelier/lieu`, `atelier/equipe` ; le recalage, lui, tourne sur le PC) :
 
 ```bash
 cd ~/robot-g1/ws && colcon build --symlink-install
@@ -609,6 +694,9 @@ navigation sont ceux de l'Atelier G1 (section ci-dessus : `g1-monde simuler`,
 4. Câble branché, `source ~/robot-g1/setup/robot.sh`, `g1-atelier`, puis **Vérifier le robot**
    (ci-dessous) : tout doit être OK avant de lancer quoi que ce soit.
 
+Le pas-à-pas de la prochaine séance (la veille, le matin, chaque étape avec ses commandes) :
+`docs/tutoriel-seance-3.md`, et sa feuille de résultats `docs/releves/seance-3.md`.
+
 ### Vérifier le robot (diagnostic en un clic)
 
 Sur l'accueil de l'Atelier (carte **Robot réel**), dans la barre d'outils et dans **Naviguer**, le bouton
@@ -616,7 +704,8 @@ Sur l'accueil de l'Atelier (carte **Robot réel**), dans la barre d'outils et da
 Problème ou Inconnu, avec la phrase qui dit quoi faire : le câble, l'adresse du PC, la connexion
 `robot-g1`, les réglages ROS, le PC1, le Jetson et le LiDAR, les sujets du robot, les **services de
 cartographie** (`lidar_driver` et `unitree_slam`, arrêtés à la séance 1), le mode du robot, la
-batterie, et le Jetson (clé SSH, Docker, version de l'image, place, horloge, caméra). Les actions
+batterie, et le Jetson (clé SSH, Docker, version de l'image, place, horloge, caméra), et depuis la vague 7
+la caméra de la tête. Les actions
 proposées ne partent qu'après une confirmation dans la page : **Démarrer les services de
 cartographie** (seulement ces deux-là, jamais un arrêt), **Rétablir la connexion du câble**, et **La
 rétablir seule à chaque branchement**. Le diagnostic ne fait jamais bouger le robot.
@@ -651,6 +740,27 @@ g1-seance liste                           # les séances, la plus récente d'abo
 g1-seance exporter derniere               # un .zip de la dernière séance, à donner à Claude
 g1-seance rapport derniere                # refaire son rapport
 ```
+
+### La caméra de la tête
+
+La caméra de la tête du G1 est une RealSense D435i branchée sur le Jetson (le service `videohub` d'Unitree
+ne répond pas sur ce robot). Depuis la vague 7 (section 14.5 du plan), **`g1-jetson demarrer`** (Naviguer ›
+Lancer, ou `--veille`) la trouve tout seul et lance sa capture dans le conteneur de la navigation :
+`/camera_tete/image/compressed`, 640 × 480 à 10 images par seconde, à côté de la caméra de poitrine. Sans
+RealSense, la navigation démarre quand même (un message le dit). Elle sert au recalage sur les mires ;
+**Vérifier le robot** la contrôle (ligne « Caméra de la tête ») et `g1-jetson verifier` aussi. Dans Gazebo,
+une caméra de tête pareille (même place, même champ) et les mires du lieu sont ajoutées quand l'étage a une
+mire. Sa position réelle (hauteur au mètre ruban, inclinaison avec une mire posée à 1 m) se règle dans
+**Réglages du robot**.
+
+```bash
+g1-camera-tete demarrer      # la capture seule, sans la navigation (rien ne démarre en double)
+g1-camera-tete voir          # l'image sur le PC
+g1-camera-tete etat          # quelle capture tourne, et à quelle fréquence arrive l'image
+g1-camera-tete arreter       # arrête la capture seule (pas celle de la navigation)
+```
+
+Dans le navigateur : http://localhost:8000/api/camera/flux?source=tete (l'image de la caméra de la tête).
 
 ### La télécommande officielle
 
@@ -701,8 +811,9 @@ du premier essai, robot sur le portique.
 ### Le guide sur le vrai robot : navigation de niveau 2
 
 Le guide de l'Atelier conduit le vrai G1 avec Nav2. Trois pièces font le lien avec le robot (et,
-depuis la vague 4, le nœud pilotage de Réel › Piloter, et depuis la vague 5 la caméra de poitrine,
-dans le même conteneur) :
+depuis la vague 4, le nœud pilotage de Réel › Piloter, depuis la vague 5 la caméra de poitrine et
+depuis la vague 7 la caméra de la tête, dans le même conteneur ; le recalage sur les mires tourne sur
+le PC) :
 
 - **le conteneur `g1-jetson`**, sur le Jetson du robot : ROS 2 Humble, Nav2, le guide, le relais
   de position et le pont ;
@@ -714,12 +825,19 @@ dans le même conteneur) :
   Unitree en repères pour Nav2.
 
 **État** : tout est prêt et répété sans robot, contre un faux G1 dans Gazebo (critères 16 à 20, 34
-et 36 de `tests_e2e/tout.sh`). La séance n° 1 avec le robot (27/10) a validé le scan et l'ordre de
+et 36 de `tests_e2e/tout.sh` ; 45 à 48 pour le recalage, sa sécurité, le mode course et la caméra de
+la tête). La séance n° 1 avec le robot (27/10) a validé le scan et l'ordre de
 marche 7105 du pont ; elle a montré que le G1 ne fait **aucun pas à 0,1 m/s** (il marche à 0,2) et
 que le mode lu par 7001 vaut 0, 3, 501 ou 802 : le pont en tient compte depuis la vague 5 (voir
-« Les sécurités »). Le conteneur, le repérage et le premier trajet restent à essayer sur le vrai
-robot : suivez **`docs/tutoriel-seance-2.md`** (brouillon de la séance n° 2, avec sa feuille
-`docs/releves/seance-2.md`) ; le déroulé de référence est `docs/seance-robot.md`.
+« Les sécurités »). La séance n° 2 (10/11, 30 minutes) a mesuré les seuils en marche normale
+(0,12 m/s en avant et de côté, 0,15 à 0,20 rad/s en rotation) et mis l'image du conteneur sur le
+Jetson ; le 19/11, la caméra de la tête a vu une mire. Le conteneur, le repérage, le premier trajet,
+le recalage sur les mires et le mode course restent à essayer sur le vrai robot : suivez
+**`docs/tutoriel-seance-3.md`** (séance n° 3, la dernière avant la démo du 18/12), avec sa feuille
+de résultats `docs/releves/seance-3.md`. Les deux existent aussi en Word, à imprimer :
+`docs/word/Seance3_A_faire.docx` et `docs/word/Seance3_A_remplir.docx` (`docs/word/LISEZMOI.md`).
+`docs/tutoriel-seance-2.md` (la séance n° 2) et `docs/seance-robot.md` (le déroulé d'origine) sont
+gardés comme référence.
 
 #### 1. Installer le conteneur sur le Jetson
 
@@ -777,9 +895,11 @@ Sans l'Atelier : `g1-jetson demarrer --lieu L --etage E [--vitesse-max 0.2]`, `g
   consigne minuscule (moins de 0,05 m/s et 0,1 rad/s) donne un arrêt. Nav2 ne recule jamais avec le
   vrai robot. Seuils à mesurer à la séance n° 2 (`python3 -m g1_bridge.mesure`, voir
   `ws/src/g1_bridge/LISEZMOI.md`).
-- **Le mode du robot** (vague 5) : le pont le lit une fois par seconde (7001). Assis, pas démarré ou
-  en mode course, il n'envoie plus d'ordre de marche (`pas_en_marche`, avec un message qui dit quoi
-  faire à la télécommande) ; revenu en marche (501), il attend une nouvelle consigne.
+- **Le mode du robot** (vague 5) : le pont le lit une fois par seconde (7001). Assis, amorti ou pas
+  démarré, il n'envoie plus d'ordre de marche (`pas_en_marche`, avec un message qui dit quoi faire à
+  la télécommande) ; revenu en marche, il attend une nouvelle consigne. Depuis la vague 7, la marche
+  normale (501) **et la course** (802) sont acceptées pour naviguer (section « Le mode course » ; un
+  lieu peut refuser la course dans les Réglages du robot).
 - **Chaque ordre ne vaut que 0,5 s** : si le pont, le conteneur ou le Jetson s'arrête, le robot
   s'arrête seul. Le pont envoie aussi un arrêt 0,3 s après la dernière consigne de Nav2, et un
   arrêt quand il quitte.
@@ -827,6 +947,7 @@ Puis « Repérer le robot » et « Y aller » dans l'Atelier. Le conteneur se r�
 | `selected interface "lo" is not multicast-capable` | normal, sans conséquence |
 | « Aucune manette détectée » | brancher la manette en USB avant de lancer ; vérifier avec `ls /dev/input/js*` |
 | Simulation saccadée | lancer avec la carte NVIDIA : `__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia g1-sim` |
+| `nvidia-smi` : « couldn't communicate with the NVIDIA driver » après une mise à jour d'Ubuntu | le pilote NVIDIA n'a pas suivi le nouveau noyau (vu le 13/12/2026). Tout marche quand même avec la carte Intel (YOLO passe sur le processeur, plus lent). Pour le remettre : `sudo apt update && sudo apt install linux-modules-nvidia-580-open-generic-hwe-22.04`, puis `sudo reboot` |
 
 ## Contenu du dossier
 
@@ -840,7 +961,8 @@ robot-g1/
 ├── lieux/          paquets de lieu (demo : le lycée d'exemple)
 ├── tests_e2e/      critères de recette de l'Atelier (tout.sh)
 ├── docker/         conteneur de la navigation pour le Jetson du robot (g1-jetson)
-├── docs/           plan de l'Atelier, journal, séance robot, installation du Jetson, relevés
+├── docs/           plan de l'Atelier, journal, tutoriels des séances robot (tutoriel-seance-3.md : la prochaine),
+│                   installation du Jetson, relevés (feuilles de résultats), word/ (fiches et documents Word)
 ├── setup/          installation et environnement (env.sh, robot.sh)
 ├── third_party/    dépôts Unitree, versions dans VERSIONS.txt
 ├── ws/            espace de travail ROS 2 : pilote LiDAR, FAST-LIO2, g1_sim, g1_nav, g1_bridge (pont), g1_jumeau (faux G1),

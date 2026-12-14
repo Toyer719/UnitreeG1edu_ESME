@@ -3,8 +3,9 @@
 Conteneur ROS 2 Humble du Jetson du G1 (section 10.2 du plan) : Nav2, guide, relais
 `odom_vers_tf` et pont `pont_g1` ; vague 4 (section 11.5) : le nœud `pilotage` de Réel › Piloter
 (`G1_PILOTAGE=1`, défaut avec le robot) ; vague 5 (section 12.7) : la caméra de
-poitrine See3CAM (nœud `camera_usb`, seulement si elle est branchée). Guide pas à pas pour le
-jour du robot : `docs/jetson.md`.
+poitrine See3CAM (nœud `camera_usb`, seulement si elle est branchée) ; vague 7 (section 14.5) : la
+caméra de la tête (RealSense du Jetson, le même nœud sous le nom `camera_tete`). Guide pas à pas pour
+le jour du robot : `docs/jetson.md`.
 
 | Fichier | Rôle |
 |---|---|
@@ -18,7 +19,7 @@ jour du robot : `docs/jetson.md`.
 | `tests/` | `test_reseau.py` (fausses sorties de `ip -o -4 addr`), `test_jetson.py` (commandes produites, refus, à blanc, faux docker/ssh), `test_image.py` (l'image amd64 en `--network none`, sautés sans elle) |
 
 ```bash
-.venv-projet/bin/python -m pytest docker/tests -q     # 71 tests, 30 s (l'image amd64 doit exister)
+.venv-projet/bin/python -m pytest docker/tests -q     # 79 tests, 50 s (l'image amd64 doit exister)
 G1_TEST_CAMERA=/dev/v4l/by-id/usb-e-con_Systems_See3CAM_11CUG_1A15C950-video-index0 \
   .venv-projet/bin/python -m pytest docker/tests/test_image.py -k camera    # la vraie See3CAM dans le conteneur
 tests_e2e/tout.sh 16                                  # critère 16 : 15 s si l'image est à jour
@@ -148,3 +149,48 @@ arrêt.
   « caméra /dev/g1_camera » au démarrage, 10 images par seconde de 640 × 360 lues sur l'hôte et
   servies par l'Atelier, `g1-jetson etat` la montre, arrêt propre ; et `docker/tests` avec
   `G1_TEST_CAMERA=… G1_TEST_CAMERA_IPS=8` (la webcam fait 10 images par seconde en 1280 × 720).
+
+## La caméra de la tête (vague 7)
+
+La RealSense D435i de la tête du robot, branchée sur le Jetson (essayée le 19/11 avec `g1-camera-tete`), sert
+au recalage sur les mires ArUco (section 14.4) : elle démarre maintenant **avec** la navigation.
+
+- **Lancement** (`jetson.py`) : `choisir_camera_tete` cherche la RealSense comme `g1-camera-tete` : un
+  `/dev/videoN` dont le nom (`/sys/class/video4linux/videoN/name`) contient « RealSense » et qui donne du YUYV
+  (ioctl `VIDIOC_ENUM_FMT`, sans outil). La recherche est un seul petit script Python (`SCRIPT_REALSENSE`, ASCII),
+  lancé tel quel sur le PC (`--local`) ou par `ssh` sur le Jetson (avec, en plus, l'état du conteneur de la capture
+  seule `g1-camera-tete`). Trouvée : `--device <nœud couleur>:/dev/g1_camera_tete --group-add <groupe>` après
+  `--memory 4g` (un même groupe n'est ajouté qu'une fois : la See3CAM et la RealSense sont toutes deux dans
+  `video`) et `-e G1_CAMERA_TETE=/dev/g1_camera_tete`. Absente, ou sans nœud YUYV : rien de tout cela, un
+  message, jamais d'échec. `G1_CAMERA_TETE=0` : pas de caméra de la tête ; `G1_CAMERA_TETE=/dev/videoN` :
+  ce nœud. Sur le robot, si la capture seule de `g1-camera-tete` tourne, elle est arrêtée avant le
+  `docker run` (elle tiendrait la caméra). À blanc sur le robot, la RealSense n'est pas cherchée (la commande
+  est montrée). Essais sans caméra : `G1_CAMERA_TETE_SOURCE=mire` (image de test) ou `fichier` (avec
+  `G1_CAMERA_TETE_FICHIER`, monté en lecture seule en `/camera_tete_essai` ; `--local` seulement). Les tests
+  remplacent `/sys/class/video4linux` par `G1_SYSFS_VIDEO` (fichiers `videoN/name`, `videoN/formats` à la
+  place de l'ioctl, et `videoN/gid`).
+- **Dans le conteneur** (`demarrer.sh`) : avec `G1_CAMERA_TETE` (ou une source d'essai), en navigation comme
+  en veille (jamais en `commande`), lance l'exécutable `camera_usb` sous le nom `camera_tete` :
+  `-r __node:=camera_tete`, sujets renommés en `/camera_tete/image/compressed` et `/camera_tete/etat`,
+  `-p peripherique:=/dev/g1_camera_tete -p largeur:=640 -p hauteur:=480 -p ips:=30 -p largeur_publiee:=640
+  -p frequence_hz:=10` ; le frame_id suit le nom du nœud (`camera_tete`). La See3CAM reste indépendante : les
+  deux tournent ensemble. À l'arrêt : après la caméra de poitrine (SIGINT, 3 s). La ligne de démarrage dit
+  « caméra de la tête /dev/g1_camera_tete », « … image de test », « … non » ou « … absente (… introuvable) ».
+  `G1_CAMERA_TETE_SOURCE` inconnue : refus au démarrage. `presence.py` publie `camera_tete` (le périphérique,
+  « mire », « fichier » ou null) ; `g1-jetson etat` l'affiche.
+- **`verifier`** : une ligne « caméra de la tête » : `OK` avec le nœud couleur de la RealSense ; `ATTENTION` si
+  la RealSense n'est pas vue, ou sans nœud YUYV : la navigation marche sans elle, seul le recalage sur les mires
+  est coupé ; la commande finit quand même par « Jetson prêt » et rend 0 (la mire est un plus, jamais une
+  condition : corrections après la revue de la vague 7).
+- **`G1_JETSON_IMAGE`** (`--local` seulement) : une autre image locale à lancer, par exemple une image d'essai
+  dérivée de `g1-jetson:amd64` avec les fichiers à jour (le critère 48 la prend par `E2E_IMAGE_JETSON`).
+- **`g1-camera-tete`** reste pour essayer la caméra sans la navigation : `demarrer` dit que la capture tourne
+  déjà quand le conteneur de la navigation l'a lancée (rien en double) ; `etat` montre l'une ou l'autre ;
+  `arreter` n'arrête que la capture seule ; rien ne part vers le Jetson avec `G1_SLAM_FAUX=1`.
+- **Essayé le 12/12 sur le PC** (sans reconstruire l'image complète) : une image d'essai
+  `g1-jetson-essai-camera-tete:amd64` (`g1-jetson:amd64` plus `demarrer.sh`, `presence.py` et `camera_usb.py`
+  du dépôt, quelques secondes de construction) : `g1-jetson demarrer --local --veille` avec
+  `G1_CAMERA_TETE_SOURCE=mire` → 10 images par seconde de 640 × 480 sur l'hôte, frame_id `camera_tete`,
+  `/camera_tete/etat` conforme, servies par l'Atelier, « Vérifier le robot » OK puis Attention quand le conteneur
+  s'arrête (critère 48). `docker/tests/test_image.py` monte les scripts et `camera_usb.py` du dépôt dans l'image
+  (`test_camera_tete_*`). La vraie RealSense n'a pas pu être essayée (pas de robot) : séance 3.

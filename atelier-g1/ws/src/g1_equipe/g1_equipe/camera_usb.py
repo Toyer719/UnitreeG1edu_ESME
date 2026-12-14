@@ -6,6 +6,11 @@ Nœud camera_poitrine (exécutable camera_usb) : la caméra de poitrine See3CAM 
     ros2 run g1_equipe camera_usb --ros-args -p source:=mire      (image de test, sans caméra)
     ros2 run g1_equipe camera_usb --ros-args -p source:=fichier -p fichier:=photo.jpg
 
+Vague 7 (section 14.5 du plan) : le même nœud lit aussi la caméra de la tête (RealSense du Jetson),
+lancé sous le nom camera_tete par demarrer.sh du conteneur (et par g1-camera-tete), ses sujets
+renommés en /camera_tete/image/compressed et /camera_tete/etat ; le frame_id des images suit le nom
+du nœud (camera_tete), et les messages du journal disent « caméra de la tête ».
+
 Contrat (section 12.7 du plan) : capture par v4l2-ctl (YUYV, 1280 × 720 à 30 images par seconde
 par défaut, chaque image précédée d'un en-tête, tube agrandi à 1 Mo), exposition réglée au
 démarrage (auto par défaut : la See3CAM démarre en manuel à 15,6 ms, image noire dans une pièce
@@ -23,6 +28,7 @@ Paramètres (0 ou vide : camera.yaml du lieu s'il existe, sinon le défaut) :
   largeur, hauteur, ips          capture (1280, 720, 30) ;
   frequence_hz, largeur_publiee, qualite_jpeg   publication (10, 640, 70) ;
   exposition        auto ou manuelle ; exposition_100us (156 = 15,6 ms) et gain (4) en manuel ;
+  repere            frame_id des images (défaut : le nom du nœud, camera_poitrine ou camera_tete) ;
   fichier           source fichier : YUYV brut (v4l2-ctl --stream-to), avec en-têtes
                     (--stream-to-hdr), une photo (répétée), ou une vidéo (OpenCV s'il est là),
                     relu en boucle.
@@ -55,6 +61,8 @@ from std_msgs.msg import String
 SUJET_IMAGE = '/camera_poitrine/image/compressed'
 SUJET_ETAT = '/camera_poitrine/etat'
 REPERE = 'camera_poitrine'
+# Vague 7 : le nom de la caméra dans le journal, d'après le nom du nœud (__node:=camera_tete)
+NOMS_CAMERAS = {'camera_poitrine': 'caméra de poitrine', 'camera_tete': 'caméra de la tête'}
 SOURCES = ('v4l2', 'mire', 'fichier')
 EXPOSITIONS = ('auto', 'manuelle')
 DEFAUTS = {'largeur': 1280, 'hauteur': 720, 'ips': 30, 'frequence_hz': 10.0,
@@ -114,6 +122,11 @@ def verifier_reglages(r):
                          '(YUYV brut, photo ou vidéo)')
 
 
+def nom_lisible(nom_noeud):
+    """« caméra de poitrine » ou « caméra de la tête » d'après le nom du nœud (sinon son nom)."""
+    return NOMS_CAMERAS.get(nom_noeud, f'caméra {nom_noeud}')
+
+
 def faut_relancer(maintenant, derniere, lancement, delai=SANS_IMAGE_S):
     """
     Vrai si le v4l2-ctl en cours n'a donné aucune image depuis delai secondes.
@@ -137,6 +150,8 @@ class CameraPoitrine(Node):
         def p(nom, defaut):
             return self.declare_parameter(nom, defaut, libre).value
 
+        self.repere = str(p('repere', '') or self.get_name() or REPERE)
+        self.nom_camera_lisible = nom_lisible(self.get_name())
         lieu = str(p('lieu', '') or '')
         self.camera = None
         if lieu:
@@ -194,7 +209,7 @@ class CameraPoitrine(Node):
         lp, hp = J.taille_publiee(r['largeur'], r['hauteur'], r['largeur_publiee'])
         exposition = f', exposition {r["exposition"]}' if r['source'] == 'v4l2' else ''
         self.get_logger().info(
-            f'caméra de poitrine : {quoi}, capture {r["largeur"]} × {r["hauteur"]} à '
+            f'{self.nom_camera_lisible} : {quoi}, capture {r["largeur"]} × {r["hauteur"]} à '
             f'{r["ips"]} i/s, publiée en {lp} × {hp} à {self.frequence:g} Hz (qualité '
             f'{r["qualite_jpeg"]}) sur {SUJET_IMAGE}{exposition}')
 
@@ -240,7 +255,7 @@ class CameraPoitrine(Node):
                         'ips': self.r['ips']},
             'qualite_jpeg': self.r['qualite_jpeg'], 'incompletes': self.incompletes,
             'usb_mbps': self.usb_mbps, 'nom': self.nom_camera,
-            'avertissements': list(self.avertissements)[-5:],
+            'avertissements': list(self.avertissements)[-5:], 'repere': self.repere,
             'depuis_s': round(time.monotonic() - self._debut, 1),
         }
 
@@ -273,7 +288,7 @@ class CameraPoitrine(Node):
                                         self.r['largeur_publiee'])
         msg = CompressedImage()
         msg.header.stamp = self.get_clock().now().to_msg()
-        msg.header.frame_id = REPERE
+        msg.header.frame_id = self.repere
         msg.format = 'jpeg'
         msg.data = array.array('B', jpeg)
         self.pub_image.publish(msg)

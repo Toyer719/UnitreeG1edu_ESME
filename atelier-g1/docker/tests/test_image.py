@@ -155,10 +155,10 @@ def test_presence_et_arret_propre(conteneurs):
     etat = json.loads(lecture.stdout.strip().splitlines()[-1])
     assert etat['lancement'] == 'veille' and etat['arch'] == 'x86_64' and etat['domaine'] == 61
     assert etat['image'] == 'g1-jetson:amd64' and etat['lieu'] is None and etat['depuis_s'] >= 0
-    # « camera » : depuis la vague 5 (une image construite avant ne l'a pas)
-    assert set(etat) - {'camera'} == {'version', 'image', 'arch', 'domaine', 'interfaces', 'lancement', 'lieu',
-                                      'etage', 'depuis_s'}
-    assert etat.get('camera') is None
+    # « camera » : depuis la vague 5, « camera_tete » : depuis la vague 7 (une image construite avant ne les a pas)
+    assert set(etat) - {'camera', 'camera_tete'} == {'version', 'image', 'arch', 'domaine', 'interfaces', 'lancement',
+                                                     'lieu', 'etage', 'depuis_s'}
+    assert etat.get('camera') is None and etat.get('camera_tete') is None
     debut = time.monotonic()
     subprocess.run(['docker', 'stop', nom], capture_output=True, timeout=40)
     assert time.monotonic() - debut < 10
@@ -316,3 +316,79 @@ def test_vraie_camera_dans_le_conteneur(conteneurs):
     subprocess.run(['docker', 'stop', nom], capture_output=True, timeout=40)
     texte = journal(nom)
     assert 'arrêt du nœud de la caméra' in texte and 'g1-jetson : arrêté' in texte
+
+
+# --- Vague 7 : la caméra de la tête dans le conteneur (section 14.5 du plan) ------------------------
+# Le nœud camera_usb du dépôt est monté aussi (frame_id d'après le nom du nœud : camera_tete)
+CAMERA_USB_DU_DEPOT = (f'{RACINE}/ws/src/g1_equipe/g1_equipe/camera_usb.py:'
+                       '/opt/g1/install/g1_equipe/lib/python3.10/site-packages/g1_equipe/camera_usb.py:ro')
+LIRE_CAMERA_TETE = """
+import json, sys, time, rclpy
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import CompressedImage
+from std_msgs.msg import String
+rclpy.init()
+n = rclpy.create_node('lecture_camera_tete')
+etats, images = [], []
+n.create_subscription(String, '/camera_tete/etat', lambda m: etats.append(json.loads(m.data)), 10)
+n.create_subscription(CompressedImage, '/camera_tete/image/compressed',
+                      lambda m: images.append((time.monotonic(), m.header.frame_id, len(m.data))),
+                      qos_profile_sensor_data)
+fin = time.monotonic() + 20
+while time.monotonic() < fin and not (etats and etats[-1]['ouverte'] and len(images) >= 30):
+    rclpy.spin_once(n, timeout_sec=0.05)
+hz = (len(images) - 1) / (images[-1][0] - images[0][0]) if len(images) > 1 else 0.0
+print(json.dumps({'etat': etats[-1] if etats else None, 'hz': hz,
+                  'reperes': sorted({r for _, r, _ in images}), 'images': len(images)}))
+"""
+
+
+def test_camera_tete_dans_le_conteneur_sur_la_mire(conteneurs):
+    """G1_CAMERA_TETE_SOURCE=mire (en veille) : le conteneur lance camera_tete, 640 × 480 à 10 Hz sur
+    /camera_tete/image/compressed (frame_id camera_tete), /camera_tete/etat ouverte ; presence camera_tete :
+    « mire » ; docker stop arrête le nœud de la caméra de la tête proprement."""
+    if not _avec_la_couche_camera():
+        pytest.skip(f'{IMAGE} n\'a pas la couche caméra : g1-jetson construire --arch amd64')
+    nom = conteneurs()
+    r = lancer(nom, {'G1_LANCEMENT': 'veille', 'G1_INTERFACES': 'defaut', 'G1_CAMERA_TETE_SOURCE': 'mire'},
+               volumes=[CAMERA_USB_DU_DEPOT], depot=True, detache=True)
+    assert r.returncode == 0, r.stderr
+    assert attendre_journal(nom, 'caméra de la tête image de test', 20), journal(nom)[-1500:]
+    lecture = subprocess.run(['docker', 'exec', nom, 'bash', '-c', 'source /opt/g1/env.sh >/dev/null; python3 -c "$0"',
+                              LIRE_CAMERA_TETE], capture_output=True, text=True, timeout=60)
+    bilan = json.loads(lecture.stdout.strip().splitlines()[-1])
+    etat = bilan['etat']
+    assert etat and etat['ouverte'] and etat['source'] == 'mire' and etat['erreur'] is None, bilan
+    assert (etat['largeur'], etat['hauteur']) == (640, 480) and 8.0 <= bilan['hz'] <= 12.0, bilan
+    assert bilan['reperes'] == ['camera_tete'], bilan
+    presence = subprocess.run(['docker', 'exec', nom, 'bash', '-c',
+                               'source /opt/g1/env.sh >/dev/null; python3 /opt/g1/presence.py --lire --delai 10'],
+                              capture_output=True, text=True, timeout=60)
+    assert json.loads(presence.stdout.strip().splitlines()[-1])['camera_tete'] == 'mire'
+    subprocess.run(['docker', 'stop', nom], capture_output=True, timeout=40)
+    texte = journal(nom)
+    assert 'arrêt du nœud de la caméra de la tête' in texte and 'g1-jetson : arrêté' in texte
+    assert 'arrêt du nœud de la caméra\n' not in texte          # la See3CAM n'était pas là
+
+
+def test_source_de_la_camera_tete_refusee(conteneurs):
+    """G1_CAMERA_TETE_SOURCE inconnue : code 1 tout de suite, message en français (demarrer.sh du dépôt)."""
+    r = lancer(conteneurs(), {'G1_LANCEMENT': 'veille', 'G1_CAMERA_TETE_SOURCE': 'usb'}, depot=True)
+    assert r.returncode == 1 and 'G1_CAMERA_TETE_SOURCE=usb : mire ou fichier' in r.stderr, r.stdout + r.stderr
+
+
+def test_camera_tete_absente_du_conteneur(conteneurs):
+    """G1_CAMERA_TETE sans périphérique : le conteneur démarre sans caméra de la tête, et le dit."""
+    nom = conteneurs()
+    r = lancer(nom, {'G1_LANCEMENT': 'veille', 'G1_INTERFACES': 'defaut', 'G1_CAMERA_TETE': '/dev/g1_camera_tete'},
+               depot=True, detache=True)
+    assert r.returncode == 0, r.stderr
+    assert attendre_journal(nom, 'caméra de la tête absente (/dev/g1_camera_tete introuvable)', 20), \
+        journal(nom)[-1500:]
+    assert attendre_journal(nom, 'démarrage sans elle (pas de recalage sur les mires)', 5)
+    lecture = subprocess.run(['docker', 'exec', nom, 'bash', '-c',
+                              'source /opt/g1/env.sh >/dev/null; python3 /opt/g1/presence.py --lire --delai 10'],
+                             capture_output=True, text=True, timeout=60)
+    assert json.loads(lecture.stdout.strip().splitlines()[-1])['camera_tete'] is None
+    subprocess.run(['docker', 'stop', nom], capture_output=True, timeout=40)
+    assert 'arrêt du nœud de la caméra de la tête' not in journal(nom)

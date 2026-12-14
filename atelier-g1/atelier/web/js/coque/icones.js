@@ -88,6 +88,13 @@ export const DESSINS = {
   dialogue: '<path d="M4 5h11v8H8l-4 3.5z"/><path d="M15 9h5v8l-3-2.5h-6v-1.5"/>',
   // ---------------------------------------------------------------- modes (accueil)
   simulation: '<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m9 13 3-6 3 6"/>',
+  // les deux modes de l'accueil : l'écran de l'ordinateur avec un trajet jusqu'à une salle ; le robot G1
+  'mode-simulation': '<rect x="2.5" y="3.5" width="19" height="13" rx="1.5"/><path d="M8.5 20.5h7M12 16.5v4"/>'
+    + '<circle cx="7" cy="12.6" r="1.1" fill="currentColor" stroke="none"/><path d="M9.2 12.2c2.3-.2 2.6-3.6 5.2-3.7" stroke-dasharray="1.4 1.6"/>'
+    + '<path d="M17 6.2a1.7 1.7 0 0 1 1.7 1.7c0 1.3-1.7 2.8-1.7 2.8s-1.7-1.5-1.7-2.8A1.7 1.7 0 0 1 17 6.2z"/>',
+  'mode-reel': '<rect x="8.5" y="2" width="7" height="5.5" rx="2.2"/><path d="M10.3 4.7h3.4" stroke-width="2.2"/><path d="M12 7.5v1.3"/>'
+    + '<path d="M8.3 8.8h7.4l1.3 1.4-.9 5.3H7.9L7 10.2z"/><path d="M7 10.4 5.2 13.6l.9 3M17 10.4l1.8 3.2-.9 3"/>'
+    + '<path d="M9.8 15.5 9.4 22M14.2 15.5l.4 6.5M8 22h2.8M13.2 22H16"/>',
   robot: '<rect x="7" y="2.5" width="10" height="7" rx="3"/><path d="M9.5 6h5" stroke-width="2.2"/><path d="M8 11h8l1 6H7z"/><path d="M9.5 17v4.5M14.5 17v4.5M8 12l-3 5M16 12l3 5"/>',
   liaison: '<path d="M2 9a14 14 0 0 1 20 0"/><path d="M5.5 12.5a9 9 0 0 1 13 0"/><path d="M9 16a4 4 0 0 1 6 0"/><circle cx="12" cy="19.5" r=".8" fill="currentColor"/>',
   cable: '<path d="M7 3v5M11 3v5"/><rect x="5" y="8" width="8" height="5" rx="1"/><path d="M9 13v2a4 4 0 0 0 4 4h7"/>',
@@ -98,6 +105,10 @@ export const DESSINS = {
   rapport: '<path d="M6 3h9l3 3v15H6z"/><path d="M15 3v3h3"/><path d="M9 11h6M9 14h6M9 17h4"/>',
   demo: '<circle cx="8" cy="6" r="2.5"/><path d="M4 20v-5a4 4 0 0 1 8 0v5"/><path d="M14 12h7M18 9l3 3-3 3"/>',
   borne: '<rect x="6" y="3" width="12" height="12" rx="1.5"/><path d="M12 15v5M8 21h8"/><path d="M9.5 8h5M9.5 11h3"/>',
+  // ---------------------------------------------------------------- vague 7 (section 14.7) : mires et recalage
+  mire: '<rect x="4" y="4" width="16" height="16" rx="1"/><rect x="7" y="7" width="4" height="4" fill="currentColor"/><rect x="13" y="13" width="4" height="4" fill="currentColor"/><path d="M13 7h4v3M7 13v4h3"/>',
+  imprimer: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="1.5"/><path d="M7 14.5h10V21H7z"/><path d="M17 11.8h.01" stroke-width="2.4"/>',
+  recaler: '<rect x="8.5" y="8.5" width="7" height="7" rx=".5"/><path d="M12 2.5v3.5M12 18v3.5M2.5 12H6M18 12h3.5"/><path d="m9.5 4.5 2.5-2 2.5 2M9.5 19.5l2.5 2 2.5-2"/>',
 };
 
 // Élément <svg> d'une icône (classe « icone » et « icone-<nom> ») ; une icône inconnue donne un carré
@@ -120,28 +131,3 @@ export function icone(nom, taille) {
   return svg;
 }
 
-// Illustrations des deux cartes de l'accueil (gabarits fixes ; couleurs : classes ill-* de atelier.css,
-// qui lisent les jetons du thème)
-export const ILLUSTRATIONS = {
-  simu: '<svg viewBox="0 0 240 150" aria-hidden="true" class="illustration">'
-    + '<rect x="30" y="12" width="180" height="108" rx="10" class="ill-ecran"/>'
-    + '<path d="M100 138h40M120 120v18" class="ill-trait"/>'
-    + '<path d="M48 104V30h70M140 30h52v74H48M98 30v34h40" class="ill-mur"/>'
-    + '<path d="M66 92 C 92 88, 104 62, 128 70 S 168 64, 178 48" class="ill-chemin"/>'
-    + '<circle cx="66" cy="92" r="7" class="ill-accueil"/><circle cx="178" cy="48" r="7" class="ill-salle"/>'
-    + '<circle cx="118" cy="64" r="9" class="ill-robot"/><path d="M118 64h11" class="ill-cap"/>'
-    + '</svg>',
-  reel: '<svg viewBox="0 0 240 150" aria-hidden="true" class="illustration">'
-    + '<g class="ill-points-bas"><circle cx="34" cy="120" r="2.4"/><circle cx="46" cy="114" r="2.4"/>'
-    + '<circle cx="58" cy="122" r="2.4"/><circle cx="70" cy="116" r="2.4"/><circle cx="168" cy="118" r="2.4"/>'
-    + '<circle cx="182" cy="124" r="2.4"/><circle cx="196" cy="116" r="2.4"/><circle cx="208" cy="122" r="2.4"/></g>'
-    + '<g class="ill-points-milieu"><circle cx="40" cy="96" r="2.4"/><circle cx="52" cy="84" r="2.4"/>'
-    + '<circle cx="188" cy="92" r="2.4"/><circle cx="200" cy="80" r="2.4"/></g>'
-    + '<g class="ill-points-haut"><circle cx="46" cy="62" r="2.4"/><circle cx="194" cy="56" r="2.4"/>'
-    + '<circle cx="206" cy="66" r="2.4"/></g>'
-    + '<g class="ill-g1"><rect x="101" y="14" width="38" height="30" rx="13"/><path d="M120 44v6"/>'
-    + '<path d="M98 52h44l6 40h-56z"/><path d="M98 56 84 86M142 56l14 30"/><path d="M108 92v40M132 92v40"/>'
-    + '<path d="M100 134h14M126 134h14"/></g><path d="M110 29h20" class="ill-visiere"/>'
-    + '<path d="M156 30a26 26 0 0 1 36 0M164 38a14 14 0 0 1 20 0" class="ill-onde"/>'
-    + '</svg>',
-};

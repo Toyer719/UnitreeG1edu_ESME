@@ -425,8 +425,11 @@ class GestionnaireSeance:
         le ssh du Jetson, déjà vu à l'ouverture). Il ne fait que lire, comme « Vérifier le robot » sans action."""
         try:
             from atelier.diagnostic import diagnostiquer
+            # vague 7 (section 14.5) : le lieu de la navigation, s'il tourne (la caméra de la tête compte en
+            # répétition quand ce lieu a une mire)
+            dossier = (getattr(self.etat_serveur, "simulation", None) or {}).get("dossier")
             resultat = diagnostiquer(o.manifeste["mode"], getattr(self.etat_serveur, "pont", None), source="seance",
-                                     **({"rapide": True} if rapide else {}))
+                                     **({"rapide": True} if rapide else {}), **({"lieu": dossier} if dossier else {}))
         except NotImplementedError:
             return
         except Exception as e:      # noqa: BLE001

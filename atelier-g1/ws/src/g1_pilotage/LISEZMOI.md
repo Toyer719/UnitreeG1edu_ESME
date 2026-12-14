@@ -109,6 +109,14 @@ la confirmation double) ; 504 le robot ne répond pas en 2 s.
   danse : la télécommande reste l'arrêt d'urgence) ; fin quand le robot est revenu en marche (501 ou
   801, lu par 7001) : après la durée annoncée, ou plus tôt s'il a été vu danser puis revenu ; pas
   revenu : supposée finie 10 s après la durée, avec un message.
+- **Le mode course (vague 7, section 14.6 du plan)** : la navigation accepte la course (802), mais
+  les danses et les chorégraphies restent jouées depuis la marche normale : en course, elles sont
+  refusées (409, `MESSAGE_DANSE_EN_COURSE` : « … Passez en marche normale à la télécommande, puis
+  recommencez. »), avant même la confirmation « zone libre », sans rien envoyer au robot ; le
+  joystick reste permis ; une chorégraphie en cours s'arrête si le robot passe en course (comme pour
+  l'assise : StopMove, bras relâchés, elle ne reprend pas). Le nœud ne change jamais le mode du
+  robot (7101 vers 501, 801 ou 802 restent interdits) : l'utilisateur passe en marche normale à la
+  télécommande.
 - **Chorégraphies** : vérifiées avant de jouer ; bras à 50 Hz, temps planifié régulier ; chaque ordre
   borné une seconde fois (limites, 1,5 rad/s au plus par pas de 20 ms, poids à 1 par seconde au
   plus) ; taille tenue à sa position mesurée au départ (gains ×4), jambes jamais écrites ; pas de

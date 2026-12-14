@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "salles.yaml",
-  "description": "Destinations du guide : l'accueil et les salles du lieu, dans une liste. Les id sont uniques dans le fichier (vérifié par atelier.lieu). Chaque salle a dans itineraires.yaml un nœud de même id, à la même position x, y : le guide y mène le robot puis le tourne vers theta. Vague 4 (section 11.2 du plan) : une salle, et une seule, porte l'étiquette « principal » : c'est le point principal du lieu (accueil, départ de la simulation, pose du repérage, retour après chaque visite), dont la pose est recopiée dans accueil de lieu.yaml. Un fichier d'avant la vague 4, sans étiquette, a pour point principal implicite la salle « accueil ».",
+  "description": "Destinations du guide : l'accueil et les salles du lieu, dans une liste. Les id sont uniques dans le fichier (vérifié par atelier.lieu). Chaque salle a dans itineraires.yaml un nœud de même id, à la même position x, y : le guide y mène le robot puis le tourne vers theta. Vague 4 (section 11.2 du plan) : une salle, et une seule, porte l'étiquette « principal » : c'est le point principal du lieu (accueil, départ de la simulation, pose du repérage, retour après chaque visite), dont la pose est recopiée dans accueil de lieu.yaml. Un fichier d'avant la vague 4, sans étiquette, a pour point principal implicite la salle « accueil ». Vague 7 (section 14.2 du plan) : une salle peut avoir une mire ArUco (champ facultatif mire), posée à côté du point, au sol ou au mur ; le robot s'y recale en arrivant.",
   "type": "array",
   "items": {"$ref": "#/definitions/salle"},
   "definitions": {
@@ -63,6 +63,32 @@
           "uniqueItems": true,
           "maxItems": 20,
           "items": {"$ref": "#/definitions/id"}
+        },
+        "mire": {
+          "description": "Facultatif (vague 7, section 14.2 du plan ; atelier.lieu.mires) : la mire ArUco du point, un seul grand marqueur DICT_4X4_50 imprimé sur une feuille A4 (Placer › Mire ArUco, Imprimer les mires). Les numéros sont uniques dans le lieu et 13 à 18 sont réservés ; une mire murale avec un arrêt lié demande distance_m ≥ 0,6 (vérifié par atelier.lieu). Absent : le point n'a pas de mire, rien ne change.",
+          "type": "object",
+          "required": ["numero", "montage", "pose"],
+          "additionalProperties": false,
+          "properties": {
+            "numero": {"description": "Numéro du marqueur ArUco (DICT_4X4_50), de 0 à 49 sauf 13 à 18 (la mire « origine » de g1-mire). Attribué tout seul : le plus petit libre (atelier.lieu.mires.prochain_numero).", "type": "integer", "minimum": 0, "maximum": 49},
+            "cote_mm": {"description": "Défaut 150. Côté du carré noir imprimé, en millimètres, MESURÉ sur la feuille (le PDF l'imprime à cette taille ; si l'imprimante l'a changé, notez ici la mesure).", "type": "number", "minimum": 50, "maximum": 180},
+            "montage": {"description": "sol : à plat, la flèche dans le sens où regarde le robot ; mur : collée au mur, assez bas (la caméra de la tête regarde vers le bas).", "type": "string", "enum": ["sol", "mur"]},
+            "pose": {
+              "description": "Centre du carré noir dans le repère map de l'étage de la salle (mire murale : le pied du mur sous la mire). theta (rad) : au sol, le sens de la flèche imprimée (le haut de la feuille : le sens où regarde le robot qui la regarde) ; au mur, la normale qui sort du mur, vers la salle.",
+              "type": "object",
+              "required": ["x", "y", "theta"],
+              "additionalProperties": false,
+              "properties": {
+                "x": {"type": "number"},
+                "y": {"type": "number"},
+                "theta": {"type": "number", "minimum": -6.2832, "maximum": 6.2832}
+              }
+            },
+            "hauteur_m": {"description": "Mur seulement (ignorée au sol), défaut 0,40 : hauteur du centre du carré au-dessus du sol, en mètres.", "type": "number", "minimum": 0.1, "maximum": 1.5},
+            "arret": {"description": "Défaut libre : le point garde sa pose, la mire sert de repère. lie : la pose du point se déduit de la mire (distance_m, sens ; atelier.lieu.mires.pose_arrivee_liee) ; au sol, 0 m = le robot se pose sur la mire.", "type": "string", "enum": ["libre", "lie"]},
+            "distance_m": {"description": "Arrêt lié seulement, défaut 0,8 : distance d'arrêt le long de l'axe de la mire, côté robot, en mètres (au mur : 0,6 au moins).", "type": "number", "minimum": 0, "maximum": 3},
+            "sens": {"description": "Arrêt lié seulement, défaut face : face, le robot finit tourné vers la mire (au sol : comme sa flèche) ; dos : demi-tour (au mur : dos au mur, face à la salle).", "type": "string", "enum": ["face", "dos"]}
+          }
         }
       }
     }

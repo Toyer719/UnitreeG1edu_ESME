@@ -7,6 +7,8 @@ pont : transient_local), repérage exigé, robot muet, refus, arrêt envoyé à 
 SIGTERM), réglage refusé, temps simulé sans effet, aucune publication hors du contrat. Vague 5
 (section 12.6) : vitesse minimale (0,1 m/s envoyé à 0,2), vx_max sous le minimum refusé, lecture du
 mode à 1 Hz, robot assis (pas_en_marche) puis démarré, réponses des autres programmes ignorées.
+Vague 7 (section 14.6) : la course (802) acceptée par défaut, refusée avec modes_marche:=[500, 501,
+801] (lieu qui refuse la course) ; 0, 1 et 3 refusés dans modes_marche.
 Chaque /pont/etat reçu est validé par le schéma etat_pont. Environ 2 min.
 """
 import signal
@@ -417,16 +419,39 @@ def test_robot_assis_pas_en_marche_puis_demarre(robot, lancer):
 
 
 def test_course_et_mode_inconnu(robot, lancer):
-    """Course (802) : pas_en_marche ; réponse sans data (mode inconnu) : rien n'est bloqué."""
+    """Vague 7 : course (802) acceptée par défaut ; mode inconnu (sans data) : rien de bloqué."""
     demarre(robot, lancer)
     robot.fsm = 802
-    etat = robot.attendre_etat('pas_en_marche', delai=2.5)
-    assert 'mode course' in etat['message']
-    robot.fsm = None
-    etat = robot.attendre_etat('pret', delai=2.5)
+    time.sleep(2.0)
+    etat = robot.dernier_etat()
+    assert etat['etat'] == 'pret' and etat['mode_robot']['fsm'] == 802, etat
+    assert etat['mode_robot']['course'] is True and etat['mode_robot']['en_marche'] is True
+    assert 'en mode course' in etat['message']
+    debut, fin = marcher(robot, (0.3, 0.0, 0.0), 1.0)
+    assert any(not est_arret(m) for _, m in robot.requetes_depuis(debut))
+    robot.fsm = None                                       # réponse à 7001 sans data
+    time.sleep(1.5)
+    etat = robot.dernier_etat()
+    assert etat['etat'] == 'pret', etat
     assert etat['mode_robot']['fsm'] is None and etat['mode_robot']['en_marche'] is None
     debut, fin = marcher(robot, (0.3, 0.0, 0.0), 1.0)
     assert any(not est_arret(m) for _, m in robot.requetes_depuis(debut))
+
+
+def test_course_refusee_par_le_lieu(robot, lancer):
+    """modes_marche:=[500,501,801] (lieu avec robot.course: false) : 802 donne pas_en_marche."""
+    demarre(robot, lancer, '-p', 'modes_marche:=[500, 501, 801]')
+    robot.cmd_vel = (0.3, 0.0, 0.0)
+    robot.attendre_etat('en_mouvement', delai=2.0)
+    t_course = time.monotonic()
+    robot.fsm = 802
+    etat = robot.attendre_etat('pas_en_marche', delai=2.5)
+    assert 'mode course' in etat['message'] and 'Réglages du robot' in etat['message']
+    assert etat['mode_robot']['modes_marche'] == [500, 501, 801]
+    arret = robot.attendre(lambda: premier_arret(robot, t_course), 1.0, 'pas d\'arrêt (course)')
+    time.sleep(1.5)
+    assert all(est_arret(m) for _, m in robot.requetes_depuis(arret + MARGE_S))
+    robot.cesser('cmd_vel')
 
 
 def test_reponses_des_autres_programmes_ignorees(robot, lancer):
@@ -449,6 +474,7 @@ def test_reponses_des_autres_programmes_ignorees(robot, lancer):
 
 
 @pytest.mark.parametrize('reglage,mot', [('modes_marche:=501', 'modes_marche'),
+                                         ('modes_marche:=[501, 802, 3]', 'restent refusés'),
                                          ('lire_mode:=3', 'lire_mode'),
                                          ('vitesse_min_lin:=0.5', 'vitesse_min_lin')])
 def test_reglages_de_la_vague_5_refuses_en_francais(lancer, reglage, mot):

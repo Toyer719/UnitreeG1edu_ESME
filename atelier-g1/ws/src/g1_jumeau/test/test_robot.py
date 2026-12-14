@@ -196,6 +196,19 @@ def test_course_802_marche(h):
     assert sport(g1, 7105, vitesse(0.3)) == (0, '') and g1.sport.consigne() == (0.3, 0.0, 0.0)
 
 
+def test_course_danse_refusee_et_meme_seuil(h):
+    """Vague 7 : en course, une danse est refusée (7301) sans changer de mode ; même seuil."""
+    g1 = FauxG1(FauxSport(horloge=h, seuil_lin=0.15, seuil_rot=0.2), fsm=802)
+    assert sport(g1, 7101, {'data': 550604}) == (7301, '')
+    assert fsm(g1) == 802 and g1.etat()['danse'] is None and g1.danses_jouees == []
+    assert sport(g1, 7105, vitesse(0.1)) == (0, '') and g1.sport.consigne() == (0.0, 0.0, 0.0)
+    assert sport(g1, 7105, vitesse(0.3)) == (0, '') and g1.sport.consigne() == (0.3, 0.0, 0.0)
+    # une posture vers la course n'est jamais envoyée par l'Atelier : refusée et comptée
+    g1.changer_mode(501)
+    assert sport(g1, 7101, {'data': 802})[0] != 0 and fsm(g1) == 501
+    assert ('sport', 7101, json.dumps({'data': 802})) in g1.interdits_recus
+
+
 def test_mode_change_d_un_coup(g1, h):
     """Sujet d'essai /g1_jumeau/mode : la télécommande simulée (assis, course, marche)."""
     assert sport(g1, 7105, vitesse(0.3, 5.0)) == (0, '') and g1.sport.consigne()[0] == 0.3

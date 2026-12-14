@@ -20,6 +20,7 @@ import math
 import re
 
 from atelier.lieu.comportement import ETATS_EN_MISSION
+from atelier.lieu.recalage import ETATS_EN_COURS as ETATS_RECALAGE_EN_COURS, ETATS_FIN as ETATS_RECALAGE_FIN
 from .manifeste import heure_iso, lire_heure
 
 VERSION_RAPPORT = 1
@@ -62,6 +63,9 @@ EVENEMENTS_GUIDE = {
 # Événements de la démo d'accueil (/accueil/evenement, 13.4) à voir dans la chronologie : la démo mise en pause
 # (ARRÊT, verrou, robot assis ou muet, pilotage…) et la visite en échec (assemblage de la vague 6)
 EVENEMENTS_DEMO_A_REGARDER = ("pause", "visite_echouee")
+# Vague 7 (section 14.4) : les recalages dans la chronologie (« Recalage : début (Salle B204, à l'arrivée) »)
+DECLENCHEURS_RECALAGE = {"arrivee": "à l'arrivée", "retour": "au retour à l'accueil",
+                         "manuel": "« Recaler maintenant »"}
 SOURCES_POSITION = ("/reperage/etat", "/g1_jumeau/odom", "/odom")
 SOURCES_VITESSE = ("/g1_jumeau/odom", "/state_estimator/odom_pelvis", "/reperage/etat", "/odom")
 MOTIF_ERREUR_JOURNAL = re.compile(r"\[ERROR\]|\bERROR\b|Traceback|\bErreur\b|\bException\b|process has died")
@@ -848,6 +852,22 @@ def chronologie(donnees, actions, manifeste, anomalies_vues=(), lieu=None):
             if etat == "repere" and isinstance(d.get("precision_m"), (int, float)):
                 texte += f" (précision {d['precision_m'] * 100:.0f} cm)"
             ajouter(t, "reperage", texte, "attention" if etat in ("perdu", "echec") else "info")
+        avant = etat
+    # vague 7 (section 14.4) : les recalages sur les mires (/recalage/etat, 2 Hz) : le début et la fin de chacun ;
+    # le premier message, d'avant la séance, ne compte pas s'il dit une fin (le nœud répète son dernier état)
+    avant = None
+    for t, d in donnees.serie("json", "/recalage/etat"):
+        etat = d.get("etat")
+        if etat != avant:
+            nom = d.get("nom") or lieu.nom_de(d.get("salle"))
+            if etat in ETATS_RECALAGE_EN_COURS and avant not in ETATS_RECALAGE_EN_COURS:
+                quand = DECLENCHEURS_RECALAGE.get(d.get("declencheur"), "à la demande")
+                ajouter(t, "recalage", f"Recalage : début ({nom}, {quand})")
+            elif etat in ETATS_RECALAGE_FIN and avant is not None:
+                texte = str(d.get("message") or etat)
+                if not texte.lower().startswith("recal"):          # « Recalé : … », « Recalage annulé : … » tels quels
+                    texte = f"Recalage : {texte}"
+                ajouter(t, "recalage", texte, "info" if etat == "fini" else "attention")
         avant = etat
     for t, e in donnees.serie("json", "/accueil/evenement"):
         # l'accusé de réception d'une commande (appui, pause, ramener…) : l'action est dans le journal des actions et

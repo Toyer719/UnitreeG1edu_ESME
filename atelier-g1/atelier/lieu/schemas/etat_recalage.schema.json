@@ -1,0 +1,386 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "/recalage/etat",
+  "description": "État du nœud recalage, en JSON (std_msgs/String) sur /recalage/etat (vague 7, section 14.4 du plan ; atelier.lieu.recalage), 2 fois par seconde et à chaque changement. Plus vieux que 2 s (DELAI_ETAT_PERIME_S) : le recalage est tenu pour arrêté. Règles en plus du schéma (atelier.lieu.validation.regles_etat_recalage) : probleme seulement dans echec, refuse et annule, et toujours là ; precision dans fini ; salle pendant un recalage en cours.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "version",
+    "etat",
+    "depuis_s",
+    "automatique",
+    "message",
+    "salle",
+    "probleme",
+    "temps"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "etat": {
+      "description": "repos : rien en cours ; observation (la mire, robot arrêté), correction (le repérage est relancé depuis la pose tirée de la mire), placement (petits pas, un axe à la fois ; la fin à l'aveugle pour un arrêt sur la mire), verification (dernière mesure) ; fini, echec (on a essayé), refuse (rien n'a bougé), annule (ARRÊT, blocage, pilotage, nouveau trajet : rien ne repart seul).",
+      "enum": [
+        "repos",
+        "observation",
+        "correction",
+        "placement",
+        "verification",
+        "fini",
+        "echec",
+        "refuse",
+        "annule"
+      ]
+    },
+    "depuis_s": {
+      "description": "Secondes passées dans cet état.",
+      "type": "number",
+      "minimum": 0
+    },
+    "automatique": {
+      "description": "Réglage du lieu : recalage à chaque arrivée à un point qui a une mire.",
+      "type": "boolean"
+    },
+    "message": {
+      "description": "Phrase en français pour l'Atelier (MESSAGES_RECALAGE).",
+      "type": "string",
+      "maxLength": 400
+    },
+    "salle": {
+      "description": "Le point recalé (id de salles.yaml), ou null.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "nom": {
+      "description": "Nom du point.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "numero": {
+      "description": "Numéro de sa mire.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 49
+    },
+    "declencheur": {
+      "description": "arrivee (fin de « Y aller »), retour (retour à l'accueil), manuel (« Recaler maintenant »).",
+      "enum": [
+        "arrivee",
+        "retour",
+        "manuel",
+        null
+      ]
+    },
+    "probleme": {
+      "description": "Pourquoi le recalage s'est arrêté (PROBLEMES_RECALAGE), ou null.",
+      "enum": [
+        "sans_mire",
+        "camera",
+        "mire_absente",
+        "ecart_enorme",
+        "reperage",
+        "arret",
+        "verrou",
+        "pas_en_marche",
+        "robot_muet",
+        "pont",
+        "pilotage",
+        "guide",
+        "bouge",
+        "trop_pres",
+        "trop_de_pas",
+        "trop_long",
+        "demande",
+        "reglages",
+        "obstacle",
+        "loin",
+        null
+      ]
+    },
+    "ecart": {
+      "description": "Écart entre le repérage et la pose tirée de la mire, avant correction, ou null.",
+      "anyOf": [
+        {
+          "description": "Écart en mètres et en degrés.",
+          "type": "object",
+          "required": [
+            "m",
+            "deg"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "deg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 180
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reperage_corrige": {
+      "description": "Vrai si le repérage a été relancé depuis la pose de la mire ; null : pas encore décidé, ou sans relais de repérage (simulation).",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "precision": {
+      "description": "Écart final à la pose visée (mesuré par la mire, ou par l'odométrie après une fin à l'aveugle), ou null.",
+      "anyOf": [
+        {
+          "description": "Écart en mètres et en degrés.",
+          "type": "object",
+          "required": [
+            "m",
+            "deg"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "deg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 180
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cible": {
+      "description": "Pose visée dans la carte (atelier.lieu.mires.pose_cible), ou null.",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "x",
+            "y",
+            "theta"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "theta": {
+              "type": "number",
+              "minimum": -6.2832,
+              "maximum": 6.2832
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "pas": {
+      "description": "Pas faits pendant ce recalage.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "aveugle_m": {
+      "description": "Distance faite sans voir la mire (arrêt lié près ou sur la mire), en mètres.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "mire_vue": {
+      "description": "La dernière vue de la mire, ou null.",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "marqueurs",
+            "cote_px",
+            "distance_m",
+            "age_s"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "marqueurs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cote_px": {
+              "type": "number",
+              "minimum": 0
+            },
+            "distance_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "age_s": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dernier": {
+      "description": "Le dernier recalage terminé (fini, echec, refuse ou annule), ou null.",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "salle",
+            "etat",
+            "fin"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "salle": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+            },
+            "nom": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "etat": {
+              "enum": [
+                "fini",
+                "echec",
+                "refuse",
+                "annule"
+              ]
+            },
+            "fin": {
+              "type": "string",
+              "minLength": 1
+            },
+            "precision": {
+              "anyOf": [
+                {
+                  "description": "Écart en mètres et en degrés.",
+                  "type": "object",
+                  "required": [
+                    "m",
+                    "deg"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "m": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "deg": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 180
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ecart": {
+              "anyOf": [
+                {
+                  "description": "Écart en mètres et en degrés.",
+                  "type": "object",
+                  "required": [
+                    "m",
+                    "deg"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "m": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "deg": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 180
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reperage_corrige": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "probleme": {
+              "enum": [
+                "sans_mire",
+                "camera",
+                "mire_absente",
+                "ecart_enorme",
+                "reperage",
+                "arret",
+                "verrou",
+                "pas_en_marche",
+                "robot_muet",
+                "pont",
+                "pilotage",
+                "guide",
+                "bouge",
+                "trop_pres",
+                "trop_de_pas",
+                "trop_long",
+                "demande",
+                "reglages",
+                "obstacle",
+                "loin",
+                null
+              ]
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "temps": {
+      "description": "Heure ISO 8601 locale avec décalage.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

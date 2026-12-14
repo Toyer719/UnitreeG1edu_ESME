@@ -7,10 +7,13 @@
 // Repères : [data-role=arbre] ; chaque nœud porte data-noeud="<genre>:<id>" (lieu:demo, etage:rdc,
 // carte:rdc, monde:rdc, salle:b204, noeud:c1, couloir:3, zone:interdite:0, scan:2026-10-27_14h22,
 // equipe:camera) ; [data-alerte] sur les nœuds cités par GET /api/lieux/{id}/verification.
+// Vague 7 (section 14.7 du plan, agent ArUco) : sous chaque point qui en a une, « Mire n° 5 »
+// (data-noeud="mire:<salle>") ; un clic choisit le point et ouvre son bloc « Mire ArUco » (demanderBlocMire).
 
 import { api, urlEtage, urlLieu } from '../api.js';
 import { sallesDansLOrdre } from '../carte3d/geometrie3d.js';
 import { icone } from './icones.js';
+import { demanderBlocMire } from '../mires/mires.js';
 
 function el(balise, classe, texte) {
   const e = document.createElement(balise);
@@ -58,6 +61,16 @@ export function alertesParId(rapport, ids) {
 }
 
 // Un identifiant rendu lisible : « couloir_sud_1 » → « Couloir sud 1 »
+// Un message de vérification d'une mire, dit avec les mots de l'écran (revue de la vague 7) : le rapport écrit
+// « salles.yaml, salle « infirmerie », mire n° 12 : la caméra… » (un fichier et un identifiant) ; l'info-bulle de
+// l'arbre dit « Infirmerie : la caméra… » sur la ligne de la mire, « Mire n° 12 : la caméra… » sur celle du point.
+// Un message qui n'a pas cette forme est rendu tel quel.
+export function alerteDeMire(message, nom) {
+  const m = /^salles\.yaml, salle « [^»]* », (mire n° \d+) : ([\s\S]*)$/.exec(String(message));
+  if (!m) return String(message);
+  return (nom ? String(nom) : 'M' + m[1].slice(1)) + ' : ' + m[2];
+}
+
 export function nomLisible(id) {
   const t = String(id === undefined || id === null ? '' : id).replace(/[_-]+/g, ' ').trim();
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
@@ -112,7 +125,8 @@ export function construireArbre(element, options) {
     if (plus.note) ligne.appendChild(el('span', 'arbre-note', plus.note));
     if (plus.alertes && plus.alertes.length) {
       ligne.setAttribute('data-alerte', String(plus.alertes.length));
-      const a = el('span', 'arbre-alerte', '⚠');
+      const a = el('span', 'arbre-alerte');
+      a.appendChild(icone('alerte', 14));
       a.title = plus.alertes.join('\n');
       ligne.appendChild(a);
     }
@@ -139,14 +153,20 @@ export function construireArbre(element, options) {
       if (!cle) ligne.addEventListener('click', basculer);
     }
     if (cle) {
-      ligne.addEventListener('click', () => {
+      // plus.choix : ce que le clic choisit, s'il diffère du nœud (la mire d'un point : le point) ; plus.avant :
+      // appelé juste avant
+      const choixDe = () => {
         const [genre] = cle.split(':');
+        return plus.choix || { genre: genre, id: cle.slice(genre.length + 1) };
+      };
+      ligne.addEventListener('click', () => {
         marquer(cle);
-        if (options.surChoix) options.surChoix({ genre: genre, id: cle.slice(genre.length + 1) });
+        if (plus.avant) plus.avant();
+        if (options.surChoix) options.surChoix(choixDe());
       });
       ligne.addEventListener('dblclick', () => {
-        const [genre] = cle.split(':');
-        if (options.surDoubleClic) options.surDoubleClic({ genre: genre, id: cle.slice(genre.length + 1) });
+        if (plus.avant) plus.avant();
+        if (options.surDoubleClic) options.surDoubleClic(choixDe());
       });
       if (cle === choix) ligne.setAttribute('aria-selected', 'true');
     }
@@ -209,7 +229,7 @@ export function construireArbre(element, options) {
       const dansEtage = noeud(dansLieu, 'etage:' + e.id, e.nom, 'etage', { dossier: 'etage', niveau: 1, classe: 'arbre-courant' });
       // carte
       let noteCarte = 'pas encore';
-      if (carte) noteCarte = (e.source_carte === 'scan' ? 'scan' : 'monde') + (carte.modifiee ? ' · ' + dateCourte(carte.modifiee) : '');
+      if (carte) noteCarte = (e.source_carte === 'scan' ? 'scan' : 'monde') + (carte.modifiee ? ', ' + dateCourte(carte.modifiee) : '');
       noeud(dansEtage, 'carte:' + e.id, 'Carte', 'carte', { niveau: 2, note: noteCarte,
         titre: carte ? 'Carte du robot : ' + carte.largeur + ' × ' + carte.hauteur + ' pixels' : 'Pas encore de carte pour cet étage' });
       // monde (simulation)
@@ -219,7 +239,7 @@ export function construireArbre(element, options) {
         const no = monde ? (monde.objets || []).length : 0;
         const np = monde ? (monde.pietons || []).length : 0;
         noeud(dansEtage, 'monde:' + e.id, 'Monde', 'mur', { niveau: 2,
-          note: monde ? pluriel(nm, 'mur') + ' · ' + pluriel(no, 'objet') : 'à dessiner',
+          note: monde ? pluriel(nm, 'mur') + ', ' + pluriel(no, 'objet') : 'à dessiner',
           titre: monde ? pluriel(nm, 'mur') + ', ' + pluriel(no, 'objet') + ', ' + pluriel(np, 'piéton') : 'Monde à dessiner' });
       }
       // points
@@ -233,9 +253,22 @@ export function construireArbre(element, options) {
       tries.forEach((x) => {
         const s = x.salle;
         noeud(dansPoints, 'salle:' + s.id, s.nom, s === p ? 'etoile' : 'salle', {
-          niveau: 3, couleur: s === p ? 'accueil' : 'salle', alertes: alertes[s.id], note: s === p ? 'accueil' : '',
+          niveau: 3, couleur: s === p ? 'accueil' : 'salle', note: s === p ? 'accueil' : '',
+          alertes: alertes[s.id] ? alertes[s.id].map((m) => alerteDeMire(m, '')) : alertes[s.id],
           numero: x.numero, titre: s.nom + (s === p ? ' (accueil)' : ' (épingle ' + x.numero + ')') + ' — id ' + s.id,
         });
+        // vague 7 : la mire du point
+        if (s.mire && s.mire.numero !== undefined) {
+          const mur = s.mire.montage === 'mur';
+          noeud(dansPoints, 'mire:' + s.id, 'Mire n° ' + s.mire.numero, 'mire', {
+            niveau: 4, couleur: 'mire', note: mur ? 'au mur' : 'au sol',
+            alertes: (alertes[s.id] || []).filter((m) => m.indexOf('mire n° ') >= 0)
+              .map((m) => alerteDeMire(m, s.nom)),
+            titre: 'Mire ArUco n° ' + s.mire.numero + ' de « ' + s.nom + ' » (' + (mur ? 'au mur' : 'au sol')
+              + ') : un clic ouvre son bloc dans le panneau du point',
+            choix: { genre: 'salle', id: s.id }, avant: () => demanderBlocMire(s.id),
+          });
+        }
       });
       // itinéraires
       const noeuds = Object.keys(itin.noeuds || {}).filter((k) => itin.noeuds[k].etage === e.id);

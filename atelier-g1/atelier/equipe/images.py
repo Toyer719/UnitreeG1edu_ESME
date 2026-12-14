@@ -22,7 +22,8 @@ from typing import Optional
 
 from atelier.lieu.equipe import SUJETS_IMAGES
 
-SOURCES_IMAGES = {"poitrine": "/camera_poitrine/image/compressed", "visiteurs": "/visiteurs/image/compressed"}
+SOURCES_IMAGES = {"poitrine": "/camera_poitrine/image/compressed", "visiteurs": "/visiteurs/image/compressed",
+                  "tete": "/camera_tete/image/compressed"}     # vague 7 (section 14.5 du plan)
 assert set(SOURCES_IMAGES.values()) == set(SUJETS_IMAGES), "SOURCES_IMAGES et SUJETS_IMAGES divergent"
 FRONTIERE = "image-g1"
 FENETRE_IPS_S = 2.0          # cadence de réception mesurée sur les 2 dernières secondes

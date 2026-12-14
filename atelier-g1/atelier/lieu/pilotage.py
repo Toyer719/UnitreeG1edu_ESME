@@ -30,6 +30,11 @@ Danses du robot (source communautaire non officielle, github sondos-myi/g1-robot
 marche (MODES_MARCHE : 500, 501 ou 801 ; le 27/10, la marche lue était 501), retour seul au mode
 marche (MODES_FIN_DANSE : 501 ou 801). À VÉRIFIER SUR LE ROBOT.
 
+Vague 7 (section 14.6 du plan) : la navigation accepte aussi le mode course (802, choisi à la télécommande ;
+MODES_NAVIGATION_DEFAUT), mais les danses et les chorégraphies restent jouées depuis la marche normale : en course,
+refusées avec MESSAGE_DANSE_EN_COURSE (refus_danse_en_course) ; le joystick reste permis en course. Aucun logiciel
+ne change le mode du robot (jamais de 7101 vers 501, 801 ou 802).
+
 Fichier de l'agent Pilotage et danses (vague 4). Les fonctions et valeurs marquées « contrat » sont
 livrées et testées par l'intégrateur (atelier/tests/test_contrats_vague4.py) : elles gardent leur
 nom, leurs arguments et leur comportement ; une valeur ne s'assouplit qu'avec l'intégrateur.
@@ -87,7 +92,13 @@ FSM_GESTES = (500, 501, 801)                # gestes d'Unitree permis dans ces m
 # que dans un mode de marche. Copies exactes dans g1_bridge (logique.py) et g1_jumeau (robot.py),
 # comparées par atelier/tests/test_contrats_vague5.py.
 MODES_MARCHE = (500, 501, 801)
-MODES_COURSE = (802,)                       # la navigation le refuse (paramètre modes_marche du pont)
+MODES_COURSE = (802,)                       # vague 7 : accepté par défaut pour naviguer (section 14.6)
+# Vague 7 (section 14.6 du plan) : modes où la navigation marche par défaut (paramètre modes_marche du pont ; le
+# lieu peut refuser la course : robot.course de lieu.yaml, atelier.lieu.recalage.modes_navigation). Les danses et
+# les chorégraphies restent jouées depuis la marche normale (MODES_MARCHE) : en course, refusées avec ce message.
+MODES_NAVIGATION_DEFAUT = MODES_MARCHE + MODES_COURSE
+MESSAGE_DANSE_EN_COURSE = ("Le robot est en mode course : les danses et les chorégraphies se jouent depuis la marche "
+                           "normale. Passez en marche normale à la télécommande, puis recommencez.")
 # Fin d'une danse : le robot revient seul à un de ces modes (501 ou 801 ; 500 n'est qu'un passage)
 MODES_FIN_DANSE = (501, 801)
 NOMS_MODES = {0: "pas démarré", 1: "amorti", 2: "accroupi", 3: "assis", 4: "debout, verrouillé",
@@ -107,10 +118,15 @@ def nom_mode(fsm):
 
 def message_pas_en_marche(fsm):
     """Phrase en français quand le robot n'est pas en mode marche (état pas_en_marche du pont, refus du
-    joystick) : ce qui se passe, puis quoi faire. fsm : le mode lu par 7001."""
+    joystick) : ce qui se passe, puis quoi faire. fsm : le mode lu par 7001.
+
+    Vague 7 (section 14.6 du plan) : la course (802) est acceptée par défaut pour naviguer ; le pont ne la refuse
+    plus que si le lieu la refuse (robot.course: false de lieu.yaml, paramètre modes_marche sans 802) : la phrase
+    le dit, avec les deux façons d'en sortir."""
     if fsm in MODES_COURSE:
-        return (f"Le robot est en mode course ({fsm}) : passez en marche normale à la télécommande. "
-                "La navigation ne marche pas en mode course.")
+        return (f"Le robot est en mode course ({fsm}), que ce lieu refuse pour naviguer : passez en marche normale "
+                "à la télécommande, ou acceptez la course dans Naviguer › ⚙ Avancé › Réglages du robot (elle "
+                "compte au prochain lancement de la navigation).")
     suite = " : il ignore les ordres de marche. "
     if fsm in (0, 1):
         return (f"Le robot n'est pas démarré (mode {fsm}, {nom_mode(fsm)})" + suite
@@ -120,6 +136,17 @@ def message_pas_en_marche(fsm):
                 + "Mettez-le debout puis en marche avec la télécommande (ou « Démarrer » dans Piloter).")
     return (f"Le robot n'est pas en mode marche (mode {fsm}, {nom_mode(fsm)})" + suite
             + "Mettez-le en marche avec la télécommande (ou « Démarrer » dans Piloter).")
+
+
+def refus_danse_en_course(fsm):
+    """Vague 7 (section 14.6 du plan) : MESSAGE_DANSE_EN_COURSE si le mode lu par 7001 est la course (802), sinon
+    None. Les danses et les chorégraphies se jouent depuis la marche normale tant que la course n'est pas vérifiée
+    sur le robot : en course, le nœud pilotage les refuse (409) sans rien envoyer, et ne change jamais le mode du
+    robot (l'utilisateur passe en marche normale à la télécommande)."""
+    if isinstance(fsm, bool) or not isinstance(fsm, int):
+        return None
+    return MESSAGE_DANSE_EN_COURSE if fsm in MODES_COURSE else None
+
 
 # Danses du robot : 7101 {"data": DANSE_PREFIXE + n}
 DANSE_PREFIXE = 550000

@@ -22,7 +22,9 @@
     "demande": {"description": "id de la dernière demande traitée (/reperage/demander) ; null si aucune.", "type": ["string", "null"]},
     "carte": {"description": "Nom du .pcd donné à 1804 (carte_unitree du lieu, ou repetition.pcd en répétition) ; null avec amcl.", "type": ["string", "null"]},
     "repere_unitree": {"description": "Pose de l'origine de la carte d'Unitree dans map, utilisée par le relais (atelier.lieu.repere_unitree).", "$ref": "#/definitions/pose"},
-    "sauts": {"description": "Nombre de corrections de map → odom de plus de 0,5 m ou 0,3 rad depuis le repérage.", "type": "integer", "minimum": 0}
+    "sauts": {"description": "Nombre de corrections de map → odom de plus de 0,5 m ou 0,3 rad depuis le repérage.", "type": "integer", "minimum": 0},
+    "garde": {"description": "Facultatif (vague 7, section 14.14 du plan). Vrai : la dernière demande était une correction du recalage sur une mire (id « recalage-… ») et elle a échoué ; le relais a gardé le repérage d'avant (map → odom et l'état d'avant la demande). Le recalage finit alors sans corriger, la visite continue.", "type": "boolean"},
+    "raison_garde": {"description": "Facultatif : pourquoi la correction n'a pas été retenue (phrase, pour les journaux) ; null sinon.", "type": ["string", "null"]}
   },
   "definitions": {
     "pose": {

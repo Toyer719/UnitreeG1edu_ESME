@@ -16,7 +16,7 @@ export const TAILLE_POINTS = 0.06;        // m : un peu plus que la grille de 5 
 const ROBOT = { longueur: 0.208, largeur: 0.477, hauteur: 1.315 };
 // Couleurs de repli si le thème ne se lit pas (mêmes valeurs que css/theme.css)
 const REPLI = {
-  '--vue-fond': '#1e1e1e', '--vue-grille': '#34343c', '--nuage-bas': '#2e9e6b', '--nuage-milieu': '#ccad78',
+  '--vue-fond': '#0a1730', '--vue-grille': '#1d2b4a', '--nuage-bas': '#2e9e6b', '--nuage-milieu': '#ccad78',
   '--nuage-haut': '#db3866', '--trajet': '#e0453a', '--repere-robot': '#e8772e', '--nuage-sol': '#4b5468',
 };
 // m : les points plus bas sont le sol, de la couleur --nuage-sol (comme la carte 3D : SEUIL_SOL)

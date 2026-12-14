@@ -10,19 +10,18 @@
   gap: 12px;
   padding: 10px 12px;
   border-radius: var(--rayon);
-  border: 1px solid var(--bord);
-  border-left: 5px solid var(--bord-fort);
-  background: var(--surface-2);
+  border: 1px solid var(--bord-fort);
+  background: var(--surface-3);
 }
-.panneau-demo .demo-etat:is([data-etat="attente"], [data-etat="salutation"], [data-etat="choix"]) { border-left-color: var(--succes); }
+.panneau-demo .demo-etat:is([data-etat="attente"], [data-etat="salutation"], [data-etat="choix"]) { border-color: var(--succes); }
 .panneau-demo .demo-etat:is([data-etat="depart"], [data-etat="accompagnement"], [data-etat="arrivee"], [data-etat="retour"]) {
-  border-left-color: var(--accent-actif);
+  border-color: var(--accent-actif);
 }
-.panneau-demo .demo-etat:is([data-etat="pause"], [data-etat="occupe"]) { border-left-color: var(--avertissement); }
+.panneau-demo .demo-etat:is([data-etat="pause"], [data-etat="occupe"]) { border-color: var(--avertissement); }
 .demo-visage { width: 54px; height: 54px; flex: none; }
 .demo-etat-textes { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .demo-etat-titre { font-size: 1.05rem; color: var(--texte); }
-.demo-etat-message { font-size: 0.86rem; line-height: 1.35; color: var(--texte-doux); }
+.demo-etat-message { font-size: 0.9rem; line-height: 1.35; color: var(--texte-doux); }
 .panneau-demo .demo-visite { margin: 8px 0 0; color: var(--texte); }
 .demo-boutons, .demo-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .demo-boutons .bouton { flex: 1 1 100%; }
@@ -60,8 +59,8 @@
   border: 1px solid var(--bord);
   text-align: center;
 }
-.demo-statistique-valeur { margin: 0; font-size: 1.35rem; font-weight: 800; color: var(--texte); line-height: 1.1; }
-.demo-statistique-libelle { font-size: 0.72rem; line-height: 1.2; color: var(--texte-doux); }
+.demo-statistique-valeur { margin: 0; font-size: 1.35rem; font-weight: 600; color: var(--texte); line-height: 1.1; }
+.demo-statistique-libelle { font-size: 0.8rem; line-height: 1.2; color: var(--texte-doux); }
 .demo-statistique[data-statistique="duree_moyenne_s"] .demo-statistique-valeur { font-size: 1rem; }
 .demo-reglages { margin-top: 12px; }
 /* corrections de la vague 6 : le panneau est étroit ; l'étiquette au-dessus, la liste ou le texte en pleine largeur
@@ -108,18 +107,18 @@
   gap: 28px 40px;
 }
 .demo-qr { width: min(36vmin, 300px); flex: none; }
-.demo-qr .qr { display: block; width: 100%; height: auto; border-radius: var(--rayon); box-shadow: var(--ombre-forte); }
+.demo-qr .qr { display: block; width: 100%; height: auto; border-radius: var(--rayon); border: 1px solid var(--bord-fort); }
 .demo-borne-ouverte .leaflet-control-container { visibility: hidden; }
 .qr-fond { fill: var(--vue-texte); }
 .qr-modules { fill: var(--vue-fond); }
 .demo-borne-textes { display: flex; flex-direction: column; gap: 12px; max-width: 580px; min-width: 0; }
-.demo-borne-message { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--avertissement); }
+.demo-borne-message { margin: 0; font-size: 1.15rem; font-weight: 600; color: var(--avertissement); }
 .demo-borne-consigne { margin: 0; font-size: 1.1rem; color: var(--texte-doux); }
 .demo-borne-adresse {
   margin: 0;
   font-family: ui-monospace, "DejaVu Sans Mono", monospace;
   font-size: clamp(1.15rem, 2.1vw, 1.9rem);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.2;
   color: var(--accent-texte);
   overflow-wrap: anywhere;
@@ -139,6 +138,6 @@
 .demo-visage .m-reflet { fill: var(--texte); opacity: 0.85; }
 .demo-visage .m-trait { fill: none; stroke: var(--accent-texte); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .demo-visage .m-joue { fill: var(--nuage-haut); opacity: 0.45; }
-.demo-visage .m-z { fill: var(--texte-doux); font-family: var(--police); font-weight: 800; font-size: 15px; }
+.demo-visage .m-z { fill: var(--texte-doux); font-family: var(--police); font-weight: 600; font-size: 15px; }
 .demo-visage .m-z2 { font-size: 11px; }
-.voix-sortie-aide { margin: -2px 0 6px; font-size: 0.8rem; }
+.voix-sortie-aide { margin: -2px 0 6px; font-size: 0.87rem; }
