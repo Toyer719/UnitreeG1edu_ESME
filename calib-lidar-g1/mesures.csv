@@ -1,0 +1,4 @@
+flux_source,repere,directions,trames,directions_avec_ecart_type,ecart_type_median_mm,sans_retour_moy,ecart_sup_100mm_moy,anomalies_moy,anomalies_pct,intervalle_median_ms,intervalle_max_ms,intervalles_sup_150ms
+/scan,base_link,360,1182,321,294.95,44.92,84.33,129.25,35.90,100.3242,301.0656,12
+/utlidar/cloud_livox_mid360,livox_frame,90,1196,90,123.30,13.07,8.86,21.93,24.37,100.2534,115.8692,0
+/utlidar/cloud_livox_mid360,livox_frame,136,1196,134,161.04,22.52,13.81,36.32,26.71,100.2534,115.8692,0

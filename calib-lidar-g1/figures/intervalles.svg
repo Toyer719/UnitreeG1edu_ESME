@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="576" viewBox="0 0 1160 576" role="img" aria-labelledby="titre description">
+<title id="titre">Douze intervalles dépassent 150 ms sur /scan, aucun en 3D</title><desc id="description">La médiane est proche de 100 ms pour les deux flux. Le maximum atteint 301,07 ms sur /scan et 115,87 ms pour le nuage.</desc>
+<rect x="0" y="0" width="1160" height="576" fill="#FFFFFF"/>
+<text x="40" y="40" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" fill="#00786E">G1 EDU    /    LIDAR    /    02</text>
+<text x="1120" y="40" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#435970">14 DÉC. 2026     •     ESSAI STATIQUE DE 120 s</text>
+<text x="40" y="89" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="31" font-weight="700" fill="#162C43">Douze intervalles dépassent 150 ms sur /scan, aucun en 3D</text>
+<line x1="40" y1="112" x2="1120" y2="112" stroke="#162C43" stroke-width="2" />
+<text x="40" y="155" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#162C43">Flux enregistré</text>
+<text x="290" y="155" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#162C43">De la médiane au maximum (ms)</text>
+<text x="1115" y="155" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" fill="#162C43">Au-delà de 150 ms</text>
+<line x1="333.6" y1="177" x2="333.6" y2="322" stroke="#D6E0E7" stroke-width="1" />
+<text x="333.6" y="346" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">100</text>
+<line x1="442.6" y1="177" x2="442.6" y2="322" stroke="#435970" stroke-width="1.8" stroke-dasharray="5 5"/>
+<text x="442.6" y="346" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">150</text>
+<line x1="551.6" y1="177" x2="551.6" y2="322" stroke="#D6E0E7" stroke-width="1" />
+<text x="551.6" y="346" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">200</text>
+<line x1="660.6" y1="177" x2="660.6" y2="322" stroke="#D6E0E7" stroke-width="1" />
+<text x="660.6" y="346" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">250</text>
+<line x1="769.6" y1="177" x2="769.6" y2="322" stroke="#D6E0E7" stroke-width="1" />
+<text x="769.6" y="346" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">300</text>
+<text x="40" y="212" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="700" fill="#162C43">/scan natif</text>
+<text x="40" y="235" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#435970">1 182 trames</text>
+<line x1="334.3067996" y1="212" x2="771.92299056" y2="212" stroke="#B34521" stroke-width="5" />
+<circle cx="334.3067996" cy="212" r="7" fill="#B34521"/>
+<circle cx="334.3067996" cy="212" r="4" fill="white"/>
+<circle cx="771.92299056" cy="212" r="7" fill="#B34521"/>
+<text x="321.3067996" y="218" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#435970">100,32</text>
+<rect x="781.92299056" y="198" width="80" height="28" fill="#FFFFFF"/>
+<text x="785.92299056" y="218" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#B34521">301,07</text>
+<text x="1053" y="220" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="25" font-weight="700" fill="#B34521">12</text>
+<text x="40" y="288" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="700" fill="#162C43">Nuage 3D</text>
+<text x="40" y="311" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#435970">1 196 trames</text>
+<line x1="334.1524992" y1="288" x2="368.19482112000003" y2="288" stroke="#00786E" stroke-width="5" />
+<circle cx="334.1524992" cy="288" r="7" fill="#00786E"/>
+<circle cx="334.1524992" cy="288" r="4" fill="white"/>
+<circle cx="368.19482112000003" cy="288" r="7" fill="#00786E"/>
+<text x="321.1524992" y="294" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#435970">100,25</text>
+<rect x="378.19482112000003" y="274" width="80" height="28" fill="#FFFFFF"/>
+<text x="382.19482112000003" y="294" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#00786E">115,87</text>
+<text x="1053" y="296" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="25" font-weight="700" fill="#00786E">0</text>
+<line x1="40" y1="367" x2="1120" y2="367" stroke="#D6E0E7" stroke-width="1" />
+<text x="40" y="404" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#162C43">Début des 12 intervalles longs sur /scan</text>
+<text x="1120" y="404" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#435970">Temps écoulé depuis la première trame (s)</text>
+<line x1="59.0" y1="463" x2="59.0" y2="479" stroke="#435970" stroke-width="1" />
+<text x="59.0" y="501" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">0</text>
+<line x1="232.0" y1="463" x2="232.0" y2="479" stroke="#435970" stroke-width="1" />
+<text x="232.0" y="501" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">20</text>
+<line x1="405.0" y1="463" x2="405.0" y2="479" stroke="#435970" stroke-width="1" />
+<text x="405.0" y="501" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">40</text>
+<line x1="578.0" y1="463" x2="578.0" y2="479" stroke="#435970" stroke-width="1" />
+<text x="578.0" y="501" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">60</text>
+<line x1="751.0" y1="463" x2="751.0" y2="479" stroke="#435970" stroke-width="1" />
+<text x="751.0" y="501" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">80</text>
+<line x1="924.0" y1="463" x2="924.0" y2="479" stroke="#435970" stroke-width="1" />
+<text x="924.0" y="501" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">100</text>
+<line x1="1097.0" y1="463" x2="1097.0" y2="479" stroke="#435970" stroke-width="1" />
+<text x="1097.0" y="501" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">120</text>
+<line x1="59" y1="471" x2="1097" y2="471" stroke="#435970" stroke-width="1.5" />
+<line x1="127.74152577135" y1="471" x2="127.74152577135" y2="452" stroke="#B34521" stroke-width="2" />
+<circle cx="127.74152577135" cy="452" r="4" fill="#B34521"/>
+<line x1="192.81983012945" y1="471" x2="192.81983012945" y2="452" stroke="#B34521" stroke-width="2" />
+<circle cx="192.81983012945" cy="452" r="4" fill="#B34521"/>
+<line x1="234.4866330595" y1="471" x2="234.4866330595" y2="452" stroke="#B34521" stroke-width="2" />
+<circle cx="234.4866330595" cy="452" r="4" fill="#B34521"/>
+<line x1="315.98368831475" y1="471" x2="315.98368831475" y2="452" stroke="#B34521" stroke-width="2" />
+<circle cx="315.98368831475" cy="452" r="4" fill="#B34521"/>
+<line x1="424.5089488738" y1="471" x2="424.5089488738" y2="452" stroke="#B34521" stroke-width="2" />
+<circle cx="424.5089488738" cy="452" r="4" fill="#B34521"/>
+<line x1="428.7831448461" y1="471" x2="428.7831448461" y2="431" stroke="#B34521" stroke-width="2" />
+<circle cx="428.7831448461" cy="431" r="5" fill="#B34521"/>
+<text x="442.7831448461" y="436" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" fill="#B34521">Maximum à 42,75 s</text>
+<line x1="443.60677958745" y1="471" x2="443.60677958745" y2="452" stroke="#B34521" stroke-width="2" />
+<circle cx="443.60677958745" cy="452" r="4" fill="#B34521"/>
+<line x1="473.0786138443" y1="471" x2="473.0786138443" y2="452" stroke="#B34521" stroke-width="2" />
+<circle cx="473.0786138443" cy="452" r="4" fill="#B34521"/>
+<line x1="565.93736517695" y1="471" x2="565.93736517695" y2="452" stroke="#B34521" stroke-width="2" />
+<circle cx="565.93736517695" cy="452" r="4" fill="#B34521"/>
+<line x1="711.8361175431501" y1="471" x2="711.8361175431501" y2="452" stroke="#B34521" stroke-width="2" />
+<circle cx="711.8361175431501" cy="452" r="4" fill="#B34521"/>
+<line x1="761.4115717474501" y1="471" x2="761.4115717474501" y2="452" stroke="#B34521" stroke-width="2" />
+<circle cx="761.4115717474501" cy="452" r="4" fill="#B34521"/>
+<line x1="1085.27447263095" y1="471" x2="1085.27447263095" y2="452" stroke="#B34521" stroke-width="2" />
+<circle cx="1085.27447263095" cy="452" r="4" fill="#B34521"/>
+<text x="40" y="551" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#435970">Calcul sur les horodatages ROS des messages. Un intervalle long ne donne pas le nombre de trames perdues.</text>
+</svg>

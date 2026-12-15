@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="530" viewBox="0 0 1160 530" role="img" aria-labelledby="titre description">
+<title id="titre">Les coupes du nuage réduisent la dispersion des distances</title><desc id="description">Écarts-types médians de 295, 123 et 161 mm. La part moyenne de directions en anomalie passe de 35,9 % à 24,4 % ou 26,7 %.</desc>
+<rect x="0" y="0" width="1160" height="530" fill="#FFFFFF"/>
+<text x="40" y="40" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="700" fill="#00786E">G1 EDU    /    LIDAR    /    01</text>
+<text x="1120" y="40" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#435970">14 DÉC. 2026     •     ESSAI STATIQUE DE 120 s</text>
+<text x="40" y="89" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="31" font-weight="700" fill="#162C43">Les coupes du nuage réduisent la dispersion des distances</text>
+<line x1="40" y1="112" x2="1120" y2="112" stroke="#162C43" stroke-width="2" />
+<text x="40" y="160" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#162C43">Représentation</text>
+<text x="40" y="188" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#435970">Directions par trame</text>
+<text x="281" y="160" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#162C43">Dispersion par direction</text>
+<text x="281" y="188" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#435970">Médiane des écarts-types (mm)</text>
+<text x="709" y="160" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#162C43">Directions en anomalie</text>
+<text x="709" y="188" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#435970">Part moyenne par trame (%)</text>
+<line x1="281.0" y1="211" x2="281.0" y2="425" stroke="#D6E0E7" stroke-width="1" />
+<text x="281.0" y="449" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">0</text>
+<line x1="376.3333333333333" y1="211" x2="376.3333333333333" y2="425" stroke="#D6E0E7" stroke-width="1" />
+<text x="376.3333333333333" y="449" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">100</text>
+<line x1="471.66666666666663" y1="211" x2="471.66666666666663" y2="425" stroke="#D6E0E7" stroke-width="1" />
+<text x="471.66666666666663" y="449" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">200</text>
+<line x1="567.0" y1="211" x2="567.0" y2="425" stroke="#D6E0E7" stroke-width="1" />
+<text x="567.0" y="449" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">300</text>
+<line x1="709.0" y1="211" x2="709.0" y2="425" stroke="#D6E0E7" stroke-width="1" />
+<text x="709.0" y="449" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">0</text>
+<line x1="775.25" y1="211" x2="775.25" y2="425" stroke="#D6E0E7" stroke-width="1" />
+<text x="775.25" y="449" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">10</text>
+<line x1="841.5" y1="211" x2="841.5" y2="425" stroke="#D6E0E7" stroke-width="1" />
+<text x="841.5" y="449" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">20</text>
+<line x1="907.75" y1="211" x2="907.75" y2="425" stroke="#D6E0E7" stroke-width="1" />
+<text x="907.75" y="449" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">30</text>
+<line x1="974.0" y1="211" x2="974.0" y2="425" stroke="#D6E0E7" stroke-width="1" />
+<text x="974.0" y="449" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#435970">40</text>
+<text x="40" y="244" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="700" fill="#162C43">/scan natif</text>
+<text x="40" y="268" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#435970">360 directions</text>
+<rect x="281" y="233" width="281.18566666666663" height="25" fill="#B34521"/>
+<text x="573.1856666666666" y="253" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#B34521">295 mm</text>
+<rect x="709" y="233" width="237.8375" height="25" fill="#B34521"/>
+<text x="957.8375" y="253" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#B34521">35,9 %</text>
+<text x="40" y="318" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="700" fill="#162C43">Coupe 3D</text>
+<text x="40" y="342" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#435970">90 directions</text>
+<rect x="281" y="307" width="117.54599999999999" height="25" fill="#00786E"/>
+<text x="409.546" y="327" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#00786E">123 mm</text>
+<rect x="709" y="307" width="161.45125000000002" height="25" fill="#00786E"/>
+<text x="881.4512500000001" y="327" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#00786E">24,4 %</text>
+<text x="40" y="392" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="700" fill="#162C43">Coupe 3D</text>
+<text x="40" y="416" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#435970">136 directions</text>
+<rect x="281" y="381" width="153.52479999999997" height="25" fill="#2862A4"/>
+<text x="445.52479999999997" y="401" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#2862A4">161 mm</text>
+<rect x="709" y="381" width="176.95375" height="25" fill="#2862A4"/>
+<text x="896.95375" y="401" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#2862A4">26,7 %</text>
+<line x1="40" y1="470" x2="1120" y2="470" stroke="#D6E0E7" stroke-width="1" />
+<text x="40" y="504" text-anchor="start" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#435970">Anomalie = absence de retour ou écart absolu supérieur à 100 mm par rapport à la médiane de la direction.</text>
+</svg>
