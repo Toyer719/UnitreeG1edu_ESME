@@ -67,6 +67,9 @@ SUJETS_SEANCE = {
     "/voix/son": None, "/voix/commande": None, "/g1_jetson/etat": None, "/camera_poitrine/etat": None,
     # vague 7 (section 14 du plan) : le recalage sur les mires et l'état de la caméra de la tête
     "/recalage/etat": 2.0, "/recalage/demande": None, "/camera_tete/etat": None,
+    # 15/12/2026 : ce que la carte vivante (g1_nav/carte_vivante.py) retire de la carte du lieu pour le calcul du
+    # chemin (obstacles ignorés autour du robot et des points placés ; taches écartées, si la règle est activée)
+    "/carte_vivante/etat": 1.0,
     # journaux de tous les nœuds (Nav2, pont, guide… y compris ceux du conteneur du Jetson)
     "/rosout": 50.0,
 }

@@ -453,6 +453,45 @@ def detecteur(liste):
     return None, None
 
 
+def noeud_de_g1_nav(liste, nom, module):
+    """Renvoie (action, paramètres) d'un nœud de g1_nav, installé (Node) ou non (python3 -m)."""
+    from launch.actions import ExecuteProcess
+    for a in liste:
+        if isinstance(a, Node):
+            if a._Node__node_name == nom:
+                return a, {k: v if isinstance(v, (bool, int, float)) else texte(v)
+                           for k, v in parametres(a).items()}
+        elif isinstance(a, ExecuteProcess) and a.name and texte(a.name) == nom:
+            cmd = [texte(c) for c in a.cmd]
+            assert module in cmd and f'__node:={nom}' in cmd
+            return a, dict(cmd[i + 1].split(':=', 1) for i, c in enumerate(cmd) if c == '-p')
+    return None, None
+
+
+def test_carte_vivante_avec_nav2(lancement, dossier):
+    """Correction du 15/12/2026 : la carte du lieu corrigée par le LiDAR, pour Nav2 seulement."""
+    for simu in ('true', 'false'):
+        liste = actions(lancement, dossier, simu=simu, moteur='nav2')
+        action, p = noeud_de_g1_nav(liste, 'carte_vivante', 'g1_nav.carte_vivante')
+        assert action is not None, f'carte_vivante manque (simu:={simu})'
+        assert str(p['lieu']) == str(dossier) and p['etage'] == 'rdc'
+        assert str(p['use_sim_time']).lower() == simu
+        # lancée avant Nav2 : la carte de coût globale attend /carte_vivante pour démarrer
+        ordre = [a for a in liste if a is action or (isinstance(a, Node)
+                                                     and a._Node__node_name == 'planner_server')]
+        assert ordre[0] is action
+        # relancée si elle s'arrête (relecture du 15/12) : sans elle, le calcul du chemin
+        # garderait la dernière carte corrigée, ou attendrait la carte pour toujours
+        assert action._ExecuteLocal__respawn is True
+        assert 0.0 < action._ExecuteLocal__respawn_delay <= 5.0
+        # elle seule : le détecteur de personnes, lancé de la même façon, ne l'est pas
+        autre, _ = noeud_de_g1_nav(liste, 'detecteur_personnes', 'g1_nav.personnes')
+        assert autre is not None and autre._ExecuteLocal__respawn is False
+    for moteur in ('unitree', 'factice'):
+        liste = actions(lancement, dossier, simu='true', moteur=moteur)
+        assert noeud_de_g1_nav(liste, 'carte_vivante', 'g1_nav.carte_vivante') == (None, None)
+
+
 def test_detecteur_de_personnes(lancement, dossier):
     """Vague 4 (section 11.4) : personnes:=true par défaut, avec le lieu pour la carte."""
     liste = actions(lancement, dossier, simu='true', moteur='nav2')

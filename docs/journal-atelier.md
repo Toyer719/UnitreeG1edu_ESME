@@ -1607,3 +1607,118 @@ Travail de l'agent Passants, coupé par la limite d'utilisation juste avant la f
   `g1-jetson journal | grep nuage` (attendu : « nuage du LiDAR reçu … 3 5xx points ») ; puis une personne immobile à
   2 m devant le robot en marche lente : ralentissement à 1 m, arrêt à 40 cm ; télécommande en main. À surveiller :
   les bras du robot en marche (faux arrêts ?) et la charge du Jetson.
+
+## 15/12/2026 : le robot se fie à ses capteurs avant la carte (« Y aller » bloqué par les défauts de la carte)
+
+- **Demande de l'utilisateur** : « quand il se fie trop à la map qui a des défauts ça va bloquer le robot, donc il faut
+  qu'il se fie plus à ses capteurs et son LiDAR pour pouvoir avancer, dévier ou s'arrêter ». La carte sert à se situer.
+- **Diagnostic** (boîte noire `journaux/seances/2026-12-14_14h17`, lue sans rien modifier) :
+  - 14:20:24 → 14:21:08 : 22 × « Starting point in lethal space » (29 sur la séance) : le robot était en
+    (3,05 ; −4,38), à 0,35 m exactement d'un groupe de tables de la carte du scan, dans un passage d'un mètre. Le
+    planificateur Smac refuse un départ à moins de `robot_radius` (0,35 m) de la moindre case occupée de la carte,
+    sans regarder ce que voit le LiDAR ;
+  - le guide a alors marqué bouchés les couloirs n_1–n_3 et n_1–n_2 (120 s) et refusé une dizaine de « Y aller »
+    (« Aucun chemin libre… ») : un souvenir, pas ce que le robot voyait ;
+  - 14:22 → 14:27 : retour à l'accueil arrêté à 41 cm du point pendant 5 min : à moins de 0,5 m du but, MPPI tourne
+    le robot vers la flèche (opposée au sens d'arrivée), puis demande des vitesses de 2 à 3 cm/s que le pont ne
+    transmet pas (minimum 0,2 m/s) ; le guide restait « retour » sans jamais conclure. Même cause 45 cm avant « 1 ».
+- **Ce qui existait déjà** : la carte de coût locale (MPPI : dévier) et le Collision Monitor (ralentir, s'arrêter) ne
+  lisent que le LiDAR. Seul le calcul du chemin lisait la carte du lieu telle quelle.
+- **Correction 1, la carte vivante** (`g1_nav/carte_vivante.py`, nœud `carte_vivante`, lancé avec Nav2 en simulation
+  comme sur le robot, relancé par `ros2 launch` après 2 s s'il s'arrête) : `map_server → /map → carte_vivante →
+  /carte_vivante → static_layer` de la carte de coût globale (`map_topic` dans `nav2_g1_reel.yaml` et
+  `nav2_g1_simu.yaml`). `/map` ne change pas (Atelier, RViz, AMCL). Trois règles :
+  1. **là où le robot se tient, il n'y a pas d'obstacle** : les cases occupées à moins de 0,40 m de la position
+     actuelle du robot sont ignorées : plus de « Starting point in lethal space ». Un mur ou un gros obstacle ne
+     l'est que tant que le robot est là ; une petite tache (100 cases au plus, 0,25 m²) le reste 20 s après son
+     passage. Position inconnue ou périmée : le disque se referme ;
+  2. **le LiDAR voit le sol à la place d'une petite tache** : écrite et testée, mais **désactivée par défaut**
+     (réglage `ecarter_par_le_sol` du nœud). Dans `/points`, le relais ramène au sol tout ce qui est plus bas que
+     15 cm + 5,2 cm par mètre : un objet de 10 à 20 cm est indiscernable du sol, la règle effacerait la tache qui le
+     représente, alors que ni la carte locale (à partir de 15 cm) ni le Collision Monitor (10 cm) ne le voient.
+     Activée : 5 mesures, sol vu sur la moitié des cases, aucun obstacle (0,15 à 1,9 m) sur la tache ni à une case
+     d'elle, portée 3,5 m ; rétablie à la première mesure d'obstacle, rien ne l'écarte de nouveau pendant 60 s ;
+  3. **un point placé par l'utilisateur est libre** : même disque de 0,40 m autour des salles et des nœuds, sauf à
+     moins de 0,25 m d'un mur ou d'un gros obstacle (le disque ouvrirait le mur) : là, seules les petites taches
+     sont dégagées et le journal demande de déplacer le point.
+  Rien n'est corrigé tant que le robot n'est pas repéré ; tout est oublié quand la position saute (plus de 1 m, ou
+  plus de 0,3 m à plus de 1,5 m/s), quand le compteur `sauts` de `/reperage/etat` augmente ou quand le repérage est
+  retrouvé. 2 corrections par seconde au plus (la carte de coût globale ne relit sa carte qu'une fois par seconde) ;
+  la carte n'est republiée que si elle change. État chaque seconde sur `/carte_vivante/etat` (JSON, gardé par la
+  boîte noire). numpy seul.
+- **Correction 2, l'arrivée** (`guide.py`, `routeur.py`) : avec Nav2, la dernière pose du trajet est dans le sens de
+  la marche (`Routeur.poses(arrivee_en_marche=True)`) ; une fois au point, le guide tourne le robot vers la flèche
+  (action Spin de Nav2, déjà utilisée au point principal) si l'écart dépasse 0,4 rad dans une salle. À moins de
+  0,5 m du but et immobile depuis 10 s (`DELAI_ARRIVEE_PROCHE_S`), le guide accepte l'arrivée et l'écrit au journal.
+- **Correction 3, les couloirs marqués bouchés** : si tous les chemins vers la cible passent par un couloir que le
+  guide avait marqué bouché, il oublie ces marques et le robot retourne voir, au lieu de refuser. Un seul couloir
+  bouché avec un détour possible : le détour, comme avant.
+- **Relecture indépendante** (un agent sans mon raisonnement, scripts de reproduction à l'appui) : 9 défauts dans la
+  première version, tous traités avant le commit :
+  1. règle 2 : un objet bas pris pour du sol, sa tache effacée → règle désactivée par défaut ;
+  2. « Y aller » ou « Ramener » pendant la rotation d'arrivée : la rotation continuait sous le nouveau trajet, puis
+     `AttributeError` dans le pas du guide et le nœud s'arrêtait (3 plantages sur 4 essais) → `MoteurNav2.demarrer`
+     et `tourner` arrêtent d'abord ce qui tourne, `_reste()` ignore le retour d'une rotation, `Guide.aller` annule
+     la rotation en cours (0 plantage sur 8) ;
+  3. règle 2 : un obstacle fin vu une mesure sur quatre finissait écarté pour toujours → rétablie dès la première
+     mesure, compte non remis à zéro par une mesure « sol seul », 60 s sans nouvel écart ;
+  4. règle 2 : mesure sautée quand le nuage est plus récent que la dernière position → repli sur la position la plus
+     récente si elle est à moins de 0,25 s (0 mesure sautée sur 40 puis 10 × 8 au banc), avertissement après 10 s ;
+  5. règle 1 : un repérage qui dérive ou saute de moins d'un mètre balayait un couloir à travers un mur → plus de
+     trace sur les murs, saut détecté aussi par la vitesse et par le compteur du relais ;
+  6. règle 1 : la trace de 20 s le long d'un mur fin y ouvrait un passage → trace gardée pour les petites taches
+     seulement ;
+  7. `carte_vivante` sans relance : arrêté, il laissait pour toujours la dernière carte corrigée → `respawn` ;
+  8. la minuterie « immobile près du but » gardée d'un départ à l'autre → remise à zéro dans `_partir` et
+     `_reprendre` ;
+  9. règle 3 : un point à 10 cm d'un mur fin y ouvrait un passage permanent → limite de 0,25 m.
+  En plus : la carte était publiée par une liste Python (65 ms pour un million de cases) → `array` (0,4 ms).
+- **Arrêt propre** : `carte_vivante` s'arrête sans trace d'erreur au Ctrl+C (mêmes aides que le relais et le guide).
+- **Boîte noire** : `/carte_vivante/etat` ajouté aux sujets enregistrés (1 Hz, `atelier/lieu/seance.py`).
+  **Critère 16** : `carte_vivante` fait partie des nœuds que l'hôte doit voir (images amd64 et arm64).
+  **Critère 42** : le piéton `pieton_sud` est retiré de la scène (`sans_pieton_sud`, `tests_e2e/commun.sh`) : il
+  passe à 2,66 m de l'accueil toutes les 54 s et, selon l'instant du départ, le guide le prenait pour le visiteur à
+  accompagner (« visiteur choisi (personne n° 7, à 2.5 m) ») : le robot l'attendait au lieu de partir. Le
+  comportement du produit n'est pas changé : un passant à moins de 2,5 m au départ peut être pris pour le visiteur.
+- **Tests** : `test_carte_vivante.py` (26 : les trois règles, la règle 2 désactivée puis activée, l'assise d'une
+  chaise qui empêche d'écarter, l'obstacle fin vu une mesure sur quatre, le mur fin longé sur 4 m sans passage
+  ouvert, le point trop près d'un mur, les sauts, et les mesures réelles du 14/12), `test_noeud_carte_vivante.py`
+  (3, le vrai nœud ROS avec la carte d'avant le nettoyage à la main et dix vraies mesures du LiDAR : par défaut le
+  LiDAR ne retire rien et une tache n'est ignorée que près du robot ; règle 2 activée, cinq des six taches gommées à
+  la main le 14/12 sont écartées, 39 cases, rien d'autre, puis tout est oublié quand le repérage saute ; arrêt
+  propre), données `test/donnees/seance_2026_12_14_carte_et_nuages.npz`. Moteur, guide, comportement, routeur,
+  réglages, lancement : 22 nouveaux tests, 6 adaptés. `ws/src/g1_nav/test` : **386 réussis, 4 sautés** (336 avant).
+  Tests de l'Atelier et de Docker qui dépendent de `g1_nav` (13 fichiers) : 530 réussis. Les 26 tests de la carte
+  vivante passent aussi dans les deux images reconstruites (numpy 1.21.5 du conteneur ; arm64 émulé).
+- **Essai en simulation** (`~/robot-g1-donnees/capteurs_avant_carte/` : scripts, résultats, journaux ; Atelier
+  d'essai sur le port 8172, domaine 172) : copie du lieu demo dont la carte reçoit 98 fausses cases occupées (une
+  tache à 30 cm de l'accueil, une à 25 cm de hall_nord, une fausse « porte » de 0,76 m dans le couloir nord ; rien
+  dans le monde Gazebo). « Y aller » vers l'amphi puis retour automatique :
+  - **avant** (code du commit 968a331, compilé à part) : 15 × « Starting point in lethal space », bloque → detour →
+    bloque → echec « Aucun autre chemin de « accueil » à « amphi » » : la panne du 14/12 reproduite ;
+  - **après** (version finale, règle 2 désactivée) : 0 refus de Nav2, arrivé en 28 s à 0,20 m du point et 5° de la
+    flèche (rotation faite par le guide), revenu en 25 s à 0,07 m du point principal et 6° de sa flèche.
+- **Scénarios de bout en bout rejoués sur la version finale** (`tests_e2e/tout.sh`, journaux
+  `journaux/e2e_2026-12-15_17h18` et `17h54`, sorties dans `~/robot-g1-donnees/capteurs_avant_carte/journaux/final/`) :
+  **22 réussis** : 4, 5, 16 (images amd64 et arm64, `carte_vivante` vu de l'hôte), 17, 18, 19, 20, 21, 22, 23,
+  24 (20 trajets, 0 contact causé par le robot), 25 (foule : 20 arrivées sur 20, 0 contact causé par le robot), 26,
+  27, 34, 36, 38, 41, 42, 45, 46, 47. Les 26 autres critères (scan, interface, caméra, voix, mires…) ne passent pas
+  par la navigation et n'ont pas été rejoués.
+  - Le **19** a échoué une fois (« Aucun autre chemin de « couloir_nord_1 » à « accueil » ») pendant que trois
+    simulations tournaient à la fois (charge 40 sur 16 fils), puis réussi (245 s) avec deux. Sa marge est faible
+    depuis toujours : après un détour qui commence par un demi-tour, le robot « avance de nouveau » 8,3 à 9 s après
+    le départ (cinq passes depuis le 13/12) alors que le guide renonce à 10 s (`DELAI_DEPART_S` + `DELAI_DETOUR_S`).
+    **Non corrigé** : à surveiller sur le robot (« bloque » puis « echec » juste après un « détour »).
+  - Le **24** avait échoué une fois avec la première version (1 contact causé par un piéton qui s'écarte, 0 par le
+    robot), puis réussi deux fois (première version, version finale). Sept passes réussies avant le 15/12.
+  - Trois simulations à la fois saturent le PC : en simulation, chaque nœud Python consomme un demi-cœur à cause de
+    `/clock` (975 Hz). Deux voies au plus (`E2E_DOMAINE=36` et `37`).
+- **Charge du nœud** : au banc de la relecture (TF à 50 et 20 Hz comme le relais, pas de `/clock`), 4 à 7 % d'un cœur
+  du PC, 10,6 % avec la règle 2 et un nuage à 10 Hz. Pas mesuré sur le Jetson.
+- **Limites, dites à l'utilisateur** : rien de tout cela n'a tourné sur le vrai robot (ni la correction du LiDAR du
+  14/12, commit 205e339) ; règle 2 désactivée, une fausse tache loin du robot reste un obstacle pour le calcul du
+  chemin (contournée ; si elle bouche un passage étroit, il faut la gommer à la main dans la carte) ; un gros
+  obstacle faux de la carte n'est jamais retiré ; le calcul du chemin voit le disque du robot avec 1,5 s de retard
+  au plus ; un passant à moins de 2,5 m au départ peut être pris pour le visiteur ; MPPI trop lent sur le Jetson :
+  pas traité. Rapport technique (`docs/word/Atelier_G1_rapport_technique.docx`) pas mis à jour ; dossier technique
+  mis à jour (section 6.5, 32 pages).

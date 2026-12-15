@@ -112,7 +112,7 @@ fi
 
 # --- 3. Ce que voit l'hôte -----------------------------------------------------------------
 dire "3. l'hôte (domaine $ROS_DOMAIN_ID, hors du conteneur) doit voir les nœuds et les états (90 s au plus)"
-"$PY" "$OUTILS16" observer --noeuds pont_g1,odom_vers_tf,guide,bt_navigator,map_server --delai 90 \
+"$PY" "$OUTILS16" observer --noeuds pont_g1,odom_vers_tf,carte_vivante,guide,bt_navigator,map_server --delai 90 \
   > "$TRAVAIL/observation.json" 2> "$TRAVAIL/journaux/observer.log"
 code=$?
 docker logs "$G1_JETSON_NOM" > "$TRAVAIL/journaux/conteneur.log" 2>&1
@@ -128,10 +128,10 @@ EOF
 [ $code -eq 0 ] || echoue "l'hôte ne voit pas tout ce qu'il faut (bilan ci-dessus, journal du conteneur : $TRAVAIL/journaux/conteneur.log)"
 # La même chose avec l'outil de tous les jours, depuis l'hôte
 ros2 node list --no-daemon > "$TRAVAIL/journaux/node_list.log" 2>&1
-for n in pont_g1 odom_vers_tf guide bt_navigator map_server; do
+for n in pont_g1 odom_vers_tf carte_vivante guide bt_navigator map_server; do
   grep -qx "/$n" "$TRAVAIL/journaux/node_list.log" || echoue "ros2 node list (hôte, domaine $ROS_DOMAIN_ID) ne montre pas /$n"
 done
-dire "   ros2 node list --no-daemon (hôte) : $(wc -l < "$TRAVAIL/journaux/node_list.log") nœuds, dont pont_g1, odom_vers_tf, guide, bt_navigator, map_server"
+dire "   ros2 node list --no-daemon (hôte) : $(wc -l < "$TRAVAIL/journaux/node_list.log") nœuds, dont pont_g1, odom_vers_tf, carte_vivante, guide, bt_navigator, map_server"
 
 # --- 4. Verrou depuis l'hôte ---------------------------------------------------------------
 dire "4. /pont/arret true publié par l'hôte : arret_verrouille en moins de 3 s"
@@ -223,7 +223,7 @@ if [ "$E2E_ARM64" = 1 ]; then
   G1_CYCLONEDDS_URI="$URI_LO" G1_JETSON_ARCH=arm64 g1-jetson demarrer --local --lieu essai --etage rdc \
     > "$TRAVAIL/journaux/demarrer_arm64.log" 2>&1 \
     || echoue "g1-jetson demarrer (arm64) a échoué ($(tail -n 4 "$TRAVAIL/journaux/demarrer_arm64.log" | tr '\n' ' '))"
-  CYCLONEDDS_URI="$URI_LO" "$PY" "$OUTILS16" observer --noeuds pont_g1,odom_vers_tf,guide,bt_navigator,map_server \
+  CYCLONEDDS_URI="$URI_LO" "$PY" "$OUTILS16" observer --noeuds pont_g1,odom_vers_tf,carte_vivante,guide,bt_navigator,map_server \
     --delai 300 > "$TRAVAIL/observation_arm64.json" 2> "$TRAVAIL/journaux/observer_arm64.log" \
     || { docker logs "$G1_JETSON_NOM" > "$TRAVAIL/journaux/conteneur_arm64.log" 2>&1;
          echoue "image arm64 : l'hôte ne voit pas tout ($(cat "$TRAVAIL/observation_arm64.json"))"; }

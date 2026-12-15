@@ -11,9 +11,9 @@ import math
 from atelier import RACINE
 from atelier.lieu import copier_lieu, valider_message
 from atelier.lieu.comportement import DELAIS_GUIDE, ETATS_GUIDE
-from g1_nav.guide import (DELAI_BLOQUE_S, DELAI_DEPART_S, DELAI_DETOUR_S, DELAI_PASSANT_PARTI_S,
-                          DELAI_TF_PERDU_S, DISTANCE_PASSANT_M, ecart_angle, Guide,
-                          PERSISTANCE_DEVANT_S, SEUIL_ORIENTATION_RAD)
+from g1_nav.guide import (DELAI_ARRIVEE_PROCHE_S, DELAI_BLOQUE_S, DELAI_DEPART_S, DELAI_DETOUR_S,
+                          DELAI_PASSANT_PARTI_S, DELAI_TF_PERDU_S, DISTANCE_PASSANT_M,
+                          ecart_angle, Guide, PERSISTANCE_DEVANT_S, SEUIL_ORIENTATION_RAD)
 from g1_nav.moteurs import etat_repos, MoteurFactice
 from g1_nav.routeur import Routeur
 from g1_nav.visiteur import lire_personnes, Personne, personne_devant, SuiviVisiteur
@@ -33,17 +33,26 @@ class Horloge:
 
 
 class MoteurTournant(MoteurFactice):
-    """Moteur factice qui arrive avec un cap faux de erreur_cap, et sait tourner sur place."""
+    """
+    Moteur factice qui arrive avec un cap faux de erreur_cap, et sait tourner sur place.
+
+    fleche : fonction qui donne le cap de la flèche du point d'arrivée (le banc la fournit), ou
+    None. Avec elle, le robot arrive à erreur_cap de la flèche, quel que soit le cap de la
+    dernière pose reçue (depuis le 15/12/2026, le guide la donne dans le sens de la marche).
+    """
 
     def __init__(self, *args, erreur_cap=0.35, residu=0.0, **kwargs):
         super().__init__(*args, **kwargs)
         self.erreur_cap = erreur_cap
         self.residu = residu
         self.rotations = []
+        self.recues = []                # poses reçues à chaque demarrer()
+        self.fleche = None
         self._rotation = None
 
     def demarrer(self, poses):
         self._rotation = None
+        self.recues.append(list(poses))
         return super().demarrer(poses)
 
     def annuler(self):
@@ -70,7 +79,8 @@ class MoteurTournant(MoteurFactice):
         e = super().etat()
         if avant and e['arrive'] and self.erreur_cap:
             x, y, cap = self.position
-            self.position = (x, y, cap + self.erreur_cap)
+            fleche = self.fleche() if self.fleche is not None else None
+            self.position = (x, y, (cap if fleche is None else fleche) + self.erreur_cap)
         return e
 
 
@@ -103,6 +113,7 @@ class Banc:
                            recalage=lambda: self.recalage_en_cours)
         # /pont/etat (section 12.15) : comme le vrai pont, le dernier état reçu est republié 2 fois
         # par seconde pendant tourner(), sauf si le pont est mort (pont_mort)
+        self.moteur.fleche = self.fleche
         self.pont_dernier = None
         self.pont_mort = False
         self._prochain_pont = None
@@ -117,6 +128,19 @@ class Banc:
 
     def _position(self):
         return None if self.sans_position else self.moteur.position
+
+    def fleche(self):
+        """Cap de la flèche du point où va le guide (une salle), ou None."""
+        cible = self.guide._cible
+        if cible is None or not self.routeur.a_une_fleche(cible):
+            return None
+        return self.routeur.pose_arrivee(cible)[2]
+
+    def arriver_en_visite(self, duree_s=60.0):
+        """Va au bout de la visite et oublie la rotation faite à l'arrivée dans la salle."""
+        etat = self.tourner(duree_s)
+        self.moteur.rotations.clear()
+        return etat
 
     def _personnes(self):
         if not self.detecteur:
@@ -293,11 +317,88 @@ def test_orientation_reessayee_puis_attente(dossier):
     banc = Banc(dossier, erreur_cap=0.6, residu=0.2, delai_avant_retour_s=1.0)
     moteur = banc.moteur
     banc.guide.aller('amphi')
-    banc.tourner(60.0)
+    banc.arriver_en_visite()
     banc.tourner(80.0, jusqu_a=('attente',))
     assert banc.guide.etat()['etat'] == 'attente'
     assert len(moteur.rotations) == 3          # 0,2 rad de reste à chaque fois : 3 essais
     assert banc.codes()[-1] == 'retour_arrive'
+
+
+def espionner(moteur):
+    """Note chaque annuler() et demarrer() du moteur : (nom, une rotation était en cours)."""
+    appels = []
+    annuler, demarrer = moteur.annuler, moteur.demarrer
+
+    def annuler_note():
+        appels.append(('annuler', moteur._rotation is not None))
+        annuler()
+
+    def demarrer_note(poses):
+        appels.append(('demarrer', moteur._rotation is not None))
+        return demarrer(poses)
+    moteur.annuler, moteur.demarrer = annuler_note, demarrer_note
+    return appels
+
+
+def jusqu_a_la_rotation(banc, duree_s=120.0):
+    """Fait tourner le banc jusqu'à ce que le robot tourne sur place vers la flèche."""
+    for _ in range(int(round(duree_s / PAS_S))):
+        banc.tourner(PAS_S, jusqu_a=())
+        if banc.moteur._rotation is not None:
+            return
+    raise AssertionError(f'pas de rotation sur place en {duree_s:.0f} s')
+
+
+def test_y_aller_pendant_la_rotation_d_arrivee(dossier):
+    """
+    « Y aller » pendant la rotation d'arrivée : la rotation est arrêtée, puis le trajet part.
+
+    Correction du 15/12/2026 (relecture, défaut 2) : le guide oubliait la rotation sans
+    l'arrêter. Avec Nav2, elle continuait sous le nouveau trajet (deux commandes de vitesse),
+    et son dernier retour faisait planter le pas du guide (test_moteur_nav2.py).
+    """
+    # 1. pendant la rotation d'arrivée d'une visite
+    banc = Banc(dossier, erreur_cap=1.2)
+    banc.guide.aller('amphi')
+    jusqu_a_la_rotation(banc)
+    assert banc.guide.etat()['etat'] == 'en_route'
+    appels = espionner(banc.moteur)
+    assert banc.guide.aller('b204')
+    assert appels[0] == ('annuler', True) and appels[-1] == ('demarrer', False)
+    assert ('demarrer', True) not in appels
+    etat = banc.guide.etat()
+    assert etat['etat'] == 'en_route' and etat['cible'] == 'b204'
+    etat = banc.tourner(120.0)
+    assert etat['etat'] == 'arrive' and etat['cible'] == 'b204'
+    banc.conformes()
+    # 2. pendant la rotation d'arrivée du retour, au point principal
+    banc = Banc(dossier, erreur_cap=1.2, delai_avant_retour_s=1.0)
+    banc.guide.aller('amphi')
+    banc.arriver_en_visite()
+    banc.tourner(5.0, jusqu_a=('retour',))
+    jusqu_a_la_rotation(banc)
+    assert banc.guide.etat()['mission'] == 'retour'
+    appels = espionner(banc.moteur)
+    assert banc.guide.aller('amphi')
+    assert appels[0] == ('annuler', True) and appels[-1] == ('demarrer', False)
+    etat = banc.guide.etat()
+    assert etat['etat'] == 'en_route' and etat['mission'] == 'visite'
+    assert banc.tourner(120.0)['etat'] == 'arrive'
+    banc.conformes()
+    # 3. la navigation n'est pas prête : le robot ne tourne plus pendant l'attente
+    banc = Banc(dossier, erreur_cap=1.2)
+    banc.guide.aller('amphi')
+    jusqu_a_la_rotation(banc)
+    banc.guide.preparation = lambda: ('attendre', 'Nav2 démarre')
+    assert banc.guide.aller('b204')
+    assert banc.guide.etat()['etat'] == 'attente'
+    assert banc.moteur._rotation is None and not banc.moteur.etat()['en_cours']
+    position = banc.moteur.position
+    banc.tourner(4.0, jusqu_a=())
+    assert banc.moteur.position == position and banc.guide.etat()['etat'] == 'attente'
+    banc.guide.preparation = None
+    etat = banc.tourner(PAS_S, jusqu_a=())
+    assert etat['etat'] == 'en_route' and etat['cible'] == 'b204'
 
 
 def test_pas_de_retour_quand_demande_ou_lieu_le_refusent(dossier):
@@ -651,6 +752,73 @@ def test_perdu_puis_retrouve(dossier):
     banc.conformes()
 
 
+def test_immobile_pres_du_but_la_mesure_repart_de_zero_a_la_reprise(dossier):
+    """
+    Arrêté près du but, perdu, puis retrouvé : pas d'arrivée acceptée dès la reprise.
+
+    Correction du 15/12/2026 (relecture, défaut 8) : la mesure « immobile près du but » n'était
+    pas remise à zéro au nouveau départ. Après 3 s d'immobilité et 12 s de repérage perdu,
+    l'arrivée était acceptée 0,4 s après la reprise (« immobile depuis 15 s »).
+    """
+    banc = Banc(dossier, erreur_cap=0.0, delai_perdu_s=30.0)
+    banc.guide.aller('amphi')
+
+    def pres_du_but(guide, moteur):
+        reste = guide.etat()['reste_m']
+        return reste is not None and reste < 0.45
+
+    def acceptees():
+        return [m for m in banc.messages if 'arrivée acceptée' in m]
+
+    # le robot s'arrête à moins de 0,5 m du point : la mesure commence (1 s plus tard)
+    for _ in range(300):
+        banc.tourner(PAS_S, obstacle=pres_du_but, jusqu_a=())
+        if banc.moteur.bloque:
+            break
+    assert banc.moteur.bloque
+    banc.tourner(4.0, obstacle=pres_du_but, jusqu_a=())
+    assert banc.guide.etat()['etat'] == 'en_route' and not acceptees()
+    banc.perdu = 'repérage perdu'
+    banc.tourner(12.0, obstacle=pres_du_but, jusqu_a=())
+    assert banc.guide.etat()['etat'] == 'perdu'
+    banc.perdu = None
+    reprise = banc.horloge.t
+    # reprise : toujours immobile, mais il faut de nouveau 10 s avant d'accepter l'arrivée
+    banc.tourner(DELAI_ARRIVEE_PROCHE_S - 0.6, obstacle=pres_du_but, jusqu_a=())
+    assert banc.guide.etat()['etat'] == 'en_route' and not acceptees()
+    banc.tourner(2.0, obstacle=pres_du_but, jusqu_a=())
+    assert len(acceptees()) == 1 and 'immobile depuis 10 s' in acceptees()[0]
+    assert banc.horloge.t - reprise >= DELAI_ARRIVEE_PROCHE_S
+    assert banc.tourner(30.0, obstacle=pres_du_but)['etat'] == 'arrive'
+    banc.conformes()
+
+
+def test_moteur_qui_renonce_pres_du_but_nouvelle_mesure(dossier):
+    """Le moteur renonce près du but : au nouvel essai, la mesure d'immobilité repart de zéro."""
+    banc = Banc(dossier, erreur_cap=0.0)
+    banc.guide.aller('amphi')
+
+    def pres_du_but(guide, moteur):
+        reste = guide.etat()['reste_m']
+        return reste is not None and reste < 0.45
+
+    for _ in range(300):
+        banc.tourner(PAS_S, obstacle=pres_du_but, jusqu_a=())
+        if banc.moteur.bloque:
+            break
+    banc.tourner(DELAI_ARRIVEE_PROCHE_S - 1.0, obstacle=pres_du_but, jusqu_a=())
+    assert not [m for m in banc.messages if 'arrivée acceptée' in m]
+    banc.moteur.echouer()                  # Nav2 abandonne : le guide renvoie la fin du trajet
+    essai = banc.horloge.t
+    banc.tourner(DELAI_ARRIVEE_PROCHE_S - 0.6, obstacle=pres_du_but, jusqu_a=())
+    assert any('nouvel essai' in m for m in banc.messages)
+    assert banc.guide.etat()['etat'] == 'en_route'
+    assert not [m for m in banc.messages if 'arrivée acceptée' in m]
+    banc.tourner(2.0, obstacle=pres_du_but, jusqu_a=())
+    assert [m for m in banc.messages if 'arrivée acceptée' in m]
+    assert banc.horloge.t - essai >= DELAI_ARRIVEE_PROCHE_S
+
+
 def test_perdu_trop_longtemps_echec_sans_retour(dossier):
     banc = Banc(dossier, delai_perdu_s=15.0, delai_avant_retour_s=1.0)
     banc.guide.aller('b204')
@@ -837,7 +1005,7 @@ def test_verrou_pendant_le_retour_et_l_orientation(dossier):
     # la rotation finale au point principal est annulée elle aussi
     banc2 = Banc(dossier, delai_avant_retour_s=1.0, erreur_cap=0.6)
     banc2.guide.aller('amphi')
-    banc2.tourner(60.0)
+    banc2.arriver_en_visite()
     banc2.tourner(60.0, jusqu_a=())
     while not banc2.moteur.rotations:
         banc2.tourner(PAS_S, jusqu_a=())
@@ -1406,6 +1574,7 @@ def banc_qui_depasse(dossier, depassement, **reglages):
     banc.moteur = MoteurQuiDepasse(depart=PRINCIPAL, vitesse=0.5, horloge=banc.horloge,
                                    erreur_cap=0.6, depassement=depassement)
     banc.guide.moteur = banc.moteur
+    banc.moteur.fleche = banc.fleche
     assert m is not banc.moteur
     return banc
 
@@ -1414,7 +1583,7 @@ def test_rotation_qui_depasse_oscille_avec_la_tolerance_de_la_simulation(dossier
     """Dépassement de 0,3 rad (rotation jamais sous 0,3 rad/s) et seuil de 0,09 : 3 essais."""
     banc = banc_qui_depasse(dossier, 0.3)
     banc.guide.aller('amphi')
-    banc.tourner(60.0)
+    banc.arriver_en_visite()
     banc.tourner(80.0, jusqu_a=('attente',))
     assert banc.guide.etat()['etat'] == 'attente'
     rotations = banc.moteur.rotations
@@ -1425,7 +1594,7 @@ def test_tolerance_relevee_une_seule_rotation(dossier):
     """Avec le pont, tolérance de 0,4 rad : une rotation, puis attente (pas d'aller-retour)."""
     banc = banc_qui_depasse(dossier, 0.3, tolerance_orientation_rad=0.4)
     banc.guide.aller('amphi')
-    banc.tourner(60.0)
+    banc.arriver_en_visite()
     banc.tourner(80.0, jusqu_a=('attente',))
     assert banc.guide.etat()['etat'] == 'attente' and len(banc.moteur.rotations) == 1
     _, _, cap = banc.moteur.position
@@ -1433,7 +1602,7 @@ def test_tolerance_relevee_une_seule_rotation(dossier):
     # arrivé déjà dans la tolérance : aucune rotation
     banc = banc_qui_depasse(dossier, 0.3, tolerance_orientation_rad=0.7)
     banc.guide.aller('amphi')
-    banc.tourner(60.0)
+    banc.arriver_en_visite()
     banc.tourner(80.0, jusqu_a=('attente',))
     assert banc.guide.etat()['etat'] == 'attente' and banc.moteur.rotations == []
 
@@ -1442,7 +1611,7 @@ def test_anticipation_de_la_rotation(dossier):
     """anticipation_rotation_rad = le dépassement mesuré : la rotation finit sur la flèche."""
     banc = banc_qui_depasse(dossier, 0.25, anticipation_rotation_rad=0.25)
     banc.guide.aller('amphi')
-    banc.tourner(60.0)
+    banc.arriver_en_visite()
     banc.tourner(80.0, jusqu_a=('attente',))
     (demande,) = banc.moteur.rotations
     assert demande == pytest.approx(-0.6 + 0.25)
@@ -1451,7 +1620,7 @@ def test_anticipation_de_la_rotation(dossier):
     # jamais plus de la moitié de l'écart
     banc = banc_qui_depasse(dossier, 0.0, anticipation_rotation_rad=5.0)
     banc.guide.aller('amphi')
-    banc.tourner(60.0)
+    banc.arriver_en_visite()
     banc.tourner(80.0, jusqu_a=('attente',))
     assert banc.moteur.rotations[0] == pytest.approx(-0.3)
 
@@ -1635,3 +1804,78 @@ def test_reglages_changeables_en_marche():
                         ('tolerance_orientation_rad', True), ('tolerance_orientation_rad', 'a')):
         assert 'il faut un nombre' in refus_reglage_en_marche(nom, valeur), (nom, valeur)
     assert refus_reglage_en_marche('delai_perdu_s', -5.0) is None       # pas de ce ressort
+
+
+# ----------------------------------- corrections du 15/12/2026 (séance 3 sur le vrai robot)
+
+def test_arrivee_dans_le_sens_de_la_marche_puis_rotation_vers_la_fleche(dossier):
+    """
+    Le robot marche jusqu'à la salle, puis le guide le tourne vers la flèche.
+
+    Séance du 14/12 : Nav2 tournait le robot vers la flèche 50 cm avant le point ; sans marche
+    arrière, il n'y arrivait plus (5 minutes à 41 cm de l'accueil, 45 cm avant « 1 »).
+    """
+    banc = Banc(dossier, erreur_cap=0.0)
+    banc.moteur.fleche = None              # le robot arrive avec le cap de la dernière pose
+    assert banc.guide.aller('amphi')
+    # hall_nord (2,5 ; 13) → amphi (9 ; 13) : la dernière pose regarde vers l'est, pas la flèche
+    assert banc.moteur.recues[-1][-1] == pytest.approx((9.0, 13.0, 0.0))
+    etat = banc.tourner(60.0)
+    assert etat['etat'] == 'arrive'
+    (rotation,) = banc.moteur.rotations
+    assert rotation == pytest.approx(math.pi / 2, abs=1e-3)     # flèche de l'amphi : nord
+    assert banc.moteur.position[2] == pytest.approx(math.pi / 2, abs=1e-3)
+    assert banc.etats() == ['en_route', 'arrive'] and banc.codes() == ['depart', 'arrivee']
+    assert any('se tourne' in m and 'flèche' in m for m in banc.messages)
+    banc.conformes()
+
+
+def test_arrivee_presque_dans_le_sens_de_la_fleche_pas_de_rotation(dossier):
+    """Dans une salle, 0,4 rad d'écart est toléré (la tolérance de cap de Nav2 jusqu'ici)."""
+    banc = Banc(dossier, erreur_cap=0.35)
+    banc.guide.aller('amphi')
+    assert banc.tourner(60.0)['etat'] == 'arrive'
+    assert banc.moteur.rotations == []
+
+
+def test_noeud_sans_fleche_pas_de_rotation(dossier):
+    banc = Banc(dossier, erreur_cap=1.0)
+    banc.guide.aller('couloir_nord_1')
+    assert banc.tourner(80.0)['etat'] == 'arrive'
+    assert banc.moteur.rotations == []
+
+
+def test_pres_du_but_et_immobile_arrivee_acceptee(dossier):
+    """
+    Près du but (0,5 m) et sans progrès depuis 10 s : le guide accepte l'arrivée.
+
+    Séance du 14/12 : le robot est resté 5 minutes à 41 cm de l'accueil, guide en « retour ».
+    """
+    from g1_nav.guide import DELAI_ARRIVEE_PROCHE_S
+    banc = Banc(dossier, erreur_cap=0.0)
+
+    def pres_du_but(guide, moteur):
+        reste = guide.etat()['reste_m']
+        return guide.etat()['etat'] == 'en_route' and reste is not None and reste < 0.4
+
+    banc.guide.aller('amphi')
+    etat = banc.tourner(60.0, obstacle=pres_du_but)
+    assert etat['etat'] == 'arrive'
+    assert 0.15 < math.dist(banc.moteur.position[:2], (9.0, 13.0)) < 0.5
+    (message,) = [m for m in banc.messages if 'arrivée acceptée' in m]
+    assert 'immobile depuis 10 s' in message
+    assert DELAI_ARRIVEE_PROCHE_S == 10.0
+    assert banc.codes() == ['depart', 'arrivee']
+    banc.conformes()
+
+
+def test_pres_du_but_qui_avance_encore_pas_d_arrivee_forcee(dossier):
+    """Un robot lent mais qui progresse près du but n'est pas déclaré arrivé avant l'heure."""
+    banc = Banc(dossier, erreur_cap=0.0)
+    banc.moteur.vitesse = 0.05
+    banc.moteur.position = (8.0, 13.0, 0.0)
+    banc.guide.aller('amphi')
+    etat = banc.tourner(60.0)
+    assert etat['etat'] == 'arrive'
+    assert not any('arrivée acceptée' in m for m in banc.messages)
+    assert math.dist(banc.moteur.position[:2], (9.0, 13.0)) < 0.05

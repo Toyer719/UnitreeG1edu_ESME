@@ -80,6 +80,12 @@ class MoteurNav2(Moteur):
 
     def demarrer(self, poses):
         poses = verifier_poses(poses)
+        # Correction du 15/12/2026 (« Y aller » pendant la rotation d'arrivée) : bt_navigator
+        # remplace de lui-même un trajet par un autre, mais la rotation sur place est faite par
+        # un autre serveur (behavior_server), qui continuerait à tourner le robot sous le nouveau
+        # trajet : deux commandes de vitesse à la fois. On l'arrête donc d'abord (1 s au plus).
+        if self._en_tache and self._tourne:
+            self.annuler()
         if not self.nav.nav_through_poses_client.wait_for_server(timeout_sec=DELAI_SERVEUR_S):
             self.nav.error('Nav2 ne répond pas (navigate_through_poses) : est-il lancé ?')
             return self._refuser()
@@ -104,6 +110,11 @@ class MoteurNav2(Moteur):
         angle = float(angle)
         if not math.isfinite(angle):
             raise ValueError(f'angle de rotation invalide : {angle}')
+        # Correction du 15/12/2026 : ce qui est en cours est arrêté d'abord. Un trajet se
+        # battrait avec la rotation, et le behavior_server abandonne tout quand une rotation
+        # arrive pendant une autre (il ne sait pas remplacer la première).
+        if self._en_tache:
+            self.annuler()
         client = getattr(self.nav, 'spin_client', None)
         if client is None or not client.wait_for_server(timeout_sec=DELAI_SERVEUR_S):
             self.nav.error('Nav2 ne répond pas (spin) : est-il lancé ?')
@@ -179,9 +190,17 @@ class MoteurNav2(Moteur):
         """
         if retour is None:
             return None
-        n = max(1, int(retour.number_of_poses_remaining))
+        # Correction du 15/12/2026 : BasicNavigator range dans la même case le retour de toutes
+        # ses actions. Le dernier retour d'une rotation (Spin), arrivé après le départ d'un
+        # trajet, n'a ni position ni nombre de poses restantes : pas de mesure cette fois-ci
+        # (avant, AttributeError dans le pas du guide, et le nœud guide s'arrêtait).
+        n = getattr(retour, 'number_of_poses_remaining', None)
+        pose = getattr(retour, 'current_pose', None)
+        if n is None or pose is None:
+            return None
+        n = max(1, int(n))
         restantes = self._poses[-n:]
-        p = retour.current_pose.pose.position
+        p = pose.pose.position
         points = [(p.x, p.y)] + [(x, y) for x, y, _ in restantes]
         return sum(math.dist(a, b) for a, b in zip(points, points[1:]))
 

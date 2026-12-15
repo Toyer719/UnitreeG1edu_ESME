@@ -38,5 +38,6 @@ BLOCS = [
     }),
     ("p", "**D'Unitree** : la marche, le repérage, le pilote du LiDAR, commandés par des ordres numérotés. "
           "**Logiciels libres**, réglés mais non modifiés : ROS 2, Nav2, Gazebo, RViz, OpenCV. **Du projet** : "
-          "l'Atelier, le guide, le pont, le relais du LiDAR, le recalage, le robot simulé : le code cité ici."),
+          "l'Atelier, le guide, le pont, le relais du LiDAR, la carte vivante, le recalage, le robot simulé : "
+          "le code cité ici."),
 ]

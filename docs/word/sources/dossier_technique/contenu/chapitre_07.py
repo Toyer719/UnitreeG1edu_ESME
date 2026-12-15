@@ -146,7 +146,10 @@ BLOCS = [
     ("p", "Robot immobile, le sol est mesuré à quelques centimètres près. Mais en marchant, la tête penche "
           "d'avant en arrière : pour 3° d'inclinaison, un point du sol situé à 4 m paraît 21 cm trop haut, et "
           "Nav2 y verrait un obstacle. Le relais ramène donc au niveau du sol tout point situé sous la ligne "
-          "rouge. Ces points ne sont pas jetés : ils servent encore à effacer les obstacles disparus."),
+          "rouge. Ces points ne sont pas jetés : ils servent encore à effacer les obstacles disparus. Le "
+          "revers, relevé le 15/12 : un objet bas, de 10 à 20 cm, passe lui aussi sous la ligne rouge, et Nav2 "
+          "ne le voit plus. C'est pourquoi la carte vivante n'efface pas, par défaut, les taches de la carte "
+          "là où le LiDAR voit le sol (section 6.5)."),
 
 
     ("h2", "Ce qui est vérifié, ce qui ne l'est pas"),

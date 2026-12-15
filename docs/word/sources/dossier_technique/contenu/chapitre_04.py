@@ -100,7 +100,9 @@ BLOCS = [
     ("encadre", "Deux écarts connus entre Gazebo et le vrai robot",
      ["- **Le sens du LiDAR.** Le modèle le fait regarder de 7° sous l'horizontale à 52° au-dessus, comme un "
       "MID-360 posé à l'endroit. Sur le vrai robot il est monté à l'envers : il regarde vers le bas. Le robot "
-      "simulé voit donc mal ce qui est bas et près de lui. À corriger dans le modèle.",
+      "simulé voit donc mal ce qui est bas et près de lui. À corriger dans le modèle. Conséquence : la "
+      "règle de la carte vivante qui a besoin de voir le sol (désactivée par défaut) ne peut pas s'essayer "
+      "dans Gazebo (section 6.5).",
       "- **Le nuage de points.** En répétition, le faux service de cartographie donne un nuage complet. Sur "
       "le vrai robot, le sujet équivalent n'a que 300 points : la simulation ne pouvait pas révéler le "
       "défaut trouvé le 14/12 (chapitre 7)."],

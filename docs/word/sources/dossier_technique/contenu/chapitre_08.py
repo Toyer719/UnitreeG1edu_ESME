@@ -31,6 +31,9 @@ BLOCS = [
     ("p", "Or Nav2 demande souvent de petites vitesses, pour finir un trajet ou corriger sa route. Sans "
           "précaution, le robot resterait planté à quelques centimètres du but. Le pont applique donc une "
           "règle : une petite consigne est soit portée au minimum, soit annulée."),
+    ("p", "Cette règle a une limite, vue le 14/12 à 41 cm de l'accueil : quand Nav2 ne demande plus que 2 à "
+          "3 cm/s, le pont annule la consigne et le robot reste où il est. Depuis le 15/12, c'est le guide qui "
+          "tranche : il accepte l'arrivée (section 6.5)."),
     ("code", "# ws/src/g1_bridge/g1_bridge/logique.py (extrait de vitesse_effective)\n"
              "smin, wmin = m['lin'], m['rot']          # minimums : 0,2 m/s et 0,3 rad/s\n"
              "n, a = math.hypot(vx, vy), abs(wz)\n"

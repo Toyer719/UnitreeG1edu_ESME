@@ -20,6 +20,7 @@ BLOCS = [
             ["voir l'état du conteneur du Jetson", "`g1-jetson etat`"],
             ["lire le journal de la navigation", "`g1-jetson journal`"],
             ["vérifier que le robot voit", "`g1-jetson journal 2>&1 | grep -i nuage`"],
+            ["voir ce que la carte vivante ignore en ce moment", "`ros2 topic echo --once /carte_vivante/etat`"],
             ["mettre la nouvelle version sur le robot", "`g1-jetson construire` puis `g1-jetson envoyer`"],
             ["ouvrir RViz", "`rviz2 -d ~/robot-g1/outils/rviz/navigation.rviz`"],
             ["ouvrir Gazebo sur un lieu", "`g1-monde simuler --lieu demo --etage rdc`"],
@@ -38,6 +39,8 @@ BLOCS = [
             ["`ws/src/g1_nav/g1_nav/guide.py`, `routeur.py`", "le guide et le plus court chemin (A*)"],
             ["`ws/src/g1_nav/g1_nav/odom_vers_tf.py`, `nuages.py`", "le relais : position, repères, nuage du "
              "LiDAR"],
+            ["`ws/src/g1_nav/g1_nav/carte_vivante.py`", "la carte vivante : la carte du lieu donnée au calcul "
+             "du chemin, sans ses obstacles là où le robot se tient et autour des points placés"],
             ["`ws/src/g1_nav/launch/navigation.launch.py`", "le lancement de la navigation et ses réglages"],
             ["`ws/src/g1_nav/config/nav2_g1_reel.yaml`", "les réglages de Nav2 pour le vrai robot"],
             ["`ws/src/g1_bridge/g1_bridge/`", "le pont de marche : `pont.py`, `logique.py`, `requete.py`"],
@@ -60,6 +63,8 @@ BLOCS = [
         "lignes": [
             ["A*", "algorithme qui cherche le plus court chemin dans un graphe"],
             ["Carte de coût", "grille où chaque case reçoit un nombre : libre, proche d'un obstacle, interdit"],
+            ["Carte vivante", "la carte du lieu donnée au calcul du chemin, sans ses obstacles là où le robot "
+             "se tient et autour des points placés"],
             ["Collision Monitor", "programme de Nav2 qui ralentit ou arrête le robot devant un obstacle proche"],
             ["Conteneur Docker", "boîte logicielle qui contient un programme et tout ce dont il a besoin"],
             ["DDS", "le système qui transporte les messages de ROS 2 sur le réseau"],

@@ -12,6 +12,7 @@ import pytest
 
 pytest.importorskip('geometry_msgs.msg')
 commandant = pytest.importorskip('nav2_simple_commander.robot_navigator')
+Spin = pytest.importorskip('nav2_msgs.action').Spin
 
 from g1_nav.moteur_nav2 import MoteurNav2  # noqa: E402
 from g1_nav.moteurs import CLES_ETAT  # noqa: E402
@@ -30,6 +31,7 @@ class FauxNavigateur:
 
     def __init__(self, pret=True, accepte=True):
         self.nav_through_poses_client = FauxClientAction(pret)
+        self.spin_client = FauxClientAction(pret)
         self.accepte = accepte
         self.feedback = None
         self.goal_handle = None
@@ -37,20 +39,35 @@ class FauxNavigateur:
         self.termine = False
         self.resultat = commandant.TaskResult.UNKNOWN
         self.envois = []
+        self.rotations = []             # (angle, temps alloué) de chaque spin()
         self.annulations = 0
+        self.journal = []               # dans l'ordre : buts acceptés et annulations
         self.erreurs = []
 
     def goThroughPoses(self, poses, behavior_tree=''):
         self.envois.append(poses)
         if not self.accepte:
             return False
-        self.goal_handle = SimpleNamespace(cancel_goal_async=self._annuler)
-        self.result_future = object()
-        self.termine = False
+        self._accepter('trajet', 'trajet annulé')
         return True
 
-    def _annuler(self):
+    def spin(self, spin_dist=1.57, time_allowance=10):
+        self.rotations.append((spin_dist, time_allowance))
+        if not self.accepte:
+            return False
+        self._accepter('rotation', 'rotation annulée')
+        return True
+
+    def _accepter(self, tache, annulation):
+        # comme BasicNavigator : une seule poignée, celle du dernier but envoyé
+        self.journal.append(tache)
+        self.goal_handle = SimpleNamespace(cancel_goal_async=lambda: self._annuler(annulation))
+        self.result_future = object()
+        self.termine = False
+
+    def _annuler(self, annulation):
         self.annulations += 1
+        self.journal.append(annulation)
         return 'futur'
 
     def isTaskComplete(self):
@@ -160,3 +177,92 @@ def test_progres():
         nav.retour(1.1, 0.0)             # immobile
         etat = moteur.etat()
     assert not etat['progresse']
+
+
+def test_rotation_sur_place():
+    nav = FauxNavigateur()
+    moteur, _ = moteur_avec(nav)
+    assert moteur.tourner(-0.5)
+    assert nav.rotations == [(-0.5, 6)]          # au moins 6 s pour tourner
+    etat = moteur.etat()
+    assert etat['en_cours'] and etat['reste_m'] == 0.0
+    nav.feedback = Spin.Feedback()               # le retour de Spin n'a pas de position
+    assert moteur.etat() == etat
+    nav.termine, nav.resultat = True, commandant.TaskResult.SUCCEEDED
+    assert moteur.etat()['arrive']
+    with pytest.raises(ValueError):
+        moteur.tourner(math.nan)
+    nav.spin_client.pret = False
+    assert not moteur.tourner(0.5) and moteur.etat()['echec']
+    assert 'Nav2 ne répond pas (spin)' in nav.erreurs[0]
+
+
+def test_demarrer_pendant_une_rotation_arrete_d_abord_la_rotation():
+    """
+    Trajet demandé pendant une rotation sur place : la rotation est annulée avant le départ.
+
+    Correction du 15/12/2026 (relecture, défaut 2) : un « Y aller » pendant la rotation
+    d'arrivée envoyait le trajet sans arrêter la rotation (deux commandes de vitesse à la fois,
+    et plus aucun moyen de l'annuler : BasicNavigator ne garde que la poignée du dernier but).
+    """
+    nav = FauxNavigateur()
+    moteur, attentes = moteur_avec(nav)
+    assert moteur.tourner(1.0) and moteur.etat()['en_cours']
+    assert moteur.demarrer([(4.0, 0.0, 0.0)])
+    assert nav.journal == ['rotation', 'rotation annulée', 'trajet']
+    assert attentes == [0.5, 0.5]        # attente bornée : la boucle du guide n'est pas figée
+    assert moteur.etat()['en_cours']
+    # Nav2 ne prend pas le trajet : la rotation est arrêtée quand même
+    nav = FauxNavigateur()
+    moteur, _ = moteur_avec(nav)
+    moteur.tourner(1.0)
+    nav.nav_through_poses_client.pret = False
+    assert not moteur.demarrer([(4.0, 0.0, 0.0)])
+    assert nav.journal == ['rotation', 'rotation annulée'] and moteur.etat()['echec']
+
+
+def test_retour_d_une_rotation_pendant_un_trajet_pas_de_mesure():
+    """
+    Un retour de rotation (Spin) lu pendant un trajet : pas de mesure, et pas d'exception.
+
+    Correction du 15/12/2026 (relecture, défaut 2) : BasicNavigator range le retour de toutes
+    ses actions dans la même case. Celui d'une rotation, sans number_of_poses_remaining, levait
+    AttributeError dans etat() : le pas du guide plantait et le nœud guide s'arrêtait.
+    """
+    nav = FauxNavigateur()
+    moteur, _ = moteur_avec(nav)
+    moteur.demarrer([(4.0, 0.0, 0.0)])
+    nav.feedback = Spin.Feedback()
+    etat = moteur.etat()
+    assert etat['en_cours'] and etat['reste_m'] is None and not etat['progresse']
+    nav.retour(1.0, 0.0)                 # le retour suivant du trajet : la mesure reprend
+    assert moteur.etat()['reste_m'] == pytest.approx(3.0)
+
+
+def test_un_trajet_remplace_un_trajet_sans_annulation():
+    """Trajet pendant un trajet : bt_navigator remplace lui-même, ni annulation ni attente."""
+    nav = FauxNavigateur()
+    moteur, attentes = moteur_avec(nav)
+    moteur.demarrer([(4.0, 0.0, 0.0)])
+    assert moteur.demarrer([(0.0, 3.0, 0.0)])
+    assert nav.journal == ['trajet', 'trajet'] and attentes == []
+    # rotation finie : rien à annuler non plus avant le trajet suivant
+    moteur.annuler()
+    moteur.tourner(1.0)
+    nav.termine, nav.resultat = True, commandant.TaskResult.SUCCEEDED
+    assert moteur.etat()['arrive']
+    assert moteur.demarrer([(4.0, 0.0, 0.0)])
+    assert nav.journal[-2:] == ['rotation', 'trajet']
+
+
+def test_tourner_arrete_d_abord_ce_qui_est_en_cours():
+    """Rotation demandée pendant un trajet ou une autre rotation : la tâche est annulée avant."""
+    nav = FauxNavigateur()
+    moteur, _ = moteur_avec(nav)
+    moteur.demarrer([(4.0, 0.0, 0.0)])
+    assert moteur.tourner(-0.5)
+    assert nav.journal == ['trajet', 'trajet annulé', 'rotation']
+    # Le behavior_server de Nav2 abandonne tout si une rotation arrive pendant une autre
+    assert moteur.tourner(0.5)
+    assert nav.journal[-2:] == ['rotation annulée', 'rotation']
+    assert moteur.etat()['en_cours']

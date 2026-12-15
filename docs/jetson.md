@@ -1,7 +1,9 @@
 # Installer la navigation sur le Jetson du G1
 
 Ce guide sert le jour où le robot est là. Il installe sur le Jetson du G1 le **conteneur
-`g1-jetson`** : ROS 2 Humble, Nav2, le guide, le relais de position (`odom_vers_tf`), le pont
+`g1-jetson`** : ROS 2 Humble, Nav2, le guide, le relais de position (`odom_vers_tf`), la carte
+vivante (`carte_vivante`, depuis le 15/12/2026 : la carte du lieu donnée au calcul du chemin, sans
+ses obstacles là où le robot se tient et autour des points placés), le pont
 vers la marche (`pont_g1`), et depuis la vague 5 la **caméra de poitrine** See3CAM (nœud
 `camera_usb`, section « La caméra de poitrine » plus bas) ; depuis la vague 7, la **caméra de la tête**
 (la RealSense du robot, pour le recalage sur les mires : section « La caméra de la tête »). Le PC garde
@@ -17,7 +19,7 @@ PC (Atelier, au câble eno2, 192.168.123.99)          Jetson du G1 (192.168.123.
   g1-jetson construire   → image g1-jetson:arm64
   g1-jetson envoyer      ─────── ssh + scp ────────►  docker load
   g1-jetson demarrer     ─────── ssh ──────────────►  conteneur g1-jetson (réseau de l'hôte, domaine 0)
-                                                        Nav2, guide, odom_vers_tf, pont_g1
+                                                        Nav2, guide, odom_vers_tf, carte_vivante, pont_g1
   Atelier, mode Robot    ◄────── DDS (câble) ───────►  /guide/*, /pont/*, /reperage/*
   g1-visiteurs (YOLO)    ◄────── DDS (câble) ────────  /camera_poitrine/image/compressed (See3CAM, camera_usb)
 ```
@@ -145,7 +147,7 @@ g1-jetson : domaine 0, interfaces eth0, lieu demo (étage rdc), lancement naviga
 Vérifier depuis le PC, dans le terminal où `robot.sh` a été chargé (domaine 0) :
 
 ```bash
-ros2 node list --no-daemon | grep -E 'pont_g1|odom_vers_tf|guide|bt_navigator'
+ros2 node list --no-daemon | grep -E 'pont_g1|odom_vers_tf|carte_vivante|guide|bt_navigator'
 ros2 topic echo --once /pont/etat          # attente_reperage tant que le robot n'est pas repéré
 ros2 topic echo --once /reperage/etat      # non_repere
 ```

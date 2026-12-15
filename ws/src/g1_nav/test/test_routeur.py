@@ -151,3 +151,36 @@ def test_graphe_ecrit_a_la_main():
     assert routeur.itineraire('a', 'c') in (['a', 'b', 'c'], ['a', 'd', 'c'])
     with pytest.raises(ValueError):
         Routeur({'a': (0, 0)}, [('a', 'z')])
+
+
+# ------------------------------------------------------- arrivée dans le sens de la marche
+
+def test_poses_arrivee_en_marche(routeur):
+    """Correction du 15/12/2026 : la dernière pose est tournée dans le sens où le robot arrive."""
+    poses = routeur.poses(NORD, arrivee_en_marche=True)
+    assert poses[:-1] == routeur.poses(NORD)[:-1]
+    # couloir_nord_1 (15 ; 13) → b204 (21 ; 13) : vers l'est, et non plus vers la porte (nord)
+    assert poses[-1] == pytest.approx((21.0, 13.0, 0.0))
+    # le robot part du milieu du premier couloir : la direction vient du nœud d'avant
+    assert routeur.poses(NORD, sauter_depart=True, depuis=(2.5, 11.0, 1.0),
+                         arrivee_en_marche=True)[-1] == pytest.approx((21.0, 13.0, 0.0))
+
+
+def test_poses_arrivee_en_marche_depuis_le_robot(routeur):
+    # un seul nœud : la direction va du robot au point
+    (pose,) = routeur.poses(['amphi'], depuis=(9.0, 10.0, 0.3), arrivee_en_marche=True)
+    assert pose == pytest.approx((9.0, 13.0, math.pi / 2))
+    # deux nœuds dont le premier est sauté : le robot est sur le couloir, direction depuis lui
+    (pose,) = routeur.poses(['hall_nord', 'amphi'], sauter_depart=True, depuis=(8.0, 12.0, 0.0),
+                            arrivee_en_marche=True)
+    assert pose == pytest.approx((9.0, 13.0, math.pi / 4))
+    # robot déjà sur le point (moins de 0,3 m) : son propre cap, il n'a pas à se tourner
+    (pose,) = routeur.poses(['amphi'], depuis=(9.1, 12.9, -2.0), arrivee_en_marche=True)
+    assert pose == pytest.approx((9.0, 13.0, -2.0))
+    # position du robot inconnue : la flèche de la salle, comme avant
+    assert routeur.poses(['amphi'], arrivee_en_marche=True) == routeur.poses(['amphi'])
+
+
+def test_a_une_fleche(routeur):
+    assert routeur.a_une_fleche('amphi') and routeur.a_une_fleche('accueil')
+    assert not routeur.a_une_fleche('hall_nord')

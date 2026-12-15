@@ -35,6 +35,8 @@ setup(
             # vague 4 (section 11.4 du plan), agent Comportement du guide
             'detecteur_personnes = g1_nav.personnes:main',
             'faux_visiteur = g1_nav.faux_visiteur:main',
+            # correction du 15/12/2026 : la carte du lieu corrigée par ce que le robot voit
+            'carte_vivante = g1_nav.carte_vivante:main',
         ],
     },
 )

@@ -19,6 +19,10 @@ Ce que lance ce fichier :
   - moteur:=nav2 : Nav2 (Smac 2D, MPPI Omni, Collision Monitor), avec config/nav2_g1_simu.yaml
     (localisation simu) ou nav2_g1_reel.yaml (toutes les autres, même en répétition : vitesses du
     robot), et le filtre Keepout sur <lieu>/cartes/<etage>_interdit.yaml ;
+    et le nœud carte_vivante (correction du 15/12/2026) : /map → /carte_vivante, la carte donnée
+    au calcul du chemin, sans les obstacles que le robot contredit (là où il se tient, autour
+    des points placés ; là où le LiDAR voit le sol : réglage ecarter_par_le_sol, désactivé par
+    défaut) ; relancé par ros2 launch s'il s'arrête ;
     moteur:=unitree : pas de Nav2, le guide passe par la commande 1102 du robot ;
   - le pont g1_bridge (pont:=auto : avec Nav2, sauf en localisation simu) : /cmd_vel → ordres de
     marche 7105 du robot, avec ses sécurités (section 10.3) ; vitesse_max:=0.2 (m/s, premiers
@@ -340,12 +344,17 @@ def _valeur_parametre(valeur):
     return str(valeur)
 
 
-def noeud_g1_nav(executable, module, nom, parametres):
+# Délai avant de relancer un nœud qui s'est arrêté (noeud_g1_nav, relance=True)
+DELAI_RELANCE_S = 2.0
+
+
+def noeud_g1_nav(executable, module, nom, parametres, relance=False):
     """
     Nœud de g1_nav (vague 4 : detecteur_personnes, faux_visiteur).
 
     Si l'exécutable n'est pas encore installé (g1_nav compilé avant son ajout : ws/install d'avant
-    la vague 4), il est lancé par python3 -m, avec les mêmes paramètres.
+    la vague 4), il est lancé par python3 -m, avec les mêmes paramètres. relance : s'il s'arrête
+    tout seul, ros2 launch le relance après DELAI_RELANCE_S (jamais pendant l'arrêt du lancement).
     """
     from ament_index_python.packages import get_package_prefix, PackageNotFoundError
     try:
@@ -354,11 +363,12 @@ def noeud_g1_nav(executable, module, nom, parametres):
         installe = False
     if installe:
         return Node(package='g1_nav', executable=executable, name=nom, output='screen',
-                    parameters=[parametres])
+                    parameters=[parametres], respawn=relance, respawn_delay=DELAI_RELANCE_S)
     commande = [sys.executable, '-m', module, '--ros-args', '-r', f'__node:={nom}']
     for cle, valeur in parametres.items():
         commande += ['-p', f'{cle}:={_valeur_parametre(valeur)}']
-    return ExecuteProcess(cmd=commande, name=nom, output='screen')
+    return ExecuteProcess(cmd=commande, name=nom, output='screen', respawn=relance,
+                          respawn_delay=DELAI_RELANCE_S)
 
 
 def vitesse_max_nav2(reglages, vitesses=None):
@@ -598,6 +608,13 @@ def _lancer(context):
         actions.append(LogInfo(msg='g1_nav : vitesse_max ignorée : pas de pont dans ce lancement'))
 
     if moteur == 'nav2':
+        # Correction du 15/12/2026 : la carte du lieu corrigée par ce que le robot voit, pour le
+        # calcul du chemin (static_layer de la carte de coût globale : map_topic /carte_vivante).
+        # Relancée si elle s'arrête : sans elle, le calcul du chemin garderait pour toujours la
+        # dernière carte corrigée (un disque ouvert là où le robot n'est plus).
+        actions.append(noeud_g1_nav('carte_vivante', 'g1_nav.carte_vivante', 'carte_vivante',
+                                    {'lieu': str(dossier), 'etage': etage, 'use_sim_time': simu},
+                                    relance=True))
         actions += noeuds_nav2(reglages, simu,
                                str(fichier_config(partage_g1_nav, 'naviguer_par_poses.xml')),
                                vitesses)

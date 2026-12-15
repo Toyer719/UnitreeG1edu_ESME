@@ -3,7 +3,8 @@
 # réglages, vitesses plus basses (test/test_reglages.py vérifie qu'ils ne diffèrent que par là).
 #
 #   Robot      : emprise circulaire de 0,35 m ; vx 0,5 m/s, vy 0,25 m/s, wz 0,8 rad/s au plus
-#   Planif.    : Smac 2D, sur la carte du lieu (static_layer) et le masque des zones interdites
+#   Planif.    : Smac 2D, sur la carte du lieu corrigée par le robot (/carte_vivante, static_layer)
+#                et le masque des zones interdites
 #   Contrôleur : MPPI, motion_model Omni (le G1 se déplace aussi sur le côté)
 #   Obstacles  : voxel_layer alimentée par /points (LiDAR) dans la carte de coûts locale, de 0,15 à
 #                1,9 m (obstacles bas compris) ; personnes (1,375 à 1,9 m) aussi dans la carte globale ;
@@ -284,9 +285,16 @@ global_costmap:
       track_unknown_space: true
       plugins: ["static_layer", "voxel_layer", "inflation_layer"]
       filters: ["keepout_filter"]
+      # Correction du 15/12/2026 : la carte du lieu passe d'abord par le nœud carte_vivante
+      # (g1_nav/carte_vivante.py), qui en retire ce que le robot contredit : les obstacles de la
+      # carte là où il se tient et le tour des points placés par l'utilisateur (les petites
+      # taches là où le LiDAR voit le sol : écrit, mais désactivé par défaut). La carte locale
+      # et le Collision Monitor, eux, ne lisent que le LiDAR. Séance du 14/12 : 29 « Starting
+      # point in lethal space » à 35 cm d'une table.
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         map_subscribe_transient_local: True
+        map_topic: /carte_vivante
       # Vague 4 : les personnes vues, de 1,375 à 1,9 m seulement (une personne debout, 1,7 m) : cette
       # carte n'est pas vidée chaque seconde, et un voxel bas vu de loin n'y serait jamais effacé.
       # À 5 m au plus. Pas plus bas que 1,375 m : une boîte, une table, un comptoir (1,2 m) ne

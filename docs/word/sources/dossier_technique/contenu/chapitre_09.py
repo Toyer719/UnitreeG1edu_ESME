@@ -50,25 +50,29 @@ BLOCS = [
     ("table", {
         "legende": "Les défauts vus pendant la séance",
         "entetes": ["Ce qu'on a vu", "La cause, trouvée dans les enregistrements", "État"],
-        "largeurs": [4.4, 8.6, 3.6],
+        "largeurs": [4.0, 8.2, 4.4],
         "taille": 8.5,
         "premiere_col_gras": True,
         "lignes": [
             ["« Y aller » refusé, alors que rien ne gêne", "la carte du scan avait six petites taches sur la "
-             "ligne de marche : le départ était « dans un obstacle »", "corrigé : carte nettoyée"],
+             "ligne de marche : le départ était « dans un obstacle »", "corrigé : carte nettoyée (voir aussi "
+             "la section 6.5)"],
             ["Le robot ne part pas, en mode course", "à 0,2 m/s, le mode course ne fait aucun pas (100 ordres "
              "acceptés, 1 cm parcouru)", "contourné : marche normale ; seuil à mesurer"],
             ["Après une danse, le robot ne part plus", "à la fin d'un geste (mode 550), le robot revient en "
              "course, pas en marche normale", "à signaler dans l'Atelier"],
             ["**Le robot ne s'arrête pas devant une personne**", "le nuage donné à Nav2 n'avait que 300 points, "
              "aucun à moins de 0,94 m (chapitre 7)", "corrigé et testé sur le PC ; **à valider sur le robot**"],
-            ["Arrêt à 41 cm de l'accueil, sans fin", "le robot attend dans la tolérance de Nav2 sans que le "
-             "guide déclare l'arrivée", "à corriger"],
-            ["30 s de rotation au point « 1 »", "la rotation finale se fait par à-coups (minimum de 0,3 rad/s)",
-             "à régler"],
-            ["Arrêt en route vers « 2 »", "le couloir tracé passe à moins de 0,35 m des tables de la carte",
-             "à retracer, ou carte à nettoyer"],
-            ["Hésitations", "le contrôleur manque sa cadence de 20 Hz sur le Jetson (2 974 fois)", "à alléger"],
+            ["Arrêt à 41 cm de l'accueil, sans fin", "près du but, le robot se tournait déjà vers la flèche du "
+             "point, puis Nav2 ne demandait plus que 2 à 3 cm/s, que le pont ne transmet pas ; le guide "
+             "attendait", "corrigé le 15/12 (section 6.5) ; **à valider sur le robot**"],
+            ["30 s de rotation au point « 1 »", "même cause ; la rotation finale se fait par à-coups (minimum "
+             "de 0,3 rad/s)", "arrivée corrigée le 15/12 ; rotation **à observer**"],
+            ["Arrêt en route vers « 2 »", "robot à 0,35 m des tables de la carte : 22 refus de Nav2, puis une "
+             "dizaine de « Y aller » refusés par le guide",
+             "corrigé le 15/12 (section 6.5) ; **à valider sur le robot**"],
+            ["Hésitations", "le contrôleur manque sa cadence de 20 Hz sur le Jetson (2 974 fois)", "à alléger "
+             "(non traité)"],
             ["Le repérage décroche", "cause inconnue ; le robot était immobile", "à observer"],
         ],
     }),
@@ -85,9 +89,9 @@ BLOCS = [
 
     ("h2", "La suite"),
     ("num", [
-        "Envoyer au Jetson l'image qui contient la correction du LiDAR, puis faire l'essai de la personne "
-        "devant le robot : d'abord robot à l'arrêt, puis en marche lente, télécommande en main.",
-        "Corriger la fin de trajet (arrivée à déclarer, rotation finale) et alléger le contrôleur.",
+        "Envoyer au Jetson l'image qui contient la correction du LiDAR et celles du 15/12, puis faire l'essai "
+        "de la personne devant le robot : d'abord robot à l'arrêt, puis en marche lente, télécommande en main.",
+        "Essayer sur le robot les corrections du 15/12 (section 6.5), puis alléger le contrôleur.",
         "Mesurer le seuil du mode course au portique ; ensuite, les mires ArUco, puis le Wi-Fi.",
     ]),
 ]

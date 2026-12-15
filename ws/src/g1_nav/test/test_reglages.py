@@ -313,3 +313,34 @@ def test_reperes_sujets_et_chaine_inchanges(reglages):
     # speed_limit_topic : le défaut de Nav2, /speed_limit (au guide, section 11.4)
     assert 'speed_limit_topic' not in params(reglages, 'controller_server')
     assert params(reglages, 'velocity_smoother')['feedback'] == 'OPEN_LOOP'
+
+
+# ---------------------------------------------------------------- correction du 15/12/2026
+
+def test_le_chemin_se_calcule_sur_la_carte_corrigee_par_le_lidar(reglages):
+    """
+    La carte du lieu passe par carte_vivante avant le calcul du chemin ; le reste lit le LiDAR.
+
+    Séance du 14/12 sur le vrai robot : 29 « Starting point in lethal space », le robot à 35 cm
+    d'une table de la carte, dans une pièce dégagée.
+    """
+    from g1_nav.carte_vivante import REGLAGES, SUJET_CARTE
+    g = params(reglages, 'global_costmap', 'global_costmap')
+    assert g['static_layer']['map_topic'] == SUJET_CARTE == '/carte_vivante'
+    assert g['static_layer']['map_subscribe_transient_local'] is True
+    # la carte locale (évitement) et le Collision Monitor (arrêt) ne lisent que le LiDAR
+    p = params(reglages, 'local_costmap', 'local_costmap')
+    assert p['plugins'] == ['voxel_layer', 'inflation_layer'] and 'static_layer' not in p
+    cm = params(reglages, 'collision_monitor')
+    assert [cm[s]['topic'] for s in cm['observation_sources']] == ['/points']
+    # le disque dégagé autour du robot dépasse le rayon du planificateur d'une case au moins...
+    rayon, libre = g['robot_radius'], REGLAGES['rayon_libre']
+    assert libre >= rayon + g['resolution'] - 1e-9
+    # ... sans ouvrir dans un mur fin un passage où un chemin tiendrait (2 × rayon), même pour
+    # un robot dont le centre est à 25 cm du mur (ses épaules le touchent presque)
+    assert 2 * math.sqrt(libre ** 2 - 0.25 ** 2) < 2 * rayon
+    # la tranche des obstacles est la même que celle de la carte locale
+    bas = min(p['voxel_layer'][s]['min_obstacle_height']
+              for s in p['voxel_layer']['observation_sources'].split()
+              if p['voxel_layer'][s]['marking'])
+    assert REGLAGES['hauteur_min'] == bas and REGLAGES['hauteur_sol'] < bas
