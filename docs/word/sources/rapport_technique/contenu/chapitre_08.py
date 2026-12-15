@@ -39,7 +39,7 @@ BLOCS = [
         "premiere_col_gras": True,
         "lignes": [
             ["Planificateur Smac 2D", "trace le chemin sur la carte", "carte du scan et masque des zones interdites"],
-            ["Contrôleur MPPI", "calcule les vitesses : il essaie 2 000 trajectoires possibles, 20 fois par "
+            ["Contrôleur MPPI", "calcule les vitesses : il essaie 1 000 trajectoires possibles, 20 fois par "
              "seconde, et garde la meilleure", "modèle « Omni » (le G1 peut marcher de côté) ; il regarde 2,8 s "
              "en avant"],
             ["Cartes de coût", "ajoutent à la carte ce que voit le LiDAR, et gonflent les obstacles",

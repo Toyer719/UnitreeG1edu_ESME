@@ -181,6 +181,20 @@ L'arrêt prend 5 secondes environ, et 20 secondes au plus. Le conteneur ne redé
 seul : après un redémarrage du robot, relancez `g1-jetson demarrer`. On ne relance pas une
 navigation sans un humain.
 
+**Le Jetson suit-il le rythme du contrôleur ?** (réglage allégé du 15/12/2026) Après quelques
+trajets, avant d'arrêter le conteneur :
+
+```bash
+g1-jetson journal --lignes 1000000 2>&1 | grep -c "missed its desired rate"
+```
+
+Chaque ligne comptée est un calcul du contrôleur MPPI qui a duré plus que les 50 ms prévus (20
+calculs par seconde). Le 14/12, avec 2 000 trajectoires par calcul, il y en a eu 2 974 sur la
+séance, soit 400 à 490 par minute de marche : un calcul durait 50 à 60 ms.
+Depuis le 15/12 au soir, `batch_size` vaut 1 000 dans `nav2_g1_reel.yaml` : le compte devrait être
+bien plus bas, mais cela n'a pas encore été mesuré sur le Jetson. S'il reste aussi haut, le
+calcul n'est pas la cause : regarder alors la charge du Jetson (`ssh` puis `top`).
+
 ### 6 bis. Le pilotage par le Wi-Fi (Réel › Piloter, vague 4)
 
 Avec le robot, `g1-jetson demarrer` lance aussi le **nœud pilotage** dans le conteneur

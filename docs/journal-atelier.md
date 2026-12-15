@@ -1722,3 +1722,93 @@ Travail de l'agent Passants, coupé par la limite d'utilisation juste avant la f
   au plus ; un passant à moins de 2,5 m au départ peut être pris pour le visiteur ; MPPI trop lent sur le Jetson :
   pas traité. Rapport technique (`docs/word/Atelier_G1_rapport_technique.docx`) pas mis à jour ; dossier technique
   mis à jour (section 6.5, 32 pages).
+
+## 15/12/2026, soir : le calcul du contrôleur allégé pour le Jetson (1 000 trajectoires au lieu de 2 000)
+
+- **Demande de l'utilisateur** : « Alléger le calcul de trajectoire sur le Jetson », la veille de la soutenance et
+  de la démo (16/12) : « il faut que ça marche parfaitement ».
+- **La mesure d'abord** (boîte noire `journaux/seances/2026-12-14_14h17`, lue sans rien modifier ;
+  `~/robot-g1-donnees/controleur_leger/analyse/rythme_14_12.py`) : 2 974 « Control loop missed its desired rate of
+  20 Hz » pour 25 trajets demandés à Nav2. Écart entre deux messages : médiane 53 ms, un quart à 51 ms, trois quarts
+  sous 95 ms ; 400 à 490 messages par minute de marche, soit 4 calculs sur 10 en retard. Un calcul durait donc 50 à
+  60 ms pour 50 ms prévus : **un retard réel mais petit (10 à 15 %)**. J'avais écrit à l'utilisateur que ce rythme
+  était « la première cause d'une marche hésitante » : la mesure ne le montre pas. Les hésitations du 14/12 venaient
+  de l'arrivée (corrigée le matin, entrée précédente).
+- **Pourquoi alléger quand même** : le Jetson aura plus à faire que le 14/12 (nuage du LiDAR de 1 800 à 1 900 points
+  au lieu de 300, nœud `carte_vivante`), et il n'avait déjà aucune marge.
+- **Le changement** : `batch_size: 1000` au lieu de `2000` dans `FollowPath`, dans `nav2_g1_reel.yaml` et
+  `nav2_g1_simu.yaml` (la simulation essaie le contrôleur du robot ; `test_reel_ne_differe_que_par_les_vitesses_et_l_horloge`
+  l'imposait déjà). 1 000 est la valeur par défaut de `nav2_mppi_controller` (README de la branche humble, relu le
+  15/12). Rien d'autre ne change : 20 calculs par seconde, `model_dt` 0,05 s (le README demande `model_dt` égal à la
+  période du contrôleur, jamais plus grand), `time_steps` 56 (prévision de 2,8 s), `iteration_count` 1, les critiques.
+  Nouveau test `test_calcul_du_controleur_allege_pour_le_jetson` (`test_reglages.py`, les deux fichiers).
+- **Mesuré sur le PC** (Gazebo sans fenêtre, lieu « demo », accueil → b204 → accueil, PC au repos ;
+  `controleur_leger/scripts/mesure.sh`, `charge.py` lit `/proc`) :
+
+  | Trajectoires | Charge de `controller_server` en trajet (médiane, maximum) | Aller | Retour |
+  |---|---|---|---|
+  | 2 000 | 32 %, 42 % d'un cœur | 56 s, à 0,21 m et 5° | 50 s, à 0,08 m et 5° |
+  | 1 000 | 21 %, 33 % d'un cœur | 54 s, à 0,21 m et 6° | 51 s, à 0,04 m et 5° |
+
+  Cette charge compte aussi la carte de coût locale, qui tourne dans le même programme (17 à 20 % au repos entre
+  deux trajets). **Le gain sur le Jetson n'est pas mesuré** : il se lira au nombre de « missed its desired rate »
+  (`docs/jetson.md`, étape 7).
+- **Les commandes restent-elles régulières ?** Moins de trajectoires, c'est en principe une commande un peu plus
+  bruitée. Mesuré en simulation aux vitesses du vrai robot (0,2 m/s, pas de marche arrière, 0,125 m/s de côté,
+  0,21 rad/s ; `controleur_leger/scripts/regularite.sh`, 4 trajets, 260 s de marche par réglage, un essai chacun, une
+  autre simulation tournait en même temps) :
+
+  | Trajectoires | Trajets (aller, retour, aller, retour) | Charge de `controller_server` | Variation de la rotation d'une commande à la suivante, sortie de MPPI | La même, reçue par le robot | Changements de sens de rotation |
+  |---|---|---|---|---|---|
+  | 2 000 | 32, 46, 104, 93 s | 28 % (maximum 35 %) | 0,018 rad/s | 0,011 rad/s | 1,1 par minute |
+  | 1 000 | 33, 42, 94, 99 s | 22 % (maximum 26 %) | 0,021 rad/s | 0,011 rad/s | 1,6 par minute |
+
+  La sortie brute de MPPI est un peu plus bruitée en rotation (+18 %) ; après le lisseur de vitesse, ce que reçoit
+  le robot est aussi régulier (5 changements de sens en 268 s contre 7 en 260 s : un seul essai, l'écart ne veut
+  rien dire).
+- **Vérifications** :
+  - `ws/src/g1_nav/test` en entier : 388 réussis, 4 sautés (relancé sur l'état final) ; tests de l'Atelier et du
+    conteneur qui lisent `g1_nav` (11 fichiers, dont `docker/tests/test_jetson.py`) : 411 réussis ;
+  - images `g1-jetson:amd64` et `g1-jetson:arm64` reconstruites (0,3 et 0,4 min) : `batch_size: 1000` lu dans
+    `/opt/g1/src/ws/g1_nav/config/nav2_g1_reel.yaml` des deux ; leur fichier `VERSION` dit « 945258b+modifié »
+    (construites avant le commit ; l'empreinte est celle du code enregistré, pas de reconstruction sans cache la
+    veille de la démo : elle irait rechercher les paquets apt) ;
+  - critères de bout en bout avec le réglage allégé, deux simulations à la fois au plus (`journaux/e2e_2026-12-15_19h42`,
+    `_19h44`, `_20h35`) : **21 réussis sur 22 au premier passage** : 4, 5, 16 (amd64 et arm64), 17, 18, 19, 20, 21,
+    22, 23, 25 (foule : 0 contact), 26, 27, 34, 36, 38, 41, 42, 45, 46, 47. Les 26 autres critères n'ont pas été
+    relancés (ils ne passent pas par le contrôleur) ;
+  - **critère 24 (passants croisés) : échoué au premier passage, réussi au second** (1 691 s). L'échec : avec des
+    piétons qui s'écartent, scène « coupe_route », un contact sur 10 essais, **causé par le piéton** (le robot
+    n'avançait pas vers lui ; 0 contact causé par le robot dans les deux passages). C'est le même échec, dans la même
+    scène, qu'un des quatre passages à 2 000 trajectoires (15/12, 15 h 46). Trajet par trajet, les distances bord à
+    bord sont du même ordre avec les deux réglages (`coupe_route`, piétons qui s'écartent : 0,57 0,04 0,76 0,15 0,58
+    puis 0,37 0,19 0,61 0,54 0,67 m à 1 000 ; 0,62 −0,07 0,50 0,06 0,72 m dans le passage échoué à 2 000). Un échec
+    sur deux à 1 000, un sur quatre à 2 000 ce jour-là : **aucune différence démontrée, mais deux passages ne
+    permettent pas de l'exclure**. Sur le robot, l'arrêt devant une personne vient du Collision Monitor, qui ne
+    dépend pas de ce réglage ;
+- **Essai en plus : le demi-tour au départ.** Crainte née en relisant `guide._suivre_progres` : le guide ne compte que
+  la distance restante ; un robot qui tourne sur place à 12° par seconde (mesuré le 14/12) serait dit « bloqué » au
+  bout de 5 s et détourné au bout de 10 s. Boîte noire du 14/12 : aucun demi-tour au départ ce jour-là, et tous les
+  « bloqué » venaient de « Starting point in lethal space » ou d'un saut du repérage. Simulation aux vitesses du vrai
+  robot (`ros2 param set` sur le contrôleur simulé : `vx_max` 0,2, `vx_min` 0, `vy_max` 0,125, `wz_max` 0,21 ; lieu
+  d'essai `demo_demi_tour`, où la flèche de la vie scolaire est dans le sens de l'arrivée ;
+  `controleur_leger/scripts/demi_tour.sh`, `regularite.sh`), trois retours qui commencent par un demi-tour : tous
+  réussis (42 à 48 s contre 33 s à l'aller) ; le robot se décale de côté en tournant. Deux fois sur trois le guide
+  n'a rien dit ; **une fois, il a affiché « bloqué » pendant 0,6 s** (aucun progrès pendant 5,9 s après le départ),
+  puis « le robot avance de nouveau ». Le détour n'est tenté qu'à 10 s : il restait 4 s de marge en simulation.
+  Sur le vrai robot, qui met 2 s à se mettre en marche (14/12), cette marge peut manquer : un « Aucun autre
+  chemin… » à tort est possible quand un trajet commence par un demi-tour. **Le guide n'est pas modifié ce soir**
+  (changer la détection de blocage la veille de la démo, validée en simulation seulement, serait un risque plus
+  grand). Parade sans code : orienter la flèche des points d'arrivée vers le chemin du retour (les points « 1 » et
+  « 2 » du lieu « seance » le sont déjà ; « essai_3m » ne l'est pas).
+- **Vu en passant, non traité** : dans cet essai, un `/speed_limit` de 26 % publié par le guide 8 s avant le départ
+  (vitesse maximale d'une personnalité) n'a pas ralenti le robot simulé (7,5 m en 17 s). Vu une fois, pas étudié.
+  Sur le vrai robot, le plafond du pont (`--vitesse-max`, « Réglages du robot ») s'applique de toute façon.
+- **Documents** : dossier technique (section 6.6, limites de la section 6.5, tableau 15, section 9.5 ; 32 pages) et
+  rapport technique (chapitre 8 : 1 000 trajectoires ; chiffres du dépôt recalculés ; 53 pages) régénérés ;
+  `docs/jetson.md` (étape 7 : compter les retards du contrôleur) ; `docs/word/LISEZMOI.md`. Le document du logiciel
+  du 10/11 (`Atelier_G1_documentation_logiciel.docx`, vagues 5 et 6) dit encore 2 000 : il n'est pas refait.
+- **Limites, dites à l'utilisateur** : rien de ce qui a été fait les 14 et 15/12 n'a tourné sur le vrai robot ; le
+  gain de ce réglage ne se mesure que sur le Jetson ; « parfaitement » ne peut pas être promis sans un essai sur le
+  robot avant la soutenance. Retour en arrière : `git revert` de ce commit, `g1-jetson construire`, `g1-jetson
+  envoyer` (moins de 10 min).

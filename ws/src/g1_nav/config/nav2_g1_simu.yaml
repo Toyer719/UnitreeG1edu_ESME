@@ -116,7 +116,12 @@ controller_server:
       motion_model: "Omni"
       time_steps: 56
       model_dt: 0.05
-      batch_size: 2000
+      # Réglage allégé du 15/12/2026 : 1000 trajectoires essayées par calcul au lieu de 2000
+      # (1000 est la valeur par défaut du contrôleur MPPI de Nav2 Humble). Séance du 14/12 sur le
+      # Jetson : 2974 « Control loop missed its desired rate », un calcul durait 50 à 60 ms pour
+      # 50 ms prévus. La même valeur dans les deux fichiers : la simulation essaie le contrôleur
+      # du robot. Le reste ne change pas (20 calculs par seconde, prévision sur 2,8 s).
+      batch_size: 1000
       iteration_count: 1
       vx_max: 0.5
       vx_min: -0.2

@@ -71,8 +71,7 @@ BLOCS = [
             ["Arrêt en route vers « 2 »", "robot à 0,35 m des tables de la carte : 22 refus de Nav2, puis une "
              "dizaine de « Y aller » refusés par le guide",
              "corrigé le 15/12 (section 6.5) ; **à valider sur le robot**"],
-            ["Hésitations", "le contrôleur manque sa cadence de 20 Hz sur le Jetson (2 974 fois)", "à alléger "
-             "(non traité)"],
+            ["Calcul trop lent", "le contrôleur manque sa cadence de 20 Hz sur le Jetson (2 974 fois)", "allégé le 15/12 ; **à mesurer**"],
             ["Le repérage décroche", "cause inconnue ; le robot était immobile", "à observer"],
         ],
     }),
@@ -91,7 +90,7 @@ BLOCS = [
     ("num", [
         "Envoyer au Jetson l'image qui contient la correction du LiDAR et celles du 15/12, puis faire l'essai "
         "de la personne devant le robot : d'abord robot à l'arrêt, puis en marche lente, télécommande en main.",
-        "Essayer sur le robot les corrections du 15/12 (section 6.5), puis alléger le contrôleur.",
+        "Essayer sur le robot les corrections du 15/12 (sections 6.5 et 6.6).",
         "Mesurer le seuil du mode course au portique ; ensuite, les mires ArUco, puis le Wi-Fi.",
     ]),
 ]

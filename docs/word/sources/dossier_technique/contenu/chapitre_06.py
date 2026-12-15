@@ -231,12 +231,12 @@ BLOCS = [
       "d'un obstacle de la carte (« Starting point in lethal space », 29 fois en tout le 14/12). Mais, "
       "règle 2 désactivée, une fausse tache loin du robot reste un obstacle pour le calcul du chemin : le "
       "robot la contourne ; si elle bouche un passage étroit, il faut la gommer à la main dans la carte.",
-      "- Le calcul du contrôleur MPPI reste trop lent sur le Jetson (« Control loop missed its desired "
-      "rate », section 6.6) : ce point n'est pas traité."],
+      "- Le calcul du contrôleur MPPI était un peu trop lent sur le Jetson (« Control loop missed its "
+      "desired rate », section 6.6) : il a été allégé le 15/12 au soir, le gain reste à mesurer sur le robot."],
      "attention"),
 
     ("h2", "Le contrôleur MPPI"),
-    ("p", "Le chemin calculé, il faut le suivre. Le contrôleur **MPPI** imagine 2 000 trajectoires possibles "
+    ("p", "Le chemin calculé, il faut le suivre. Le contrôleur **MPPI** imagine 1 000 trajectoires possibles "
           "pour les 2,8 secondes à venir, note chacune (reste-t-elle près du chemin ? loin des obstacles ? "
           "vers le but ?), et garde un mélange des meilleures."),
     ("table", {
@@ -247,7 +247,7 @@ BLOCS = [
         "premiere_col_gras": True,
         "lignes": [
             ["`motion_model`", "Omni", "le G1 peut marcher de côté"],
-            ["`batch_size`", "2 000", "trajectoires essayées à chaque calcul"],
+            ["`batch_size`", "1 000", "trajectoires essayées à chaque calcul (2 000 jusqu'au 15/12)"],
             ["`time_steps` × `model_dt`", "56 × 0,05 s", "il regarde 2,8 s en avant"],
             ["`controller_frequency`", "20 Hz", "un calcul toutes les 50 ms"],
             ["`vx_max`, `vy_max`, `wz_max`", "0,4 ; 0,2 ; 0,6", "m/s et rad/s ; le pont plafonne encore "
@@ -257,11 +257,12 @@ BLOCS = [
             ["`xy_goal_tolerance`", "0,2 m", "le but est atteint à 20 cm"],
         ],
     }),
-    ("encadre", "Mesuré le 14/12 : le Jetson peine à suivre",
-     ["Pendant la séance, le contrôleur a écrit 2 974 fois « Control loop missed its desired rate of 20 Hz » : "
-      "il n'arrive pas à faire ses 20 calculs par seconde sur le Jetson. Le robot a tout de même suivi ses "
-      "chemins, mais c'est une cause probable de ses hésitations. Pistes : moins de trajectoires (1 000), ou "
-      "une cadence de 10 Hz. Les corrections du 15/12 ne traitent pas ce point."],
+    ("encadre", "Mesuré le 14/12 : le Jetson peinait à suivre ; allégé le 15/12",
+     ["Le 14/12, avec 2 000 trajectoires, le contrôleur a écrit 2 974 fois « Control loop missed its desired "
+      "rate of 20 Hz » : un calcul durait 50 à 60 ms pour 50 ms prévus, 4 fois sur 10 environ. Le 15/12 au "
+      "soir, `batch_size` passe à 1 000 (valeur par défaut de Nav2) ; cadence et prévision inchangées. Sur le "
+      "PC, même trajet dans le même temps, et 21 % d'un cœur au lieu de 32 %. **Le gain sur le Jetson reste à "
+      "mesurer** (compter ces messages dans `g1-jetson journal`)."],
      "attention"),
 
     ("h2", "Le Collision Monitor : le dernier filet"),

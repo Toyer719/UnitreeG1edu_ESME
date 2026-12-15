@@ -235,6 +235,10 @@ cd ~/robot-g1-donnees/dossier_technique && ~/robot-g1-donnees/venv-docx/bin/pyth
 cp ~/robot-g1-donnees/dossier_technique/Atelier_G1_dossier_technique_outils_et_code.docx ~/robot-g1/docs/word/
 ```
 
+Mise à jour du 15/12 au soir (contrôleur allégé) : section 6.6 (`batch_size` 1 000 au lieu de 2 000, encadré « Mesuré
+le 14/12 : le Jetson peinait à suivre ; allégé le 15/12 »), limites de la section 6.5, tableau 15 et section 9.5.
+Toujours 32 pages ; les pages 19, 20 et 30 du PDF de contrôle ont été regardées.
+
 ## Rapport technique (12/12/2026, mis à jour les 13, 14 et 15/12/2026)
 
 `Atelier_G1_rapport_technique.docx` : rapport technique du logiciel pour le rapport de projet (53 pages,
@@ -258,3 +262,7 @@ Mise à jour du 14/12 : la section 13.2 donne le résultat de la recette de la v
 Mise à jour du 15/12 : la séance du 14/12 est ajoutée aux essais sur le robot (premiers trajets autonomes), et une
 phrase inexacte est corrigée : l'arrêt du robot « pont coupé » n'a pas été essayé le 10/11 ; ce jour-là, on a
 mesuré qu'il s'arrête 1,5 à 2 s après le dernier ordre (chapitres 9 et 13). Le rapport fait 53 pages.
+
+Mise à jour du 15/12 au soir : le contrôleur MPPI essaie 1 000 trajectoires par calcul au lieu de 2 000 (chapitre 8,
+tableau des éléments de Nav2) ; les chiffres du dépôt sont recalculés par le générateur (141 commits, 796 fonctions
+de test des paquets ROS 2). 53 pages.

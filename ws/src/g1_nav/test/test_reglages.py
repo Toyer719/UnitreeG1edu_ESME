@@ -44,6 +44,23 @@ def test_mppi_omni(reglages):
     assert params(reglages, 'controller_server')['min_y_velocity_threshold'] < 0.01
 
 
+def test_calcul_du_controleur_allege_pour_le_jetson(reglages):
+    """
+    15/12/2026 : 1000 trajectoires essayées par calcul, au lieu de 2000.
+
+    Le 14/12, sur le Jetson, un calcul durait 50 à 60 ms pour 50 ms prévus (2974 retards).
+    Le reste ne change pas : 20 calculs par seconde, prévision sur 56 pas de 0,05 s (2,8 s).
+    """
+    serveur = params(reglages, 'controller_server')
+    suivi = serveur['FollowPath']
+    assert suivi['batch_size'] == 1000
+    assert suivi['iteration_count'] == 1
+    assert (suivi['time_steps'], suivi['model_dt']) == (56, 0.05)
+    assert serveur['controller_frequency'] == 20.0
+    # un pas de prévision = un calcul : sinon la commande prévue se décale d'un calcul au suivant
+    assert math.isclose(suivi['model_dt'], 1.0 / serveur['controller_frequency'])
+
+
 def test_smac_2d(reglages):
     planif = params(reglages, 'planner_server')
     assert planif['GridBased']['plugin'] == 'nav2_smac_planner/SmacPlanner2D'
