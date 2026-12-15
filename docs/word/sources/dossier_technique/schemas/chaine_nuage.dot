@@ -1,0 +1,16 @@
+// Du LiDAR aux obstacles : le chemin du nuage de points
+digraph chaine_nuage {
+  graph [fontname="DejaVu Sans", fontsize=10.5, rankdir=TB, nodesep=0.35, ranksep=0.32];
+  node  [fontname="DejaVu Sans", fontsize=9.5, shape=box, style="rounded,filled", fillcolor="#E3ECF7", color="#2F5597", margin="0.12,0.06", width=3.4];
+  edge  [fontname="DejaVu Sans", fontsize=8.5, color="#4A4A4A", arrowsize=0.7];
+  lidar [label="LiDAR Livox MID-360 (dans la tête, monté à l'envers)", fillcolor="#FDEBD9", color="#C55A11"];
+  brut [label="/utlidar/cloud_livox_mid360\n10 Hz, 20 352 points dont 3 500 valides, repère livox_frame", fillcolor="#FDEBD9", color="#C55A11"];
+  relais [label="relais odom_vers_tf (notre code)\n1. remettre à l'endroit (roulis 180°, tangage 2,7°)\n2. retirer la tête du robot (moins de 0,25 m)\n3. garder 6 m, un point par cube de 5 cm\n4. ramener le sol au sol"];
+  points [label="/points\n10 Hz, environ 1 900 points, repère lidar", fillcolor="#E2F0D9", color="#548235"];
+  locale [label="carte de coût locale\n(7 m × 7 m, suit le robot) → contrôleur MPPI", width=2.7];
+  globale [label="carte de coût globale\n(toute la carte) → planificateur", width=2.6];
+  cm [label="Collision Monitor\nralentir à 1 m, arrêt à 0,4 m", fillcolor="#FBE3E1", color="#C0392B", width=2.4];
+  lidar -> brut [label="service lidar_driver d'Unitree"]; brut -> relais -> points;
+  points -> locale; points -> globale; points -> cm;
+  {rank=same; locale; globale; cm}
+}

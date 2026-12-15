@@ -1,0 +1,33 @@
+// Les outils du logiciel, et la machine où chacun tourne
+digraph outils {
+  graph [fontname="DejaVu Sans", fontsize=10.5, rankdir=TB, nodesep=0.3, ranksep=0.45, compound=true];
+  node  [fontname="DejaVu Sans", fontsize=9.5, shape=box, style="rounded,filled", fillcolor="#E3ECF7", color="#2F5597", margin="0.10,0.06"];
+  edge  [fontname="DejaVu Sans", fontsize=8.5, color="#4A4A4A", arrowsize=0.7];
+  subgraph cluster_pc {
+    label="PC du projet (Ubuntu 22.04, ROS 2 Humble)"; color="#2F5597"; style="rounded"; fontcolor="#2F5597";
+    atelier [label="Atelier G1\n(FastAPI + page web three.js)\nl'interface de tous les jours"];
+    gazebo [label="Gazebo Fortress\nle simulateur 3D\n(sans robot)", fillcolor="#FFF6D5", color="#BF9000"];
+    rviz [label="RViz 2\nla loupe : voir ce que\nvoit et calcule le robot", fillcolor="#FFF6D5", color="#BF9000"];
+    bag [label="rosbag2\nla boîte noire :\nenregistre les sujets", fillcolor="#FFF6D5", color="#BF9000"];
+    recal [label="recalage ArUco (OpenCV)\nvoix (Piper), visiteurs (YOLO)"];
+  }
+  subgraph cluster_jetson {
+    label="Jetson du robot (conteneur Docker g1-jetson, ROS 2 Humble)"; color="#548235"; style="rounded"; fontcolor="#548235";
+    nav2 [label="Nav2\nchemin, vitesses,\nobstacles", fillcolor="#E2F0D9", color="#548235"];
+    guide [label="guide\n« Y aller », retour", fillcolor="#E2F0D9", color="#548235"];
+    relais [label="relais odom_vers_tf\nposition, nuage du LiDAR", fillcolor="#E2F0D9", color="#548235"];
+    pont [label="pont g1_bridge\nvitesses → ordres 7105\n+ sécurités", fillcolor="#E2F0D9", color="#548235"];
+  }
+  subgraph cluster_pc1 {
+    label="PC1 d'Unitree (fermé, jamais modifié)"; color="#C55A11"; style="rounded"; fontcolor="#C55A11";
+    sport [label="service sport\nmarche et équilibre", fillcolor="#FDEBD9", color="#C55A11"];
+    slam [label="service slam_operate\ncartographie et repérage", fillcolor="#FDEBD9", color="#C55A11"];
+    lidar [label="lidar_driver\nLiDAR Livox MID-360", fillcolor="#FDEBD9", color="#C55A11"];
+  }
+  atelier -> guide [label="  ROS 2 (DDS), par le câble"];
+  recal -> guide [style=invis]; gazebo -> relais [style=invis]; rviz -> relais [style=invis]; bag -> relais [style=invis];
+  guide -> nav2; relais -> nav2 [label="/points, TF"]; nav2 -> pont [label="/cmd_vel"];
+  pont -> sport [label="  ordre 7105"];
+  relais -> slam [label="position", dir=back]; relais -> lidar [label="nuage", dir=back];
+  {rank=same; guide; relais}
+}

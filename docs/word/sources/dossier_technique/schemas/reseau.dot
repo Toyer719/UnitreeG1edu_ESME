@@ -1,0 +1,15 @@
+// Le réseau : le câble (réseau interne du robot) et le Wi-Fi
+graph reseau {
+  graph [fontname="DejaVu Sans", fontsize=10.5, rankdir=LR, nodesep=0.35, ranksep=0.9];
+  node  [fontname="DejaVu Sans", fontsize=9.5, shape=box, style="rounded,filled", fillcolor="#E3ECF7", color="#2F5597", margin="0.12,0.07"];
+  edge  [fontname="DejaVu Sans", fontsize=8.5, color="#4A4A4A"];
+  pc [label="PC du projet\ncâble : 192.168.123.99 (eno2)\nWi-Fi : adresse de la box\nAtelier : port 8000"];
+  sw [label="réseau interne du robot\n192.168.123.0/24\n(Ethernet)", shape=ellipse, fillcolor="#F2F2F2", color="#7F7F7F"];
+  jetson [label="Jetson\n192.168.123.164 (eth0)\nWi-Fi : wlan0, même box que le PC\nssh : port 22 · pilotage : port 8010", fillcolor="#E2F0D9", color="#548235"];
+  pc1 [label="PC1 d'Unitree\n192.168.123.161\nmarche, SLAM", fillcolor="#FDEBD9", color="#C55A11"];
+  lidar [label="LiDAR MID-360\n192.168.123.120", fillcolor="#FDEBD9", color="#C55A11"];
+  box [label="box Wi-Fi\n(Internet)", shape=ellipse, fillcolor="#F2F2F2", color="#7F7F7F"];
+  pc -- sw [label="câble Ethernet (2 à 5 m)\nROS 2 / DDS, domaine 0", penwidth=2.2, color="#2F5597"];
+  sw -- jetson [penwidth=2.2, color="#2F5597"]; sw -- pc1 [penwidth=2.2, color="#2F5597"]; sw -- lidar [penwidth=2.2, color="#2F5597"];
+  pc -- box [label="Wi-Fi", style=dashed]; box -- jetson [label="Wi-Fi (ping 10 à 57 ms)\npas encore utilisé pour naviguer", style=dashed];
+}

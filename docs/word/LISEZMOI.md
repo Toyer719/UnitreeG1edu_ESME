@@ -146,9 +146,35 @@ et `~/robot-g1-donnees/vague6/captures/`) :
 ~/robot-g1-donnees/vague5/documents/fiches/rendu/rendre.sh
 ```
 
-## Rapport technique (12/12/2026, mis à jour les 13 et 14/12/2026)
+## Dossier technique des outils et du code (15/12/2026)
 
-`Atelier_G1_rapport_technique.docx` : rapport technique du logiciel pour le rapport de projet (52 pages,
+`Atelier_G1_dossier_technique_outils_et_code.docx` : dossier technique (30 pages, 19 figures) qui explique, outil
+par outil, comment le logiciel est fait : ROS 2, le réseau (DDS, câble ou Wi-Fi, débits), Gazebo, RViz, Nav2
+(cartes de coût, MPPI, Collision Monitor), le LiDAR et le nuage de points, le pont de marche, puis les mesures de
+la séance du 14/12 (premiers trajets autonomes). Il cite le code important (avec le nom des fichiers) et ses
+courbes sont tracées à partir des enregistrements du robot. Il complète le rapport technique.
+
+Sources dans `sources/dossier_technique/` ; dossier de travail et PDF de contrôle :
+`~/robot-g1-donnees/dossier_technique/`. Regénérer, depuis ce dossier de travail :
+
+```bash
+~/robot-g1/.venv-projet/bin/python extraire.py          # séries tirées des boîtes noires → travail/seance3.npz
+~/robot-g1/.venv-projet/bin/python figures_dossier.py   # les courbes (figures/)
+rviz/capturer_simulation.sh rviz ; rviz/capturer_simulation.sh gazebo    # captures de RViz et de Gazebo
+~/robot-g1-donnees/venv-docx/bin/python generer.py --images
+```
+
+- `extraire.py` lit les boîtes noires `journaux/seances/2026-12-14_13h27` et `_14h17` (hors Git) ; le résultat,
+  `travail/seance3.npz`, est dans les sources. Deux figures lisent aussi l'échantillon du LiDAR et les cartes
+  d'avant et d'après nettoyage, gardés dans `~/robot-g1-donnees/seance3/`.
+- Les captures de RViz utilisent les configurations du dépôt, `outils/rviz/navigation.rviz` (vue d'ensemble) et
+  `navigation_de_pres.rviz` (vue qui suit le robot) ; les fenêtres sont prises avec `xwd`, dans une simulation à
+  part (domaine ROS 170, port 8170).
+- `controle/fonts.conf` remplace Calibri par Lato pour le PDF de contrôle (ce PC n'a pas Calibri).
+
+## Rapport technique (12/12/2026, mis à jour les 13, 14 et 15/12/2026)
+
+`Atelier_G1_rapport_technique.docx` : rapport technique du logiciel pour le rapport de projet (53 pages,
 52 figures) : technologies, services d'Unitree, scan 3D, placement des points, Gazebo, Nav2, pont et
 sécurité, mires ArUco et recalage, accueil, outils de séance, validation. Sources dans
 `sources/rapport_technique/` ; dossier de travail et PDF de contrôle : `~/robot-g1-donnees/rapport_technique/`.
@@ -165,3 +191,7 @@ revues et corrections (section 13.2). Les captures sont dans `~/robot-g1-donnees
 
 Mise à jour du 14/12 : la section 13.2 donne le résultat de la recette de la vague 7 (48 critères sur 48,
 2 326 tests de l'Atelier réussis sur le code final, 31 défauts des revues et 5 de la recette corrigés).
+
+Mise à jour du 15/12 : la séance du 14/12 est ajoutée aux essais sur le robot (premiers trajets autonomes), et une
+phrase inexacte est corrigée : l'arrêt du robot « pont coupé » n'a pas été essayé le 10/11 ; ce jour-là, on a
+mesuré qu'il s'arrête 1,5 à 2 s après le dernier ordre (chapitres 9 et 13). Le rapport fait 53 pages.

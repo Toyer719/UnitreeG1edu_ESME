@@ -20,7 +20,7 @@ BLOCS = [
             ["Critères de bout en bout", "un scénario complet dans Gazebo, sans robot : scanner, placer, aller à "
              "une salle, ARRÊT, détour, démo, recalage sur une mire…", "[[criteres]] critères"],
             ["Séances sur le robot", "ce que la simulation ne peut pas dire : seuils de vitesse, glissement, "
-             "horloges, caméras", "3 séances"],
+             "horloges, caméras", "4 séances"],
         ],
     }),
     ("p", "À la fin de la vague 6 (10/11), les 42 critères de l'époque passaient tous. Les critères 43 à 48 "
@@ -63,18 +63,20 @@ BLOCS = [
             ["27/10", "Scan complet du bâtiment (3 min 54 s, 69,8 m) ; ordre de marche 7105 ; démarrage des "
                       "services de cartographie depuis le PC."],
             ["10/11", "Diagnostic sur le robot ; lecture du mode ; seuils de vitesse en avant, de côté et en "
-                      "rotation ; vitesses atteintes et distances d'arrêt ; le robot s'arrête seul quand le pont "
-                      "est coupé."],
+                      "rotation ; vitesses atteintes ; arrêt 1,5 à 2 s après le dernier ordre."],
             ["19/11", "Image de la caméra de la tête ; détection de la mire à 0,68 m ; le robot suit une mire "
                       "tenue à la main."],
+            ["14/12", "Repérage par l'ordre 1804 ; **premiers trajets autonomes** en marche normale (2,5 m en "
+                      "17 s) ; retour automatique. Défaut trouvé : le robot ne voyait pas les obstacles ; "
+                      "correction écrite, à valider sur le robot (voir le dossier technique des outils)."],
         ],
     }),
 
     ("h2", "Les limites connues"),
     ("puces", [
-        "**Pas encore essayé sur le vrai robot** : le repérage suivi d'un trajet autonome complet, le recalage "
-        "sur une mire (et la correction du repérage qu'il demande au SLAM d'Unitree, que le faux robot accepte "
-        "toujours), la marche en mode course. Ils sont vérifiés en répétition seulement.",
+        "**Pas encore essayé sur le vrai robot** : le recalage sur une mire (et la correction du repérage qu'il "
+        "demande au SLAM d'Unitree), l'arrêt devant une personne avec le nouveau nuage du LiDAR, l'essai du "
+        "pont tué en pleine marche. En mode course, le robot ne fait aucun pas à 0,2 m/s (mesuré le 14/12).",
         "**Précision du placement** : le robot glisse de 11 à 22 cm après un ordre ; la précision de 1 à 2 cm "
         "obtenue en simulation ne sera pas atteinte.",
         "**Orientation à l'arrivée** : Nav2 peut arriver tourné de 20° environ ; une mire au sol peut alors "

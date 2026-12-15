@@ -1,0 +1,14 @@
+// D'un chemin à un pas : la chaîne des vitesses
+digraph chaine_vitesse {
+  graph [fontname="DejaVu Sans", fontsize=10.5, rankdir=LR, nodesep=0.3, ranksep=0.42];
+  node  [fontname="DejaVu Sans", fontsize=9.5, shape=box, style="rounded,filled", fillcolor="#E3ECF7", color="#2F5597", margin="0.10,0.07"];
+  edge  [fontname="DejaVu Sans", fontsize=8.5, color="#4A4A4A", arrowsize=0.7];
+  plan [label="planificateur\nSmac 2D\n(le chemin)"];
+  mppi [label="contrôleur MPPI\n2 000 trajectoires\n20 fois par seconde"];
+  lisse [label="lisseur\nde vitesse\n(accélérations)"];
+  cm [label="Collision Monitor\nralentit ou arrête", fillcolor="#FBE3E1", color="#C0392B"];
+  pont [label="pont g1_bridge\nplafonds, minimum,\nverrou, mode", fillcolor="#E2F0D9", color="#548235"];
+  robot [label="robot\n(service sport\ndu PC1)", fillcolor="#FDEBD9", color="#C55A11"];
+  plan -> mppi [label="/plan"]; mppi -> lisse [label="/cmd_vel_nav"]; lisse -> cm [label="/cmd_vel_smoothed"];
+  cm -> pont [label="/cmd_vel"]; pont -> robot [label="ordre 7105\n10 fois par s"];
+}

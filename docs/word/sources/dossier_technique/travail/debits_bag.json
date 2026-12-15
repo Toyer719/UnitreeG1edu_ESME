@@ -1,0 +1,104 @@
+{
+ "/api/robot_state/request": {
+  "type": "unitree_api/msg/Request",
+  "messages": 3180,
+  "hz": 2.0,
+  "octets": 48
+ },
+ "/api/robot_state/response": {
+  "type": "unitree_api/msg/Response",
+  "messages": 3180,
+  "hz": 2.0,
+  "octets": 1431
+ },
+ "/api/sport/request": {
+  "type": "unitree_api/msg/Request",
+  "messages": 10922,
+  "hz": 10.0,
+  "octets": 69
+ },
+ "/api/sport/response": {
+  "type": "unitree_api/msg/Response",
+  "messages": 10922,
+  "hz": 10.0,
+  "octets": 43
+ },
+ "/lf/bmsstate": {
+  "type": "unitree_hg/msg/BmsState",
+  "messages": 1607,
+  "hz": 1.0,
+  "octets": 168
+ },
+ "/rosout": {
+  "type": "rcl_interfaces/msg/Log",
+  "messages": 4883,
+  "hz": 19.9,
+  "octets": 167
+ },
+ "/state_estimator/odom_pelvis": {
+  "type": "nav_msgs/msg/Odometry",
+  "messages": 15991,
+  "hz": 9.7,
+  "octets": 716
+ },
+ "/camera_tete/etat": {
+  "type": "std_msgs/msg/String",
+  "messages": 1640,
+  "hz": 1.0,
+  "octets": 622
+ },
+ "/g1_jetson/etat": {
+  "type": "std_msgs/msg/String",
+  "messages": 1640,
+  "hz": 1.0,
+  "octets": 278
+ },
+ "/pilotage/etat": {
+  "type": "std_msgs/msg/String",
+  "messages": 3156,
+  "hz": 1.9,
+  "octets": 758
+ },
+ "/cmd_vel": {
+  "type": "geometry_msgs/msg/Twist",
+  "messages": 8862,
+  "hz": 19.9,
+  "octets": 52
+ },
+ "/guide/etat": {
+  "type": "std_msgs/msg/String",
+  "messages": 8223,
+  "hz": 5.0,
+  "octets": 262
+ },
+ "/odom": {
+  "type": "nav_msgs/msg/Odometry",
+  "messages": 15837,
+  "hz": 9.7,
+  "octets": 724
+ },
+ "/personnes/lidar": {
+  "type": "std_msgs/msg/String",
+  "messages": 1083,
+  "hz": 1.9,
+  "octets": 84
+ },
+ "/pont/etat": {
+  "type": "std_msgs/msg/String",
+  "messages": 3306,
+  "hz": 2.0,
+  "octets": 761
+ },
+ "/reperage/etat": {
+  "type": "std_msgs/msg/String",
+  "messages": 8200,
+  "hz": 5.0,
+  "octets": 556
+ },
+ "/unitree/slam_relocation/odom": {
+  "type": "nav_msgs/msg/Odometry",
+  "messages": 12701,
+  "hz": 9.7,
+  "octets": 716
+ }
+}
