@@ -4,7 +4,7 @@ Navigation du guide sur la carte d'un étage d'un lieu (contrats : sections 4.5 
   ros2 launch g1_nav navigation.launch.py lieu:=DOSSIER etage:=ID simu:=true|false
       moteur:=nav2|unitree|factice [localisation:=simu|unitree|amcl|externe]
       [pont:=auto|true|false] [nuage:=SUJET] [vitesse_max:=M_PAR_S] [personnes:=true|false]
-      [course:=auto|true|false]
+      [course:=auto|true|false] [marche:=droite|diagonale]
 
 Ce que lance ce fichier :
   - map_server sur <lieu>/cartes/<etage>.yaml (repère map) ;
@@ -23,6 +23,11 @@ Ce que lance ce fichier :
     au calcul du chemin, sans les obstacles que le robot contredit (là où il se tient, autour
     des points placés ; là où le LiDAR voit le sol : réglage ecarter_par_le_sol, désactivé par
     défaut) ; relancé par ros2 launch s'il s'arrête ;
+    marche:= (correction du 16/12/2026 ; défaut : la variable G1_MARCHE si elle existe, sinon
+    droite) : droite, les réglages des fichiers : le robot pivote sur place vers son chemin,
+    puis avance face à lui, sans pas de côté ; diagonale : la marche d'avant le 16/12, avec le
+    pas de côté (MARCHE_DIAGONALE : le robot avance en diagonale, à 30 ou 40° de son chemin),
+    gardée en secours ;
     moteur:=unitree : pas de Nav2, le guide passe par la commande 1102 du robot ;
   - le pont g1_bridge (pont:=auto : avec Nav2, sauf en localisation simu) : /cmd_vel → ordres de
     marche 7105 du robot, avec ses sécurités (section 10.3) ; vitesse_max:=0.2 (m/s, premiers
@@ -116,6 +121,19 @@ def reglages_nuage(simu, nuage, repetition):
 TOLERANCE_ORIENTATION_PONT_RAD = 0.40
 # Vague 7 (section 14.6 du plan) : course:= (et la variable G1_COURSE, que g1-guide navigation
 # --course oui|non pose) ; oui et non sont acceptés comme true et false
+# Marche (correction du 16/12/2026). « droite » : les fichiers de réglages (vy_max 0, le robot
+# pivote vers son chemin puis avance face à lui). « diagonale » : les réglages du contrôleur
+# d'avant le 16/12 (pas de côté jusqu'à la moitié de la vitesse d'avance, rotation freinée par le
+# TwirlingCritic, cap libre jusqu'à 57° du chemin), gardés en secours : G1_MARCHE=diagonale.
+MARCHES = ('droite', 'diagonale')
+MARCHE_DIAGONALE = {
+    'FollowPath.TwirlingCritic.cost_weight': 10.0,
+    'FollowPath.PathAngleCritic.cost_weight': 2.0,
+    'FollowPath.PathAngleCritic.max_angle_to_furthest': 1.0,
+    'FollowPath.PathAlignCritic.offset_from_furthest': 20,
+    'FollowPath.GoalAngleCritic.threshold_to_consider': 0.5,
+}
+MARCHE_DIAGONALE_VY_SUR_VX = 0.5     # vy_max = la moitié de vx_max (0,2 pour 0,4 ; 0,25 pour 0,5)
 COURSES = ('auto', 'true', 'false')
 ALIAS_COURSE = {'oui': 'true', 'non': 'false', '1': 'true', '0': 'false'}
 # Copies de atelier.lieu.pilotage, si atelier manque (le conteneur l'a toujours)
@@ -371,6 +389,41 @@ def noeud_g1_nav(executable, module, nom, parametres, relance=False):
                           respawn_delay=DELAI_RELANCE_S)
 
 
+def choisir_marche(texte):
+    """marche:= (ou G1_MARCHE) vérifiée : droite (vide aussi) ou diagonale."""
+    marche = str(texte or '').strip().lower() or 'droite'
+    if marche not in MARCHES:
+        raise ErreurNavigation(f'marche:={texte} inconnue : droite (le robot avance face à son '
+                               'chemin) ou diagonale (la marche d\'avant le 16/12, avec le pas '
+                               'de côté)')
+    return marche
+
+
+def reglages_marche(marche, reglages, vitesses=None):
+    """
+    Paramètres en plus du controller_server pour la marche demandée, par nœud.
+
+    droite : {} (les fichiers de réglages). diagonale : MARCHE_DIAGONALE, et vy_max à la moitié
+    du vx_max en vigueur (celui de vitesses_nav2 quand vitesse_max:= l'a baissé, sinon celui du
+    fichier) : exactement le contrôleur d'avant le 16/12/2026.
+    """
+    if marche != 'diagonale':
+        return {}
+    vx_max = vitesse_max_nav2(reglages, vitesses)
+    return {'controller_server': dict(
+        MARCHE_DIAGONALE,
+        **{'FollowPath.vy_max': round(vx_max * MARCHE_DIAGONALE_VY_SUR_VX, 3) + 0.0})}
+
+
+def fusionner_parametres(*groupes):
+    """{nœud: paramètres} réunis ; à clé égale, le dernier groupe l'emporte."""
+    reunis = {}
+    for groupe in groupes:
+        for noeud, parametres in (groupe or {}).items():
+            reunis.setdefault(noeud, {}).update(parametres)
+    return reunis
+
+
 def vitesse_max_nav2(reglages, vitesses=None):
     """
     vx_max du contrôleur de Nav2 (FollowPath), ou 0 si illisible.
@@ -546,6 +599,8 @@ def _lancer(context):
     personnes = LaunchConfiguration('personnes', default='true').perform(context) != 'false'
     course = LaunchConfiguration('course', default=os.environ.get('G1_COURSE') or 'auto') \
         .perform(context)
+    marche = choisir_marche(LaunchConfiguration(
+        'marche', default=os.environ.get('G1_MARCHE') or 'droite').perform(context))
 
     partage_g1_nav = Path(get_package_share_directory('g1_nav'))
     nom_reglages = 'nav2_g1_simu.yaml' if localisation == 'simu' else 'nav2_g1_reel.yaml'
@@ -615,9 +670,16 @@ def _lancer(context):
         actions.append(noeud_g1_nav('carte_vivante', 'g1_nav.carte_vivante', 'carte_vivante',
                                     {'lieu': str(dossier), 'etage': etage, 'use_sim_time': simu},
                                     relance=True))
+        # Correction du 16/12/2026 : marche droite (les fichiers), ou diagonale en secours
+        actions.append(LogInfo(msg=(
+            'g1_nav : marche droite : le robot pivote vers son chemin, puis avance face à lui '
+            '(l\'ancienne marche en diagonale : G1_MARCHE=diagonale)' if marche == 'droite' else
+            'g1_nav : marche diagonale (G1_MARCHE ou marche:=) : la marche d\'avant le 16/12, '
+            'avec le pas de côté')))
         actions += noeuds_nav2(reglages, simu,
                                str(fichier_config(partage_g1_nav, 'naviguer_par_poses.xml')),
-                               vitesses)
+                               fusionner_parametres(
+                                   vitesses, reglages_marche(marche, reglages, vitesses)))
 
     # Vague 4 (section 11.4) : le détecteur de personnes au LiDAR, pour le guide
     # Correction du 01/11/2026 (section 12.15) : avec le pont, le guide suit son verrou et son état
@@ -696,6 +758,11 @@ def generate_launch_description():
                         'ou la variable G1_COURSE) : le réglage robot.course du lieu (oui par '
                         'défaut) ; true : marche normale et course ; false : marche normale '
                         'seulement. Le mode se choisit à la télécommande.'),
+        DeclareLaunchArgument(
+            'marche', default_value=EnvironmentVariable('G1_MARCHE', default_value='droite'),
+            description='droite (défaut, ou la variable G1_MARCHE) : le robot pivote vers son '
+                        'chemin puis avance face à lui. diagonale : la marche d\'avant le '
+                        '16/12/2026, avec le pas de côté (secours).'),
         DeclareLaunchArgument(
             'vitesse_max', default_value='',
             description='Vitesse maximale en m/s pour les premiers essais (ex. 0.2) : les '

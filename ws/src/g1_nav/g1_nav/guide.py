@@ -103,6 +103,7 @@ from pathlib import Path
 from atelier.lieu.comportement import (DELAI_VISITEUR_DEPART_S, DELAIS_GUIDE,
                                        DISTANCE_VISITEUR_DEPART_M, ETATS_GUIDE, evenement,
                                        RAISONS_IMMOBILE, TOLERANCE_RETOUR_M)
+from g1_nav.moteurs import SuiviPivot
 from g1_nav.routeur import CibleInconnue, Routeur
 from g1_nav.visiteur import lire_personnes, personne_devant, SuiviVisiteur
 
@@ -124,6 +125,10 @@ DELAI_DETOUR_S = 8.0
 # Au départ (et après un détour), le robot a DELAI_DEPART_S de plus pour démarrer : Nav2
 # calcule le chemin et le robot se tourne dans le bon sens
 DELAI_DEPART_S = 2.0
+# Correction du 16/12/2026 : un robot qui pivote vers son chemin n'est pas bloqué (voir
+# moteurs.SuiviPivot). Tant qu'il n'a pas avancé, la rotation compte comme un progrès jusqu'à
+# PIVOT_MAX_RAD en tout (un demi-tour et un quart de tour) : au-delà, il tourne en rond.
+PIVOT_MAX_RAD = 1.25 * math.pi
 # Au-delà de MAX_DETOURS détours pour un même trajet, le guide renonce (echec)
 MAX_DETOURS = 3
 # Près du but, le robot peut tourner sur place sans gagner de distance : ce n'est pas bloqué
@@ -381,6 +386,7 @@ class Guide:
         self._itineraire = []
         self._reste = None
         self._dernier_progres = horloge()
+        self._pivot = SuiviPivot()       # le robot se tourne-t-il vers son chemin ? (16/12/2026)
         self._etat_route = 'en_route'    # en_route ou retour ; detour après un détour
         self._relances = 0
         self._mission = None             # visite, retour, ou None au repos
@@ -567,6 +573,7 @@ class Guide:
             self._interrompre_pilotage()
             return self.etat()
         pose = self.position()
+        self._pivot.noter(maintenant, None if pose is None else pose[2])
         self._compter_parcours(pose)
         if self._verifier_perdu(maintenant, pose):
             return self.etat()
@@ -1215,8 +1222,16 @@ class Guide:
             self._immobile_pres_du_but = None
         if e['progresse'] or approche:
             self._dernier_progres = maintenant
+            self._pivot.effacer()
             if self._etat == 'bloque':
                 self._changer(self._etat_route, 'le robot avance de nouveau')
+            return
+        if self._pivot.pivote(maintenant) and self._pivot.total() <= PIVOT_MAX_RAD:
+            # Le robot se tourne vers son chemin (départ, détour, angle) : ni bloqué ni détour.
+            # Au départ, _dernier_progres est déjà dans le futur (DELAI_DEPART_S) : on le garde
+            self._dernier_progres = max(self._dernier_progres, maintenant)
+            if self._etat == 'bloque':
+                self._changer(self._etat_route, 'le robot se tourne vers son chemin')
             return
         immobile = maintenant - self._dernier_progres
         devant = self._passant_devant(maintenant)
@@ -1377,6 +1392,7 @@ class Guide:
         if not self.moteur.demarrer(poses):
             return self._echouer('le moteur a refusé le déplacement')
         self._dernier_progres = self.horloge() + DELAI_DEPART_S
+        self._pivot.effacer()
         # Correction du 15/12/2026 : nouveau départ, la mesure « immobile près du but » repart
         # de zéro. Gardée pendant un arrêt (robot perdu, passant, visiteur), elle faisait
         # accepter l'arrivée dès la reprise, sans les 10 s d'immobilité.
@@ -1454,6 +1470,7 @@ class Guide:
         if not self.moteur.demarrer(self._poses(reste)):
             return self._echouer('le moteur a refusé le déplacement')
         self._dernier_progres = self.horloge() + DELAI_DEPART_S
+        self._pivot.effacer()
         self._immobile_pres_du_but = None    # nouveau départ : voir _partir (15/12/2026)
         return True
 

@@ -190,6 +190,8 @@ for n in sorted((n for n in noms if n.startswith("video") and n[5:].isdigit()), 
 # copiés ici : g1-jetson tourne avec le Python du système, sans l'Atelier ; comparés par les tests)
 VITESSE_MAX_MIN = 0.2
 VITESSE_MAX_PLAFOND = 0.4
+# Marche (16/12/2026) : copie de MARCHES de ws/src/g1_nav/launch/navigation.launch.py (qui lit G1_MARCHE)
+MARCHES = ('droite', 'diagonale')
 MESSAGE_VITESSE_MAX_BASSE = 'le robot ne marche pas sous 0,2 m/s'
 PLACE_MIN_GO = 4.0              # archive (0,45 Go) + image décompressée (1,5 Go) + journaux, avec de la marge
 MEMOIRE_MIN_GO = 4.0            # --memory 4g
@@ -884,6 +886,9 @@ def environnement_conteneur(args, local, ident):
     vitesse = (getattr(args, 'vitesse_max', None) or os.environ.get('G1_VITESSE_MAX') or '').strip()
     if vitesse:             # navigation (pont) et pilotage (joystick, pas des chorégraphies), même en veille
         env.append(('G1_VITESSE_MAX', lire_vitesse_max(vitesse)))
+    marche = (getattr(args, 'marche', None) or os.environ.get('G1_MARCHE') or '').strip().lower()
+    if marche:              # 16/12/2026 : droite (défaut du lancement) ou diagonale (la marche d'avant, en secours)
+        env.append(('G1_MARCHE', lire_marche(marche)))
     if os.environ.get('G1_CYCLONEDDS_URI'):
         env.append(('G1_CYCLONEDDS_URI', os.environ['G1_CYCLONEDDS_URI']))
     env += environnement_pilotage(local)
@@ -935,6 +940,16 @@ def creer_jeton_pilotage(executeur):
     fichier.write_text(secrets.token_urlsafe(24) + '\n', encoding='utf-8')
     fichier.chmod(0o600)
     dire(f'jeton du pilotage créé : {fichier} (l\'Atelier le lit pour joindre le nœud pilotage par le Wi-Fi)')
+
+
+def lire_marche(texte):
+    """--marche ou G1_MARCHE : droite (le robot avance face à son chemin, défaut du lancement depuis le 16/12/2026)
+    ou diagonale (la marche d'avant, avec le pas de côté). Le lancement de la navigation lit G1_MARCHE."""
+    marche = str(texte).strip().lower()
+    if marche not in MARCHES:
+        raise Erreur(f'marche « {texte} » inconnue : droite (le robot avance face à son chemin) ou diagonale '
+                     '(la marche d\'avant le 16/12, avec le pas de côté)')
+    return marche
 
 
 def lire_vitesse_max(texte):
@@ -1698,6 +1713,9 @@ def analyseur():
     p.add_argument('--vitesse-max', metavar='M_PAR_S',
                    help='premiers essais : vitesse maximale en m/s (ex. 0.2), les plafonds du pont '
                         'baissent d\'autant (défaut : $G1_VITESSE_MAX, sinon 0,4 / 0,25 / 0,6)')
+    p.add_argument('--marche', choices=MARCHES,
+                   help='droite : le robot avance face à son chemin (défaut) ; diagonale : la marche d\'avant le '
+                        '16/12, avec le pas de côté, en secours (défaut : $G1_MARCHE, sinon droite)')
     p = ajouter('tester-local', 'essai sur le PC : demarrer --local (image amd64, réseau de l\'hôte, lieu '
                 'monté), puis lecture de /g1_jetson/etat', local=False)
     p.add_argument('--lieu', help='id du lieu ou chemin (obligatoire sans --veille)')

@@ -40,8 +40,44 @@ def test_mppi_omni(reglages):
     assert 'TwirlingCritic' in suivi['critics']
     for critique in suivi['critics']:
         assert critique in suivi, f'réglages du critique {critique} manquants'
-    # Le contrôleur prend vy en compte (déplacement sur le côté)
+        # les noms lus par Nav2 1.1.20 (twirling_cost_weight, d'avant le 16/12, n'était pas lu)
+        assert {'enabled', 'cost_power', 'cost_weight'} <= set(suivi[critique]), critique
+    # Le contrôleur prend vy en compte (déplacement sur le côté, en marche diagonale)
     assert params(reglages, 'controller_server')['min_y_velocity_threshold'] < 0.01
+
+
+def test_marche_droite(reglages):
+    """
+    Correction du 16/12/2026 : le robot avance face à son chemin, sans pas de côté.
+
+    vy_max 0 (avec un pas de côté permis, MPPI avançait en diagonale à 32° du chemin) ; rien ne
+    freine la rotation (TwirlingCritic à 0) ; le robot se tourne vers son chemin dès 0,5 rad
+    d'écart ; il suit sa ligne dès 0,4 m (PathAlignCritic : 8 points de 5 cm), même à 0,2 m/s où
+    les trajectoires essayées ne portent qu'à 0,56 m ; et Nav2 compte la rotation comme une
+    progression (un demi-tour du vrai robot dure 15 s, le délai d'abandon). La marche d'avant :
+    marche:=diagonale (test_lancement.py).
+    """
+    controleur = params(reglages, 'controller_server')
+    suivi = controleur['FollowPath']
+    assert suivi['vy_max'] == 0.0
+    assert suivi['TwirlingCritic']['cost_weight'] == 0.0
+    angle = suivi['PathAngleCritic']
+    assert angle['enabled'] and angle['forward_preference']
+    assert angle['max_angle_to_furthest'] <= 0.5 and angle['cost_weight'] >= 4.0
+    aligne = suivi['PathAlignCritic']
+    # portée des trajectoires à 0,2 m/s (vitesse_max:=0.2 sur le vrai robot), en points de 5 cm
+    portee = 0.2 * suivi['time_steps'] * suivi['model_dt'] / 0.05
+    assert aligne['enabled'] and aligne['offset_from_furthest'] < portee - 2
+    # le robot vise le point jusqu'au bout, puis se tourne : le cap d'arrivée ne compte que tout
+    # près du but, mais encore au-delà de la tolérance d'arrivée (la rotation finale se fait)
+    tolerance = controleur['general_goal_checker']['xy_goal_tolerance']
+    assert tolerance < suivi['GoalAngleCritic']['threshold_to_consider'] <= 0.3
+    progres = controleur['progress_checker']
+    assert progres['plugin'] == 'nav2_controller::PoseProgressChecker'
+    assert 0.0 < progres['required_movement_angle'] <= 1.0
+    # un pivot de cet angle tient largement dans le délai, à la rotation du vrai robot (12 °/s)
+    duree_pivot = progres['required_movement_angle'] / math.radians(12.0)
+    assert duree_pivot < progres['movement_time_allowance'] / 3
 
 
 def test_calcul_du_controleur_allege_pour_le_jetson(reglages):
@@ -260,8 +296,10 @@ def vitesses(reglages):
 
 
 def test_vitesses_maximales():
-    assert vitesses(charger('nav2_g1_simu.yaml')) == ((0.5, 0.25, 0.8), [0.5, 0.25, 0.8])
-    assert vitesses(charger('nav2_g1_reel.yaml')) == ((0.4, 0.2, 0.6), [0.4, 0.2, 0.6])
+    # 16/12/2026 : plus de pas de côté dans le contrôleur (vy_max 0) ; le lisseur garde son plafond
+    # de côté, qui sert à la marche diagonale (marche:=diagonale : vy_max à la moitié de vx_max)
+    assert vitesses(charger('nav2_g1_simu.yaml')) == ((0.5, 0.0, 0.8), [0.5, 0.25, 0.8])
+    assert vitesses(charger('nav2_g1_reel.yaml')) == ((0.4, 0.0, 0.6), [0.4, 0.2, 0.6])
 
 
 def test_temps_simule():

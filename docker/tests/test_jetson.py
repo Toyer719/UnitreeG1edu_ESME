@@ -45,7 +45,7 @@ def faux(tmp_path):
     env = {k: v for k, v in os.environ.items()
            if k not in ('G1_SIMU', 'G1_INTERFACES', 'G1_CYCLONEDDS_URI', 'G1_JETSON', 'G1_JETSON_NOM',
                         'G1_CAMERA', 'G1_CAMERA_SYS', 'G1_VITESSE_MAX', 'G1_CAMERA_TETE', 'G1_CAMERA_TETE_SOURCE',
-                        'G1_CAMERA_TETE_FICHIER', 'G1_SYSFS_VIDEO', 'G1_JETSON_IMAGE')}
+                        'G1_CAMERA_TETE_FICHIER', 'G1_SYSFS_VIDEO', 'G1_JETSON_IMAGE', 'G1_MARCHE')}
     # vague 5 : jamais la vraie caméra du PC dans ces tests (dossier by-id vide par défaut) ; vague 7 : ni la
     # vraie RealSense (faux dossier video4linux vide par défaut)
     (tmp_path / 'by-id-vide').mkdir()
@@ -79,7 +79,7 @@ def faux(tmp_path):
 
 def test_docker_run_du_contrat(monkeypatch):
     """La commande de lancement sur le robot, dans l'ordre de la section 10.2 (et 11.5 : pilotage)."""
-    for cle in ('G1_PILOTAGE', 'G1_PILOTAGE_PORT', 'G1_VITESSE_MAX', 'G1_SIMU', 'G1_INTERFACES'):
+    for cle in ('G1_PILOTAGE', 'G1_PILOTAGE_PORT', 'G1_VITESSE_MAX', 'G1_SIMU', 'G1_INTERFACES', 'G1_MARCHE'):
         monkeypatch.delenv(cle, raising=False)
     monkeypatch.setenv('G1_PILOTAGE_JETON', 'jeton-test')
 
@@ -181,6 +181,38 @@ def test_vitesse_reduite(monkeypatch):
         with pytest.raises(jetson.Erreur, match='le robot ne marche pas sous 0,2 m/s'):
             jetson.environnement_conteneur(Args, local=False, ident='essai')
     assert jetson.lire_vitesse_max('0.2') == '0.2' and jetson.lire_vitesse_max('0,4') == '0.4'
+
+
+def test_marche(monkeypatch):
+    """16/12/2026 : --marche, sinon G1_MARCHE : G1_MARCHE du conteneur, que lit le lancement de la navigation
+    (droite : le robot avance face à son chemin ; diagonale : la marche d'avant, en secours)."""
+    class Args:
+        veille = False
+        etage = 'rdc'
+        localisation = None
+        wifi = None
+        pair = None
+        vitesse_max = None
+        marche = None
+
+    for cle in ('G1_MARCHE', 'G1_VITESSE_MAX', 'G1_SIMU'):
+        monkeypatch.delenv(cle, raising=False)
+    # rien de demandé : rien d'ajouté, le lancement prend son défaut (droite)
+    assert 'G1_MARCHE' not in dict(jetson.environnement_conteneur(Args, local=False, ident='essai'))
+    Args.marche = 'diagonale'
+    assert dict(jetson.environnement_conteneur(Args, local=False, ident='essai'))['G1_MARCHE'] == 'diagonale'
+    Args.marche = None
+    monkeypatch.setenv('G1_MARCHE', ' Diagonale ')
+    assert dict(jetson.environnement_conteneur(Args, local=True, ident='essai'))['G1_MARCHE'] == 'diagonale'
+    Args.marche = 'droite'                  # l'option l'emporte sur la variable
+    assert dict(jetson.environnement_conteneur(Args, local=False, ident='essai'))['G1_MARCHE'] == 'droite'
+    Args.marche = None
+    monkeypatch.setenv('G1_MARCHE', 'crabe')
+    with pytest.raises(jetson.Erreur, match='droite .*diagonale'):
+        jetson.environnement_conteneur(Args, local=False, ident='essai')
+    # la même liste que le lancement (ws/src/g1_nav/launch/navigation.launch.py)
+    source = (RACINE / 'ws' / 'src' / 'g1_nav' / 'launch' / 'navigation.launch.py').read_text(encoding='utf-8')
+    assert f'MARCHES = {jetson.MARCHES!r}' in source
 
 
 def test_copies_du_contrat():

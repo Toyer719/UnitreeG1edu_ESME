@@ -45,7 +45,7 @@ def dossier(tmp_path):
 
 
 def actions(module, lieu, etage='rdc', simu='true', moteur='nav2', localisation='', pont='auto',
-            nuage='', vitesse_max='', personnes=None, course=None):
+            nuage='', vitesse_max='', personnes=None, course=None, marche=None):
     contexte = LaunchContext()
     contexte.launch_configurations.update(
         {'lieu': str(lieu), 'etage': etage, 'simu': simu, 'moteur': moteur,
@@ -54,6 +54,8 @@ def actions(module, lieu, etage='rdc', simu='true', moteur='nav2', localisation=
         contexte.launch_configurations['personnes'] = personnes
     if course is not None:          # vague 7 ; absent : comme avant (défaut G1_COURSE ou auto)
         contexte.launch_configurations['course'] = course
+    if marche is not None:          # 16/12/2026 ; absent : défaut G1_MARCHE ou droite
+        contexte.launch_configurations['marche'] = marche
     return module._lancer(contexte)
 
 
@@ -89,7 +91,7 @@ def test_arguments_du_contrat(lancement):
     # sections 4.5 et 10.7 ; nuage et vitesse_max : ajouts (source du nuage du relais, premiers
     # essais à vitesse réduite)
     assert set(arguments) == {'lieu', 'etage', 'simu', 'moteur', 'localisation', 'pont', 'nuage',
-                              'vitesse_max', 'personnes', 'course'}
+                              'vitesse_max', 'personnes', 'course', 'marche'}
     # vague 4 (section 11.4 du plan) : détecteur de personnes au LiDAR, lancé par défaut
     assert texte(arguments['personnes'].default_value) == 'true'
     assert texte(arguments['vitesse_max'].default_value) == ''
@@ -360,7 +362,8 @@ def test_vitesse_reduite_aussi_pour_nav2(lancement, dossier):
     controleur = parametres(n['controller_server'])
     assert {k: controleur[k] for k in ('FollowPath.vx_max', 'FollowPath.vy_max',
                                        'FollowPath.wz_max')} == {
-        'FollowPath.vx_max': 0.25, 'FollowPath.vy_max': 0.125, 'FollowPath.wz_max': 0.375}
+        'FollowPath.vx_max': 0.25, 'FollowPath.vy_max': 0.0, 'FollowPath.wz_max': 0.375}
+    # 16/12/2026 : marche droite, vy_max 0 dans le fichier ; le lisseur garde son plafond
     lisseur = parametres(n['velocity_smoother'])
     assert list(lisseur['max_velocity']) == [0.25, 0.125, 0.375]       # launch_ros : un tuple
     assert list(lisseur['min_velocity']) == [0.0, -0.125, -0.375]
@@ -584,3 +587,98 @@ def test_course_copies_du_contrat(lancement):
     from atelier.lieu import pilotage
     assert lancement.MODES_MARCHE_NORMALE == pilotage.MODES_MARCHE
     assert (lancement.MODE_COURSE,) == pilotage.MODES_COURSE
+
+
+# --- Marche droite ou diagonale (correction du 16/12/2026) -----------------------------------
+
+DIAGONALE = {'FollowPath.TwirlingCritic.cost_weight': 10.0,
+             'FollowPath.PathAngleCritic.cost_weight': 2.0,
+             'FollowPath.PathAngleCritic.max_angle_to_furthest': 1.0,
+             'FollowPath.PathAlignCritic.offset_from_furthest': 20,
+             'FollowPath.GoalAngleCritic.threshold_to_consider': 0.5}
+
+
+def test_marche_droite_par_defaut(lancement, dossier, monkeypatch):
+    """Sans marche:= ni G1_MARCHE : les fichiers de réglages font foi, rien n'est ajouté."""
+    monkeypatch.delenv('G1_MARCHE', raising=False)
+    for options in ({}, {'marche': 'droite'}, {'marche': ' Droite '}, {'marche': ''}):
+        liste = actions(lancement, dossier, **options)
+        controleur = parametres(noeuds(liste)['controller_server'])
+        assert not [k for k in controleur if k.startswith('FollowPath.')], options
+        assert any(isinstance(a, LogInfo) and 'marche droite' in texte(a.msg) for a in liste)
+
+
+def test_marche_diagonale_rend_le_controleur_d_avant(lancement, dossier, monkeypatch):
+    """marche:=diagonale : pas de côté, frein à la rotation et critères d'avant le 16/12."""
+    monkeypatch.delenv('G1_MARCHE', raising=False)
+    liste = actions(lancement, dossier, marche='diagonale')                 # simulation : vx 0,5
+    controleur = parametres(noeuds(liste)['controller_server'])
+    assert {k: v for k, v in controleur.items() if k.startswith('FollowPath.')} == dict(
+        DIAGONALE, **{'FollowPath.vy_max': 0.25})
+    assert isinstance(controleur['FollowPath.PathAlignCritic.offset_from_furthest'], int)
+    assert any(isinstance(a, LogInfo) and 'marche diagonale' in texte(a.msg) for a in liste)
+    # vrai robot (vx 0,4) : vy 0,2 ; avec vitesse_max:=0.2 : vy 0,1, la moitié de vx comme avant
+    controleur = parametres(noeuds(actions(lancement, dossier, localisation='unitree',
+                                           marche='diagonale'))['controller_server'])
+    assert controleur['FollowPath.vy_max'] == pytest.approx(0.2)
+    assert 'FollowPath.vx_max' not in controleur
+    controleur = parametres(noeuds(actions(lancement, dossier, localisation='unitree',
+                                           marche='diagonale',
+                                           vitesse_max='0.2'))['controller_server'])
+    assert {k: controleur[k] for k in ('FollowPath.vx_max', 'FollowPath.vy_max',
+                                       'FollowPath.wz_max')} == {
+        'FollowPath.vx_max': 0.2, 'FollowPath.vy_max': 0.1, 'FollowPath.wz_max': 0.3}
+    assert {k: controleur[k] for k in DIAGONALE} == DIAGONALE
+
+
+def test_marche_diagonale_remet_les_valeurs_d_avant_le_16_12(lancement):
+    """Les réglages remplacés existent dans les fichiers, aux valeurs de la marche droite."""
+    for nom, vy in (('nav2_g1_reel.yaml', 0.2), ('nav2_g1_simu.yaml', 0.25)):
+        chemin = PAQUET / 'config' / nom
+        suivi = yaml.safe_load(chemin.read_text(encoding='utf-8'))[
+            'controller_server']['ros__parameters']['FollowPath']
+        assert suivi['vy_max'] == 0.0 and suivi['TwirlingCritic']['cost_weight'] == 0.0
+        for cle in DIAGONALE:
+            _, critique, reglage = cle.split('.')
+            assert reglage in suivi[critique], cle
+            assert suivi[critique][reglage] != DIAGONALE[cle], cle
+        en_plus = lancement.reglages_marche('diagonale', str(chemin))['controller_server']
+        assert en_plus == dict(DIAGONALE, **{'FollowPath.vy_max': vy})
+        assert lancement.reglages_marche('droite', str(chemin)) == {}
+
+
+def test_marche_par_la_variable_g1_marche(lancement, dossier, monkeypatch):
+    """G1_MARCHE=diagonale (g1-jetson --marche, ou avant g1-atelier) : défaut de marche:=."""
+    monkeypatch.setenv('G1_MARCHE', 'diagonale')
+    controleur = parametres(noeuds(actions(lancement, dossier))['controller_server'])
+    assert controleur['FollowPath.vy_max'] == pytest.approx(0.25)
+    # l'argument l'emporte sur la variable
+    controleur = parametres(
+        noeuds(actions(lancement, dossier, marche='droite'))['controller_server'])
+    assert 'FollowPath.vy_max' not in controleur
+    monkeypatch.setenv('G1_MARCHE', '')
+    assert 'FollowPath.vy_max' not in parametres(
+        noeuds(actions(lancement, dossier))['controller_server'])
+
+
+@pytest.mark.parametrize('valeur', ['crabe', 'tout droit', '1'])
+def test_marche_inconnue_refusee(lancement, dossier, valeur):
+    with pytest.raises(lancement.ErreurNavigation, match='droite .*diagonale'):
+        actions(lancement, dossier, marche=valeur)
+
+
+def test_marche_sans_nav2_rien_ne_change(lancement, dossier):
+    """moteur:=unitree : pas de contrôleur de Nav2, marche:= ne sert à rien et ne gêne rien."""
+    n = noeuds(actions(lancement, dossier, simu='false', moteur='unitree', marche='diagonale'))
+    assert 'controller_server' not in n and 'guide' in n
+
+
+def test_fusionner_parametres(lancement):
+    assert lancement.fusionner_parametres({}, None) == {}
+    a = {'controller_server': {'FollowPath.vx_max': 0.2, 'FollowPath.vy_max': 0.0},
+         'velocity_smoother': {'max_velocity': [0.2, 0.1, 0.3]}}
+    b = {'controller_server': {'FollowPath.vy_max': 0.1}}
+    assert lancement.fusionner_parametres(a, b) == {
+        'controller_server': {'FollowPath.vx_max': 0.2, 'FollowPath.vy_max': 0.1},
+        'velocity_smoother': {'max_velocity': [0.2, 0.1, 0.3]}}
+    assert a['controller_server']['FollowPath.vy_max'] == 0.0      # entrées inchangées

@@ -13,7 +13,8 @@ from atelier.lieu import copier_lieu, valider_message
 from atelier.lieu.comportement import DELAIS_GUIDE, ETATS_GUIDE
 from g1_nav.guide import (DELAI_ARRIVEE_PROCHE_S, DELAI_BLOQUE_S, DELAI_DEPART_S, DELAI_DETOUR_S,
                           DELAI_PASSANT_PARTI_S, DELAI_TF_PERDU_S, DISTANCE_PASSANT_M,
-                          ecart_angle, Guide, PERSISTANCE_DEVANT_S, SEUIL_ORIENTATION_RAD)
+                          ecart_angle, Guide, PERSISTANCE_DEVANT_S, PIVOT_MAX_RAD,
+                          SEUIL_ORIENTATION_RAD)
 from g1_nav.moteurs import etat_repos, MoteurFactice
 from g1_nav.routeur import Routeur
 from g1_nav.visiteur import lire_personnes, Personne, personne_devant, SuiviVisiteur
@@ -673,6 +674,82 @@ def test_passant_parti_mais_obstacle_bloque_puis_detour(dossier):
     banc.vues = []                      # parti, mais le robot n'avance pas (une boîte)
     banc.tourner(LIBRE_S + DELAI_DEPART_S + DELAI_DETOUR_S, jusqu_a=('detour',))
     assert banc.etats() == ['en_route', 'attente_passage', 'en_route', 'bloque', 'detour']
+
+
+def pivot(banc, vitesse):
+    """
+    Obstacle pour banc.tourner : le robot n'avance pas, mais tourne sur place à vitesse (rad/s).
+
+    Le moteur factice remet le cap dans le sens du chemin à chaque pas : le cap qui tourne est
+    donné au guide à la place (banc.guide.position), jusqu'à fin_du_pivot(banc).
+    """
+    cap = [banc.moteur.position[2]]
+    banc.guide.position = lambda: banc.moteur.position[:2] + (cap[0],)
+
+    def tourner_sur_place(guide, moteur):
+        v = vitesse(guide.horloge()) if callable(vitesse) else vitesse
+        cap[0] = math.remainder(cap[0] + v * PAS_S, 2 * math.pi)
+        return True
+    return tourner_sur_place
+
+
+def fin_du_pivot(banc):
+    banc.guide.position = banc._position
+    banc.moteur.bloquer(False)
+
+
+def test_pivot_vers_le_chemin_ni_bloque_ni_detour(dossier):
+    """
+    16/12/2026 : le robot ne marche plus de côté, il se tourne d'abord vers son chemin.
+
+    Un demi-tour du vrai G1 dure 15 s (12° par seconde, mesuré le 14/12) : avant, le guide le
+    disait bloqué au bout de 3 s et cherchait un détour au bout de 8 s.
+    """
+    banc = Banc(dossier)
+    banc.guide.aller('b204')
+    banc.tourner(15.0, obstacle=pivot(banc, 0.21), jusqu_a=())
+    assert banc.etats() == ['en_route']
+    assert banc.guide.arrets == 0 and banc.guide.detours == 0
+    fin_du_pivot(banc)
+    assert banc.tourner(120.0)['etat'] == 'arrive'
+    assert banc.etats() == ['en_route', 'arrive']
+
+
+def test_pivot_sans_fin_ou_balancement_restent_un_blocage(dossier):
+    # Le robot tourne en rond sans jamais avancer : au-delà d'un demi-tour et un quart, bloqué
+    banc = Banc(dossier)
+    banc.guide.aller('b204')
+    duree_pivot = PIVOT_MAX_RAD / 0.21
+    en_rond = pivot(banc, 0.21)
+    banc.tourner(duree_pivot - 1.0, obstacle=en_rond, jusqu_a=())
+    assert banc.etats() == ['en_route']
+    banc.tourner(1.0 + DELAI_BLOQUE_S + 1.0, obstacle=en_rond, jusqu_a=('bloque',))
+    assert banc.etats() == ['en_route', 'bloque']
+    banc.tourner(DELAI_DETOUR_S, obstacle=en_rond, jusqu_a=('detour',))
+    assert banc.etats() == ['en_route', 'bloque', 'detour']
+    # Le robot balance de gauche à droite (0,3 rad/s, sens inversé toutes les 0,4 s) : bloqué
+    banc = Banc(dossier)
+    banc.guide.aller('b204')
+    balance = pivot(banc, lambda t: 0.3 if int(t / 0.4) % 2 else -0.3)
+    banc.tourner(DELAI_DEPART_S + DELAI_BLOQUE_S + 1.0, obstacle=balance, jusqu_a=('bloque',))
+    assert banc.etats() == ['en_route', 'bloque']
+
+
+def test_bloque_puis_pivot_le_robot_n_est_plus_bloque(dossier):
+    banc = Banc(dossier)
+    banc.guide.aller('b204')
+    banc.tourner(4.0, jusqu_a=())
+    banc.moteur.bloquer(True)
+    banc.tourner(DELAI_BLOQUE_S + 1.4, jusqu_a=('bloque',))
+    assert banc.etats() == ['en_route', 'bloque']
+    banc.tourner(3.0, obstacle=pivot(banc, -0.21), jusqu_a=())  # il se tourne pour contourner
+    assert banc.etats() == ['en_route', 'bloque', 'en_route']
+    assert 'le robot se tourne vers son chemin' in ' '.join(banc.messages)
+    banc.guide.position = banc._position
+    # Puis il reste immobile : de nouveau bloqué, puis un détour, comme avant
+    banc.tourner(DELAI_BLOQUE_S + 1.0, jusqu_a=('bloque',))
+    banc.tourner(DELAI_DETOUR_S, jusqu_a=('detour',))
+    assert banc.etats() == ['en_route', 'bloque', 'en_route', 'bloque', 'detour']
 
 
 def test_passants_desactives(dossier):
