@@ -164,6 +164,11 @@ Options de `demarrer` :
   l'affiche (« vitesse max 0.2 m/s »). **0,2 au moins** : le robot ne fait aucun pas sous
   0,2 m/s (mesuré le 27/10) ; `g1-jetson` et le conteneur refusent moins (« le robot ne marche
   pas sous 0,2 m/s ») ;
+- `--marche diagonale` (ou la variable `G1_MARCHE=diagonale`, que l'Atelier transmet aussi : la
+  poser avant de lancer `g1-atelier`) : la marche d'avant le 16/12/2026, avec le pas de côté, en
+  secours. Sans cette option, le robot marche droit : il pivote sur place vers son chemin, puis
+  avance face à lui. Le journal de la navigation l'affiche (« g1_nav : marche droite » ou
+  « marche diagonale ») ;
 - `--localisation amcl` : le secours (notre carte et le LiDAR) à la place de la relocalisation
   d'Unitree ;
 - `--wifi wlan0 --pair 192.168.1.50` : l'Atelier par le Wi-Fi (multicast coupé sur le Wi-Fi,
@@ -386,7 +391,8 @@ essayer la caméra sans la navigation (il ne lance rien si la navigation tourne 
 Variables du conteneur (section 10.2 du plan) : `ROS_DOMAIN_ID` (0), `G1_INTERFACES`
 (`auto`, `defaut` ou des noms), `G1_WIFI`, `G1_PAIRS`, `G1_LANCEMENT` (`navigation`, `veille`
 ou `commande`), `G1_LIEU`, `G1_ETAGE`, `G1_LOCALISATION` (`unitree` ou `amcl`), `G1_SIMU`,
-`G1_VITESSE_MAX` (premiers essais, m/s, de 0,2 à 0,4), `G1_CYCLONEDDS_URI`, `G1_CAMERA`
+`G1_VITESSE_MAX` (premiers essais, m/s, de 0,2 à 0,4), `G1_MARCHE` (`droite` par défaut, ou
+`diagonale` : lue par le lancement de la navigation), `G1_CYCLONEDDS_URI`, `G1_CAMERA`
 (`/dev/g1_camera` quand la caméra est passée ; vague 5), `G1_CAMERA_TETE` (`/dev/g1_camera_tete` quand la
 RealSense est passée ; vague 7), `G1_CAMERA_TETE_SOURCE` et `G1_CAMERA_TETE_FICHIER` (essais sans caméra).
 Détails techniques :

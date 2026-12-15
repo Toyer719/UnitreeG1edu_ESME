@@ -1812,3 +1812,65 @@ Travail de l'agent Passants, coupé par la limite d'utilisation juste avant la f
   gain de ce réglage ne se mesure que sur le Jetson ; « parfaitement » ne peut pas être promis sans un essai sur le
   robot avant la soutenance. Retour en arrière : `git revert` de ce commit, `g1-jetson construire`, `g1-jetson
   envoyer` (moins de 10 min).
+
+## 16/12/2026, nuit : supprimer un lieu par clic droit, et la marche droite (plus de marche en crabe)
+
+- **Demandes de l'utilisateur**, la nuit d'avant la soutenance : « il faudrait un truc pour supprimer des lieux en
+  faisant clic droit puis supprimer », et « le robot ne marche pas droit, il marche un peu en pas chassés en
+  diagonale, ce que je trouve très bizarre et pas naturel » (vu sur le vrai robot et en simulation). Précision
+  donnée ensuite : « il est censé tourner en marchant un peu puis marcher droit, pas marcher en diagonale ».
+  Consigne : pas de document Word cette nuit, seulement la marche.
+- **Supprimer un lieu** (commit c8159c8). Sur l'accueil de l'Atelier : clic droit sur un lieu (ou touche Menu,
+  Maj+F10) › « Supprimer… », puis une confirmation. Rien n'est effacé : le dossier part d'un seul geste
+  (`os.rename`) dans `lieux/.corbeille/<id>_<date>` ; pour le remettre : `mv lieux/.corbeille/<id>_<date>
+  lieux/<id>`. `DELETE /api/lieux/{id}` refuse en français le lieu de démonstration (`demo`, la référence des
+  essais), le lieu en service (simulation, répétition ou robot en cours) et les noms hors du dossier des lieux ;
+  la route n'est pas ouverte à la borne. Menu contextuel réutilisable (`coque/menu_contextuel.js`). Essais :
+  `test_lieu_corbeille.py` (5), `test_serveur_suppression.py` (11), `test_suppression_navigateur.py` (3, Firefox
+  sans fenêtre), tous réussis sur la branche principale.
+- **Pourquoi le robot marchait en crabe** (mesuré, pas supposé). Le contrôleur MPPI a le droit de marcher de côté
+  (`vy_max`), et il s'en servait en permanence : 32 à 38° entre le cap du robot et sa direction de marche en
+  simulation aux vitesses du vrai robot, environ 40° sur le robot le 14/12. Deux causes : `TwirlingCritic` punit la
+  rotation avec un poids de 10 (les noms `twirling_cost_weight` de nos YAML n'étaient pas lus par Nav2 1.1.20, le
+  poids par défaut s'appliquait), plus que `PathAngleCritic` ne punit un robot de travers ; et `PathAlignCritic` ne
+  s'activait jamais à 0,2 m/s (`offset_from_furthest: 20` alors que les trajectoires n'atteignent que 11 points du
+  chemin). Forcer le cap en gardant le pas de côté ne suffit pas (27° de crabe, rotation qui oscille) ; même 0,03 m/s
+  de côté redonne 8 à 10°.
+- **Le réglage** (commit 74457c7, dans `nav2_g1_reel.yaml` et `nav2_g1_simu.yaml`) : `vy_max: 0.0` (le modèle reste
+  Omni), `TwirlingCritic` à 0, `PathAngleCritic` 4.0 avec `max_angle_to_furthest: 0.5`, `PathAlignCritic`
+  `offset_from_furthest: 8`, `GoalAngleCritic` `threshold_to_consider: 0.25`, et `PoseProgressChecker` (0,5 m ou
+  0,5 rad en 15 s : un demi-tour sur place du vrai robot, à 12° par seconde, dure 15 s, et Nav2 disait « Failed to
+  make progress »). Le guide compte aussi un pivot comme un progrès (`moteurs.SuiviPivot`, « le robot se tourne vers
+  son chemin »). Le robot pivote donc vers son chemin (sur place au-delà de 30° environ, en marchant en dessous),
+  puis avance face à lui. Le pont, le Collision Monitor et leurs zones ne sont pas modifiés.
+- **Le retour en arrière, sans reconstruire l'image** : `G1_MARCHE=diagonale` (posée avant `g1-atelier`, transmise
+  jusqu'au conteneur) ou `g1-jetson demarrer … --marche diagonale` (argument de lancement `marche:=diagonale`) remet
+  le contrôleur d'avant. Le journal de la navigation affiche « g1_nav : marche droite » ou « marche diagonale »
+  (`g1-jetson journal --lignes 3000 | grep "g1_nav : marche"`, vérifié dans l'image amd64 pour les deux).
+- **Essais en simulation, vitesses du vrai robot** (`controleur_leger/scripts/essai_marche.sh`, lieu d'essai
+  `demo_demi_tour`, aller à la vie scolaire puis retour qui commence par un demi-tour) : marche droite 43 s et 48 s,
+  à 0,17 m, aucun arrêt du Collision Monitor, jamais « bloqué », angle de marche 0 à 2° ; marche diagonale 33 s et
+  42 s, 38° de crabe. Vers l'infirmerie : 89 s et 127 s, sans arrêt.
+- **Essais dans la vraie chaîne, à 0,2 m/s** (répétition : Nav2 avec les réglages réels → pont et sa règle 11 → faux
+  G1, navigation dans l'image `g1-jetson:amd64` avec `G1_VITESSE_MAX=0.2` ;
+  `controleur_leger/scripts/repetition_lente.sh`, `analyse/repetition.py`). La crainte : à 0,2 m/s, la consigne de
+  Nav2 passe juste sous la vitesse minimale du pont, qui efface alors les rotations de moins de 0,1 rad/s, les
+  seules corrections qui restent sans pas de côté. Mesuré : le pont en efface 8 à 34 %, et cela ne gêne pas.
+
+  | Trajet | Marche droite | Marche diagonale |
+  |---|---|---|
+  | vie scolaire, puis retour | 38 s à 0,13 m ; 53 s à 0,17 m ; angle de marche 1° | non refait |
+  | b204 (long couloir), puis retour | 128 s à 0,19 m ; 116 s à 0,11 m ; angle de marche 1° | 104 s à 0,20 m ; 108 s à 0,16 m ; angle de marche 18 à 20° |
+
+  Jamais « bloqué », aucun pas de côté envoyé au robot en marche droite, cap qui ondule de 1,5° (écart au cap moyen
+  sur 3 s). Un essai par case.
+- **Le prix de la marche droite** : des trajets plus longs (7 à 30 % dans ces essais), parce que le robot pivote sur place aux
+  virages au lieu de glisser de côté ; et un robot moins agile près d'un passant (il ne s'écarte plus de côté : le
+  Collision Monitor l'arrête plus souvent). En simulation sans le pont, il passe à demi-vitesse dans le couloir nord
+  du lieu de démonstration (il suit la ligne à 1 m du mur, que touche la zone « ralentir ») ; avec le pont, un
+  ralentissement sous 0,2 m/s n'a pas d'effet.
+- **Non simulable** : la copie du lieu « seance » de l'utilisateur échoue dans les deux marches (« une personne
+  bouche le passage » dès le départ : le monde fabriqué depuis le scan a un obstacle devant l'accueil).
+- **Limites, dites à l'utilisateur** : rien de tout cela n'a tourné sur le vrai robot. La simulation et le faux G1 ne
+  disent pas comment le vrai G1 pivote sur place à 0,3 rad/s ni comment la relocalisation d'Unitree vit ces pivots :
+  un essai de deux trajets sur le robot avant la démo, et `G1_MARCHE=diagonale` prêt si la marche droite déçoit.
