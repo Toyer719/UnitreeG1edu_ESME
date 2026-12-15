@@ -42,6 +42,7 @@ export const api = {
   lire: (url) => requete('GET', url),
   ecrire: (url, donnees) => requete('PUT', url, donnees),
   envoyer: (url, donnees) => requete('POST', url, donnees === undefined ? {} : donnees),
+  supprimer: (url) => requete('DELETE', url),
 };
 
 // Adresses de l'API pour un lieu et un étage

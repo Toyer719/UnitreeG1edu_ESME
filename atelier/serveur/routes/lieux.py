@@ -7,21 +7,37 @@
   PUT  /api/lieux/{id}                 réécrit lieu.yaml (ajout au contrat : étages, accueil) ; vague 4 :
                                        accueil reste la copie du point principal (section 11.2 du plan)
   GET  /api/lieux/{id}/verification    règles entre fichiers (comme g1-lieu valider)
+  DELETE /api/lieux/{id}               supprime le lieu sans rien effacer : son dossier est déplacé dans la corbeille
+                                       de l'Atelier, $ATELIER_LIEUX/.corbeille/<id>_<AAAA-MM-JJ_HHhMMSS> :
+                                       {supprime, nom, corbeille, remettre, detail}. 400 id mal formé, 404 lieu
+                                       inconnu, 403 lieu des tests (demo), 409 lieu en service (simulation,
+                                       répétition, navigation du robot, scan, séance ouverte, démo, voix, recalage),
+                                       503 si le dossier n'a pas pu être déplacé (rien n'a bougé)
 """
+import shlex
 from typing import Any
 
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, Request
 from pydantic import BaseModel
 
 import atelier
 from atelier.lieu import (ErreurLieu, Lieu, PoseEtage, chemin_carte, chemin_interdit, chemin_monde, chemin_sdf,
                           charger_fiche, charger_itineraires, charger_salles, charger_zones, creer_lieu,
-                          enregistrer_fiche, lister_lieux, point_principal, principal_explicite, valider_donnees)
+                          enregistrer_fiche, lister_lieux, mettre_a_la_corbeille, point_principal,
+                          principal_explicite, session_active, valider_donnees)
 
 from ..communs import (ErreurAtelier, dossier_du_lieu, erreur_validation, fiche_du_lieu, rapport_du_lieu,
                        verifier_id)
 
 routeur = APIRouter(prefix="/api/lieux", tags=["lieux"])
+
+# Lieux qui servent de référence aux tests de l'Atelier (atelier/tests, tests_e2e, ws/src/*/test, docker/tests
+# travaillent sur des copies de lieux/demo, et atelier/monde/scene.py s'y réfère) : jamais supprimés depuis l'Atelier
+LIEUX_DES_TESTS = ("demo",)
+# Rôles des processus du serveur (« Ce qui tourne »), dits en français dans le refus de supprimer
+NOMS_DES_ROLES = {"simulation": "la simulation", "faux_slam": "la répétition sans robot",
+                  "navigation": "la navigation", "recalage": "le recalage sur les mires", "demo": "la démo",
+                  "voix": "la voix", "scan": "un scan"}
 
 
 class NouveauLieu(BaseModel):
@@ -125,3 +141,68 @@ def ecrire_lieu(id_lieu: str, donnees: Any = Body(...)):
 @routeur.get("/{id_lieu}/verification")
 def verifier_lieu(id_lieu: str):
     return rapport_du_lieu(dossier_du_lieu(id_lieu))
+
+
+# ---------------------------------------------------------------- suppression (corbeille)
+
+def lieu_en_service(etat, id_lieu, dossier):
+    """Pourquoi le lieu ne peut pas être supprimé maintenant : la phrase à montrer (ce qui s'en sert, et comment
+    l'arrêter), ou None si rien ne s'en sert.
+
+    Ce que les autres routes regardent déjà, rien de plus : la simulation ou la navigation lancée par l'Atelier
+    (etat.simulation, simulation_en_cours et mode_navigation : simulation, répétition, robot), un scan actif du
+    lieu (session_active, qui lit les sessions du dossier : un scan lancé dans un terminal compte aussi), la séance
+    ouverte de la boîte noire, puis tout processus du serveur encore en cours lancé pour ce lieu (« Ce qui
+    tourne » : démo, voix, recalage…). Une navigation ou une démo lancée à la main dans un terminal n'est pas
+    connue du serveur."""
+    s = etat.simulation
+    if s is not None and (s.get("lieu") == id_lieu or s.get("dossier") == str(dossier)) \
+            and (etat.simulation_en_cours() or etat.mode_navigation() is not None):
+        mode = etat.mode()
+        quoi = {"robot": "La navigation du robot", "repetition": "La répétition sans robot"}.get(mode,
+                                                                                               "La simulation")
+        bouton = "Simuler › Arrêter" if mode == "simu" else "Naviguer › Arrêter"
+        return f"{quoi} tourne sur le lieu « {id_lieu} » : arrêtez-la d'abord ({bouton}), puis supprimez le lieu."
+    try:
+        scan = session_active(dossier)
+    except ErreurLieu:
+        scan = None
+    if scan is not None:
+        return (f"Un scan est en cours dans le lieu « {id_lieu} » (« {scan['nom']} », état {scan['etat']}) : "
+                "cliquez sur « Fin » dans l'écran du scan, ou attendez la fin de son traitement, puis supprimez "
+                "le lieu.")
+    seance = etat.seance_direct()
+    if seance is not None and seance.get("lieu") == id_lieu:
+        return (f"Une séance est ouverte sur le lieu « {id_lieu} » (séance {seance.get('id')}) : terminez-la "
+                "d'abord (« Terminer la séance »), puis supprimez le lieu.")
+    roles = [role for role, p in etat.gestionnaire.etat().items()
+             if p.get("en_cours") and p.get("lieu") == id_lieu]
+    if roles:
+        noms = ", ".join(NOMS_DES_ROLES.get(role, role) for role in roles)
+        return (f"Le lieu « {id_lieu} » est en cours d'utilisation ({noms}) : arrêtez d'abord ce qui tourne (voir "
+                "« Ce qui tourne », menu ⚙), puis supprimez le lieu.")
+    return None
+
+
+@routeur.delete("/{id_lieu}")
+def supprimer_lieu(id_lieu: str, request: Request):
+    dossier = dossier_du_lieu(id_lieu)              # 400 : id mal formé (jamais un chemin) ; 404 : lieu inconnu
+    if id_lieu in LIEUX_DES_TESTS:
+        raise ErreurAtelier(403, f"Le lieu « {id_lieu} » sert aux tests de l'Atelier : il ne peut pas être "
+                                 "supprimé.")
+    raison = lieu_en_service(request.app.state.atelier, id_lieu, dossier)
+    if raison is not None:
+        raise ErreurAtelier(409, raison)
+    try:
+        nom = charger_fiche(dossier).nom
+    except ErreurLieu:
+        nom = id_lieu                               # lieu.yaml invalide : le lieu se supprime quand même
+    try:
+        range_dans = mettre_a_la_corbeille(dossier)
+    except ErreurLieu as e:                         # disque plein ou protégé, lien symbolique : rien n'a bougé
+        raise ErreurAtelier(503, f"Le lieu « {id_lieu} » n'a pas été supprimé : " + "; ".join(e.erreurs)
+                            + ".") from None
+    return {"supprime": id_lieu, "nom": nom, "corbeille": str(range_dans),
+            # la commande qui le remet à sa place (à taper dans un terminal)
+            "remettre": f"mv {shlex.quote(str(range_dans))} {shlex.quote(str(dossier))}",
+            "detail": f"Lieu « {nom} » supprimé : son dossier est rangé dans {range_dans} (rien n'est effacé)."}

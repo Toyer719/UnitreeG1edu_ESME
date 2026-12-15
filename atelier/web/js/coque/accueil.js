@@ -7,11 +7,13 @@
 //   mode, repetition, lieu, etage, surTheme(), modeArret}) → {fermer(), arreter(raison), formulaireOuvert()}
 // Quand quelque chose tourne encore (navigation, répétition, pilotage, simulation : /ws/etat), l'en-tête
 // montre le bouton ARRÊT (modeArret : le mode envoyé), et Échap l'envoie (la coque l'appelle).
-// Un clic choisit une carte, un double-clic ou Entrée ouvre. Repères : [data-role=accueil],
+// Un clic choisit une carte, un double-clic ou Entrée ouvre. Clic droit sur un lieu (ou touche Menu, Maj+F10) :
+// menu « Supprimer… », puis une confirmation ; le lieu n'est pas effacé, son dossier va dans la corbeille de
+// l'Atelier (DELETE /api/lieux/<id>). Repères : [data-role=accueil],
 // [data-role=mode-simu], [data-role=mode-reel] (aria-pressed), [data-role=repetition] (case),
 // [data-role=verifications] avec [data-verif=ros|cable|robot|telecommande] (data-etat=ok|non|inconnu),
 // [data-role=liste-lieux] avec [data-lieu=<id>], [data-role=nouveau-lieu], [data-role=ouvrir],
-// [data-role=pilotage-sans-lieu].
+// [data-role=pilotage-sans-lieu] ; [data-role=menu-contextuel] et son choix [data-choix=supprimer-lieu].
 
 import { api } from '../api.js';
 import { abonner } from '../direct.js';
@@ -21,6 +23,7 @@ import { demanderConfirmation } from './confirmation.js';
 import { monterDiagnosticAccueil } from './diagnostic.js';
 import { icone } from './icones.js';
 import { logoSinan } from './marque.js';
+import { brancherMenuContextuel, fermerMenuContextuel } from './menu_contextuel.js';
 
 const PERIODE_LIAISON_MS = 4000;
 const TEXTES_MODES = {
@@ -46,6 +49,14 @@ function lireMemoire(cle) {
     return localStorage.getItem(cle);
   } catch (e) {
     return null;
+  }
+}
+
+function oublierMemoire(cle) {
+  try {
+    localStorage.removeItem(cle);
+  } catch (e) {
+    // stockage bloqué : rien à oublier
   }
 }
 
@@ -90,6 +101,7 @@ export function afficherAccueil(racine, options) {
   let liaison = null;
   let diagnosticAccueil = null;     // vague 6 : {rafraichir, detruire} de diagnostic.js
   let lieuxCharges = false;
+  let dossiers = null;              // {lieux, corbeille} de GET /api/etat : où sont les lieux, où vont les supprimés
   let telecommande = false;
   let minuterie = null;
   let ferme = false;
@@ -439,6 +451,7 @@ export function afficherAccueil(racine, options) {
       b.type = 'button';
       b.setAttribute('role', 'option');
       b.setAttribute('data-lieu', l.id);
+      b.title = 'Double-clic pour ouvrir, clic droit pour supprimer';
       const choisi = l.id === lieuChoisi;
       b.setAttribute('aria-selected', choisi ? 'true' : 'false');
       b.appendChild(icone('lieu', 20));
@@ -497,6 +510,58 @@ export function afficherAccueil(racine, options) {
     if (!lieux.some((l) => l.id === lieuChoisi)) lieuChoisi = lieux.length ? lieux[0].id : null;
     choisirLieu(lieuChoisi);
   }
+
+  // ---------------------------------------------------------------- supprimer un lieu (clic droit)
+
+  async function lireDossiers() {
+    if (dossiers) return dossiers;
+    try {
+      const e = await api.lire('/api/etat');
+      dossiers = { lieux: e.lieux || null, corbeille: e.corbeille || null };
+    } catch (e) {
+      // serveur injoignable : la fenêtre le dira sans le chemin, et la suppression échouera avec son message
+    }
+    return dossiers || { lieux: null, corbeille: null };
+  }
+
+  async function supprimerLieu(l) {
+    const d = await lireDossiers();
+    if (ferme) return;
+    const texte = 'Supprimer le lieu « ' + l.nom + ' » (' + l.id + ') ?\n\n'
+      + 'Son dossier, avec ses cartes, ses scans et ses salles, sera déplacé dans la corbeille de l\'Atelier'
+      + (d.corbeille ? ' :\n' + d.corbeille : '.') + '\n\n'
+      + 'Rien n\'est effacé : pour retrouver le lieu, il suffira de remettre ce dossier à sa place'
+      + (d.lieux ? ' :\n' + d.lieux + '/' + l.id : ', dans le dossier des lieux.');
+    const oui = await demanderConfirmation(texte, { titre: 'Supprimer le lieu', ok: 'Supprimer', annuler: 'Annuler',
+      danger: true });
+    if (!oui || ferme) return;
+    try {
+      const r = await api.supprimer('/api/lieux/' + encodeURIComponent(l.id));
+      if (lireMemoire('atelier.lieu') === l.id) {
+        oublierMemoire('atelier.lieu');
+        oublierMemoire('atelier.etage');
+      }
+      if (lieuChoisi === l.id) {
+        lieuChoisi = null;
+        etageChoisi = null;
+      }
+      await chargerLieux();
+      if (ferme) return;
+      dire(r.detail, 'succes');
+      // la ligne supprimée avait le focus : il va au lieu choisi, sinon à « Nouveau lieu »
+      (liste.querySelector('[aria-selected=true]') || boutonNouveau).focus();
+    } catch (e) {
+      dire(e.message, 'erreur');          // le refus du serveur, tel quel (lieu en service, lieu des tests…)
+      if (e.statut === 404) chargerLieux();
+    }
+  }
+
+  const menuLieux = brancherMenuContextuel(liste, '[data-lieu]', (cible) => {
+    const l = lieux.find((x) => x.id === cible.getAttribute('data-lieu'));
+    if (!l) return null;
+    return [{ id: 'supprimer-lieu', libelle: 'Supprimer…', icone: 'corbeille', danger: true,
+      action: () => supprimerLieu(l) }];
+  }, { libelle: (cible) => 'Lieu ' + cible.getAttribute('data-lieu') });
 
   boutonNouveau.addEventListener('click', () => {
     formulaire.hidden = !formulaire.hidden;
@@ -581,6 +646,7 @@ export function afficherAccueil(racine, options) {
   document.addEventListener('keydown', clavier);
 
   api.lire('/api/etat').then((e) => {
+    dossiers = { lieux: e.lieux || null, corbeille: e.corbeille || null };
     etatServeur.textContent = e.ros && e.ros.actif ? 'Serveur prêt, ROS 2 actif' : 'Serveur prêt, sans ROS 2';
     etatServeur.setAttribute('data-genre', e.ros && e.ros.actif ? 'ok' : 'partiel');
   }).catch(() => {
@@ -593,6 +659,8 @@ export function afficherAccueil(racine, options) {
   return {
     fermer: () => {
       ferme = true;
+      menuLieux.detruire();
+      fermerMenuContextuel();
       detruireDiagnostic();
       if (minuterie) clearInterval(minuterie);
       document.removeEventListener('keydown', clavier);

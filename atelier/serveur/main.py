@@ -52,7 +52,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import atelier
-from atelier.lieu import ErreurLieu
+from atelier.lieu import ErreurLieu, dossier_corbeille
 from atelier.lieu.accueil import chemin_permis_borne
 from atelier.lieu.seance import LIMITE_CORPS_OCTETS, action_journalisee
 
@@ -395,10 +395,10 @@ def creer_app(ros=None):
 
     @app.get("/api/etat", tags=["serveur"])
     def etat_serveur():
-        """Ajout au contrat : commandes g1-* présentes, liaison ROS 2, lieux."""
+        """Ajout au contrat : commandes g1-* présentes, liaison ROS 2, lieux (et la corbeille des lieux supprimés)."""
         pont = etat.pont.etat()
         return {"version": atelier.__version__, "lieux": str(atelier.dossier_lieux()),
-                "bin": str(dossier_bin()),
+                "corbeille": str(dossier_corbeille()), "bin": str(dossier_bin()),
                 "commandes": {nom: commande(nom) is not None for nom in COMMANDES},
                 "ros": {"actif": pont["actif"], "erreur": pont["erreur"],
                         "domaine": os.environ.get("ROS_DOMAIN_ID", "0")}}

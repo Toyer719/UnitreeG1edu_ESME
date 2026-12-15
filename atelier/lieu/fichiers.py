@@ -10,10 +10,14 @@ Principes :
   - toute écriture est atomique : fichier temporaire dans le même dossier, puis renommage.
     Un lecteur voit donc l'ancien fichier ou le nouveau, jamais un fichier à moitié écrit.
   - un fichier enregistré perd les commentaires écrits à la main (YAML relu puis réécrit).
+  - un lieu supprimé n'est jamais effacé : son dossier est rangé dans la corbeille du dossier des lieux
+    (.corbeille/<id>_<date>, mettre_a_la_corbeille), d'où on le remet à la main.
 """
 import os
 import shutil
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +32,10 @@ FICHE = "lieu.yaml"
 SALLES = "salles.yaml"
 ITINERAIRES = "itineraires.yaml"
 ZONES = "zones.yaml"
+# Corbeille des lieux supprimés, dans le dossier des lieux. Son nom commence par un point : ce n'est pas un
+# identifiant de lieu (atelier.MOTIF_ID), et elle n'a pas de lieu.yaml : lister_lieux ne la voit pas.
+CORBEILLE = ".corbeille"
+_VERROU_CORBEILLE = threading.Lock()      # deux suppressions en même temps ne prennent pas le même nom
 
 ENTETES = {
     "lieu": "Fiche du lieu. Format : atelier/lieu/schemas/lieu.schema.json. Unités : mètres et radians.",
@@ -566,3 +574,41 @@ def lister_lieux(dossier=None):
     if not racine.is_dir():
         return []
     return sorted(d for d in racine.iterdir() if (d / FICHE).is_file())
+
+
+def dossier_corbeille(dossier=None):
+    """Corbeille des lieux supprimés : <dossier>/.corbeille (dossier : par défaut $ATELIER_LIEUX). Elle n'existe
+    qu'après une première suppression."""
+    racine = Path(dossier) if dossier else atelier.dossier_lieux()
+    return racine / CORBEILLE
+
+
+def mettre_a_la_corbeille(lieu, quand=None):
+    """Supprime un lieu sans rien effacer : son dossier est déplacé, tel quel, dans la corbeille du dossier qui le
+    contient, sous le nom <id>_<AAAA-MM-JJ_HHhMMSS> (puis _2, _3… si ce nom est pris). Renvoie le nouveau chemin.
+
+    Un seul renommage, sur le même disque : le lieu est entier à l'ancien endroit ou au nouveau, jamais à moitié
+    déplacé. quand : instant de la suppression (secondes depuis 1970 ; par défaut maintenant). ErreurLieu si le
+    dossier n'est pas un lieu, s'il est un lien symbolique (déplacé, un lien relatif ne mènerait plus nulle part),
+    ou si le déplacement échoue. Pour remettre le lieu : redéplacer ce dossier à sa place, sous son id.
+    """
+    source = dossier_lieu(lieu)
+    if not (source / FICHE).is_file():
+        raise ErreurLieu(f"{source} : pas de lieu.yaml, ce dossier n'est pas un lieu")
+    if source.is_symlink():
+        raise ErreurLieu(f"le lieu « {source.name} » est un lien vers {os.path.realpath(source)} : retirez ce lien "
+                         "à la main, l'Atelier ne le déplace pas")
+    corbeille = source.parent / CORBEILLE
+    base = f"{source.name}_{time.strftime('%Y-%m-%d_%Hh%M%S', time.localtime(quand))}"
+    with _VERROU_CORBEILLE:
+        try:
+            corbeille.mkdir(exist_ok=True)
+            destination, numero = corbeille / base, 1
+            while os.path.lexists(destination):
+                numero += 1
+                destination = corbeille / f"{base}_{numero}"
+            os.rename(source, destination)
+        except OSError as e:
+            raise ErreurLieu(f"le lieu « {source.name} » n'a pas pu être déplacé dans la corbeille ({corbeille}) : "
+                             f"{e}") from None
+    return destination
