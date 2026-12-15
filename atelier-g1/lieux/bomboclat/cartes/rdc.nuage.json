@@ -1,0 +1,29 @@
+{
+ "version": 1,
+ "format": "float32_xyz",
+ "points": 420499,
+ "grille": 0.05,
+ "repere": "map",
+ "bornes": {
+  "xmin": -11.276,
+  "ymin": -16.483,
+  "zmin": -2.098,
+  "xmax": 9.634,
+  "ymax": 4.037,
+  "zmax": 3.641
+ },
+ "sol": {
+  "plan": [
+   0.012809,
+   -0.02361,
+   -1.255086
+  ],
+  "inclinaison_deg": 1.539,
+  "methode": "ransac"
+ },
+ "source": "scan",
+ "session": "2026-12-14_11h58",
+ "date": "2026-12-14T12:07:14+01:00",
+ "etage": "rdc",
+ "mobiles_retires": 102913
+}

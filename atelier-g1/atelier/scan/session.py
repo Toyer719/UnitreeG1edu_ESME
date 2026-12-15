@@ -385,6 +385,8 @@ class ProcessusSession:
         texte_mode = ("vrai robot" if self.robot_reel else "répétition du mode robot, sans robot" if self.repetition
                       else "robot simulé") + (", exploration automatique" if self.explorer else "")
         dire(f"Session {self.id} du lieu {self.lieu.name}, étage {self.s['etage']} : {texte_mode}")
+        if self.robot_reel and os.environ.get("ATELIER_WIFI_PC"):
+            return self.executer_wifi()
         enregistrement_lance = False
         try:
             self.preparer()
@@ -421,6 +423,61 @@ class ProcessusSession:
             self.maj(message=f"Enregistrement fermé, sans traitement. Pour fabriquer les cartes : g1-scan traiter "
                              f"--lieu {self.lieu.name} --session {self.id}")
             dire("Fin, sans traitement (demandé).")
+            return 0
+        return traiter(self.lieu, self.id, avertissements=self.avertissements, dans_la_session=True)
+
+    def executer_wifi(self):
+        from atelier.scan.wifi_jetson import ScanWifi
+
+        scan = ScanWifi(self.dossier, self.s["carte_unitree"])
+        try:
+            if os.environ.get("G1_REPRENDRE_SCAN_WIFI") == "1":
+                self.arret_demande = True
+            else:
+                self.maj(message="Démarrage de l’enregistrement sur la Jetson…")
+                scan.demarrer()
+                (self.dossier / "jetson-wifi").touch()
+        except (OSError, subprocess.SubprocessError) as e:
+            self.maj(etat="echec", etape="preparation", message=f"Démarrage du scan REMI impossible : {e}")
+            return 1
+        fin_envoyee = False
+        while True:
+            try:
+                if self.arret_demande and not fin_envoyee:
+                    scan.demander_fin()
+                    fin_envoyee = True
+                    self.maj(etat="arret_en_cours", etape="arret", progression=5,
+                             message="Fermeture de l’enregistrement sur la Jetson…")
+                etat = scan.etat()
+            except (OSError, subprocess.SubprocessError):
+                self.maj(message="REMI indisponible. Reconnexion à la Jetson en cours…")
+            else:
+                if etat.startswith("echec:"):
+                    self.maj(etat="echec", message=f"Scan sur la Jetson : {etat}. Données conservées dans {scan.distant}.")
+                    return 1
+                if etat in ("termine", "termine_sans_pcd"):
+                    if etat == "termine_sans_pcd":
+                        self.maj(carte_unitree=None)
+                        self.avertir("Carte Unitree absente : la carte de l’Atelier est calculée à partir du LiDAR. "
+                                     "Le repérage Unitree nécessite son fichier PCD.")
+                        scan.carte = None
+                    break
+                if etat == "enregistrement" and not fin_envoyee:
+                    self.maj(etape="enregistrement",
+                             message="Scan enregistré sur la Jetson. Faites le tour à la télécommande, puis cliquez sur « Fin ».")
+            time.sleep(2)
+
+        self.maj(etat="arret_en_cours", etape="arret", progression=5, fin=instant(),
+                 message="Scan terminé sur la Jetson. Transfert par REMI…")
+        while True:
+            try:
+                scan.recuperer()
+                break
+            except (OSError, subprocess.SubprocessError) as e:
+                self.maj(message=f"Transfert à réessayer. Scan conservé sur la Jetson : {e}")
+                time.sleep(5)
+        if self.sans_traitement:
+            self.maj(message="Enregistrement transféré. Lancez le traitement pour fabriquer les cartes.")
             return 0
         return traiter(self.lieu, self.id, avertissements=self.avertissements, dans_la_session=True)
 
@@ -1041,10 +1098,13 @@ def commande_demarrer(args):
         if os.environ.get("G1_SLAM_FAUX") == "1":
             raise ErreurScan("G1_SLAM_FAUX=1 : le vrai robot est interdit dans cet environnement (essais) ; "
                              "ajoutez --repetition pour répéter le scan sans robot")
-        verifier_reseau_robot()
+        if not os.environ.get("ATELIER_WIFI_PC"):
+            verifier_reseau_robot()
     if shutil.which("ros2") is None:
         raise ErreurScan("la commande ros2 est introuvable : chargez l'environnement (source ~/robot-g1/setup/env.sh)")
     s = creer_session(dossier, args.etage, args.mode, nom=args.nom, repetition=args.repetition, explorer=args.explorer)
+    if not simule and os.environ.get("ATELIER_WIFI_PC"):
+        s = maj_session(dossier, s["id"], carte_unitree=f"{dossier.name}_{s['carte_unitree']}")
     journal = _journal(dossier.name, s["id"])
     env = _env()
     if args.pilote:
@@ -1132,6 +1192,20 @@ def commande_arreter(args):
     if s["etat"] in ("termine", "echec"):
         print(f"La session {ident} est déjà finie ({ETATS_LISIBLES[s['etat']]}) : rien à faire.")
         return 1 if (args.attendre and s["etat"] == "echec") else 0
+    if (session_interrompue(s) and os.environ.get("ATELIER_WIFI_PC")
+            and s["mode"] == "robot" and not s["repetition"]
+            and (dossier_session(dossier, ident) / "jetson-wifi").is_file()
+            and not enregistrement_complet(dossier_session(dossier, ident))):
+        journal = _journal(dossier.name, ident)
+        env = _env()
+        env["G1_REPRENDRE_SCAN_WIFI"] = "1"
+        with open(journal, "ab") as sortie:
+            enfant = subprocess.Popen([sys.executable, "-m", "atelier.scan.session", "session", "--lieu",
+                                       str(dossier), "--session", ident], stdout=sortie, stderr=subprocess.STDOUT,
+                                      stdin=subprocess.DEVNULL, env=env, cwd=str(RACINE), start_new_session=True)
+        maj_session(dossier, ident, processus=infos_processus(enfant.pid))
+        print(f"Récupération du scan {ident} sur la Jetson.")
+        return _attendre_le_bout(dossier, ident) if args.attendre else 0
     if session_interrompue(s):
         restes = nettoyer_restes(dossier_session(dossier, ident))
         if restes:

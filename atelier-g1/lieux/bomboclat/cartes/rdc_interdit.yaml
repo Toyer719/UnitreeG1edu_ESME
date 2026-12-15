@@ -2,7 +2,7 @@
 # Écrit par l'Atelier G1 : les commentaires ajoutés à la main ne sont pas conservés.
 image: rdc_interdit.pgm
 resolution: 0.05
-origin: [-0.05, -1.05, 0.0]
+origin: [-4.6, -15.950000000000001, 0.0]
 negate: 0
 occupied_thresh: 0.65
 free_thresh: 0.196

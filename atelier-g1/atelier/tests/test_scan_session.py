@@ -803,3 +803,47 @@ def test_cles_cases():
     i, j, k = apercu.indices_cases(cles)
     assert sorted(zip(i.tolist(), j.tolist(), k.tolist())) == sorted([(0, 0, 0), (-1, 100, 20),
                                                                       (20000, -40000, -1000)])
+
+
+@pytest.mark.parametrize("etat_final", ["termine", "termine_sans_pcd"])
+def test_scan_wifi_reprend_apres_coupure(lieux, monkeypatch, etat_final):
+    from atelier.scan import wifi_jetson
+
+    dossier = lieux / "essai"
+    fiche = L.creer_session(dossier, "rdc", "robot")
+    scan = S.ProcessusSession(dossier, fiche["id"])
+    appels = []
+
+    class FauxJetson:
+        def __init__(self, dossier, carte):
+            self.lectures = 0
+
+        def demarrer(self):
+            appels.append("demarrer")
+
+        def etat(self):
+            self.lectures += 1
+            if self.lectures == 1:
+                scan.arret_demande = True
+                raise OSError("REMI coupé")
+            return etat_final
+
+        def demander_fin(self):
+            appels.append("fin")
+
+        def recuperer(self):
+            appels.append("transfert")
+            if appels.count("transfert") == 1:
+                raise OSError("REMI coupé pendant le transfert")
+
+    def traiter(lieu, ident, avertissements, dans_la_session):
+        assert dans_la_session
+        assert bool(avertissements) == (etat_final == "termine_sans_pcd")
+        appels.append("traiter")
+        return 0
+
+    monkeypatch.setattr(wifi_jetson, "ScanWifi", FauxJetson)
+    monkeypatch.setattr(S.time, "sleep", lambda _: None)
+    monkeypatch.setattr(S, "traiter", traiter)
+    assert scan.executer_wifi() == 0
+    assert appels == ["demarrer", "fin", "transfert", "transfert", "traiter"]

@@ -166,9 +166,13 @@ Depuis la vague 5, il n'y a plus de reconnaissance des tables et des chaises : l
 sont gardés tels quels (le nuage montre déjà les meubles), et le monde de simulation d'un étage
 scanné est la carte extrudée sur 1,5 m, en un seul maillage.
 
-**Avec le vrai robot** : le PC suit le robot au câble. Les données du scan n'arrivent au PC que par
-le câble Ethernet, pas par le Wi-Fi. Il faut deux personnes : l'une pilote le robot à la
-télécommande, l'autre marche derrière avec le PC portable, relié au robot par un câble de 2 à 5 m.
+**Avec le vrai robot sur REMI** : lancez l’Atelier avec `bash setup/navigation-wifi.sh IP_JETSON`.
+Dans **Robot réel › Scanner**, le LiDAR et l’odométrie sont enregistrés directement sur la Jetson.
+Le nuage s’affiche après **Fin**, une fois l’enregistrement transféré au PC. Le robot reste piloté
+à la télécommande. Voir [le scan sur REMI](docs/jetson.md#scanner-un-lieu-sur-remi).
+
+**Avec le vrai robot sur Ethernet** : le PC suit le robot au câble et reçoit les données en direct.
+Une personne pilote le robot à la télécommande et l'autre suit avec le PC et un câble de 2 à 5 m.
 
 1. Robot allumé et debout en mode marche, **sur le point de départ** (il deviendra l'origine de la
    carte : le plus simple est d'y mettre le point principal) ; dans l'appli Unitree, les services

@@ -4,6 +4,8 @@ version: 1
 nom: bomboclat
 langue: fr
 etages:
-- {id: rdc, nom: Rez-de-chaussée, source_carte: monde}
-accueil: {etage: rdc, x: 1.0, y: 1.0, theta: 0.0}
+- {id: rdc, nom: Rez-de-chaussée, source_carte: scan}
+accueil: {etage: rdc, x: 1.6, y: -0.15, theta: 0}
 carte_unitree: null
+guide:
+  retour_auto: false

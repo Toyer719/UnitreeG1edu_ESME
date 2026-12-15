@@ -120,6 +120,7 @@ export function ouvrir(racine, options) {
   const etage = contexte.etage;
   const infoEtage = etageCourant();
   const reglages = reglagesDuMode(o.mode);
+  let wifi = false;
   reglages.explorer = souvenir('scan.explorer') === '1';
   reglages.nom = '';
   const etat = { suivie: null, ferme: false, minuteur: null, minuteurDirect: null, vue: null, cleVue: null, session: null,
@@ -293,8 +294,9 @@ export function ouvrir(racine, options) {
     }
     if (robotReel) {
       const l = el(blocReglages, 'ol', 'scan-consignes');
-      ['Câble Ethernet entre le PC et le robot (le scan ne passe pas par le Wi-Fi).',
-        'Dans un terminal : source ~/robot-g1/setup/robot.sh',
+      [...(wifi
+        ? ['Le scan est enregistré sur la Jetson. La carte est transférée par REMI après « Fin ».']
+        : ['Câble Ethernet entre le PC et le robot.', 'Dans un terminal : source ~/robot-g1/setup/robot.sh']),
         'Robot posé au point de départ (l\'accueil), puis « Scan ».',
         'Marchez lentement, virages doux, personne entre le robot et les murs ; revenez au départ, puis « Fin ».',
       ].forEach((t) => el(l, 'li', '', t));
@@ -659,6 +661,7 @@ export function ouvrir(racine, options) {
       (r.avertissements || []).forEach((a) => dire(a, 'avertissement'));
       afficherRapport(r.rapport);
       await rechargerLieu();
+      if (coque) coque.lieuModifie("tout");
       suivre(s.id);
     } catch (err) {
       afficherErreur(err);
@@ -738,6 +741,12 @@ export function ouvrir(racine, options) {
     else if (nom === 'utiliser') utiliser();
   }
 
+  if (reglages.mode === 'robot' && !reglages.repetition) {
+    api.lire('/api/robot/liaison').then((liaison) => {
+      wifi = Boolean(liaison.wifi);
+      if (!etat.ferme && !etat.enCours) majReglages();
+    }).catch(() => {});
+  }
   interroger();
   if (o.commande && o.commande !== 'simule') {
     // la commande du ruban qui a ouvert l'écran : après le premier état lu

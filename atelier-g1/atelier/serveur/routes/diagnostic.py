@@ -20,18 +20,21 @@ Jamais d'erreur 500 ; messages en français, {detail, …}. Le faux contexte des
 """
 import json
 import logging
+import os
 import threading
 from concurrent.futures import Future
 from contextlib import contextmanager
+from datetime import datetime
 
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
 
 from atelier.diagnostic import (ActionImpossible, ActionInconnue, ServiceInterdit, contexte_par_defaut,
                                 diagnostiquer, faire_action, normaliser_mode, services_demandes, verifier_action)
-from atelier.lieu.diagnostic import ACTIONS_DIAGNOSTIC, DELAI_DIAGNOSTIC_S
+from atelier.lieu.diagnostic import ACTIONS_DIAGNOSTIC, DELAI_DIAGNOSTIC_S, diagnostic as resultat_diagnostic, verification
 
 from ..communs import ErreurAtelier
+from .liaison import liaison
 
 routeur = APIRouter(tags=["diagnostic"])
 JOURNAL = logging.getLogger("atelier.serveur")
@@ -149,10 +152,34 @@ async def diagnostic_protege(app, mode, rapide):
                                  "recommence, notez ce message pour l'équipe.") from None
 
 
+async def diagnostic_wifi(request):
+    """En REMI, la liaison au guide passe par la Jetson ; les contrôles du câble sont réservés au scan."""
+    lien = await liaison(request)
+    pont = request.app.state.atelier.pont
+    guide = bool(pont.abonnes_aller())
+    verifications = [
+        verification("wifi", "ok" if lien["pret"] else "probleme", lien["message"],
+                     conseil=None if lien["pret"] else "Connectez le PC à REMI et relancez navigation-wifi.sh.",
+                     titre="Liaison Wi-Fi REMI", groupe="reseau"),
+        verification("sujets", "ok" if guide else "inconnu",
+                     "Le guide est visible sur ROS 2." if guide else "Aucun guide détecté.",
+                     conseil=None if guide else "Avec une carte du lieu réel, cliquez sur Naviguer → Lancer.",
+                     titre="Liaison au guide"),
+        verification("services", "inconnu", "État du LiDAR et de la cartographie non vérifié depuis le PC en Wi-Fi.",
+                     conseil="Vérifiez les services de cartographie dans Unitree Explore."),
+    ]
+    resultat = resultat_diagnostic(verifications, "reel", datetime.now().astimezone().isoformat(timespec="seconds"),
+                                   lien["duree_s"], source="atelier")
+    memoire(request.app).noter(resultat)
+    return resultat
+
+
 @routeur.get("/api/robot/diagnostic")
 async def diagnostic(request: Request, mode: str = None, rapide: bool = False):
     """Toutes les vérifications du robot (schéma diagnostic)."""
     m = mode_de_la_demande(request.app.state.atelier, mode)
+    if m == "reel" and os.environ.get("ATELIER_WIFI_PC"):
+        return await diagnostic_wifi(request)
     return await diagnostic_protege(request.app, m, rapide)
 
 

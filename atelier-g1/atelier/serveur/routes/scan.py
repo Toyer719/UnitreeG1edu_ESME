@@ -342,7 +342,7 @@ async def demarrer(demande: DemandeDemarrer, request: Request):
         raise ErreurAtelier(409, "L'exploration automatique suit les couloirs des itinéraires (Placer), et cet étage "
                                  "n'en a aucun : reliez au moins deux nœuds, ou décochez « Exploration "
                                  "automatique » et pilotez le robot avec les flèches.")
-    if mode == "robot" and not demande.repetition:
+    if mode == "robot" and not demande.repetition and not os.environ.get("ATELIER_WIFI_PC"):
         interface = interface_robot()
         if not cable_branche(interface):
             raise ErreurAtelier(409, f"Robot non détecté : branchez le câble Ethernet entre le PC et le robot (prise "

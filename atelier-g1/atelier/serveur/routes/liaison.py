@@ -131,6 +131,18 @@ async def liaison(request: Request):
     domaine = os.environ.get("ROS_DOMAIN_ID", "0") or "0"
     cyclonedds = interface_cyclonedds()
     etat = request.app.state.atelier
+    if wifi := os.environ.get("ATELIER_WIFI_PC"):
+        adresse_pc = adresse_ipv4(wifi)
+        jetson = await ping(adresse_jetson)
+        actif = bool(etat.pont.actif)
+        pret = bool(adresse_pc == os.environ.get("ATELIER_WIFI_IP_PC") and adresse_pc
+                    and jetson["repond"] and domaine == "0" and cyclonedds == ("lo" if os.environ.get("ATELIER_RELAIS_SSH") else wifi) and actif)
+        return {"interface": wifi, "cable": cable, "wifi": True, "adresse_pc": adresse_pc,
+                "pc1": pc1, "jetson": jetson, "pret": pret,
+                "ros": {"domaine": domaine, "cyclonedds": cyclonedds, "actif": actif},
+                "message": ("Jetson joignable sur REMI." if pret else
+                            "Liaison REMI indisponible : vérifiez le Wi-Fi et relancez l’Atelier."),
+                "duree_s": round(time.monotonic() - debut, 3)}
     ros = {"domaine": domaine, "cyclonedds": cyclonedds, "actif": bool(etat.pont.actif)}
     pret = bool(cable and pc1["repond"] and domaine == "0")
     return {"interface": interface, "cable": cable, "adresse_pc": adresse_ipv4(interface),

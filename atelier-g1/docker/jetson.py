@@ -244,8 +244,11 @@ def hote_jetson():
 
 def options_ssh():
     # BatchMode : jamais de mot de passe demandé au milieu d'une commande (clé ssh obligatoire)
-    return ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', '-o', 'ServerAliveInterval=5',
-            '-o', 'ServerAliveCountMax=3']
+    options = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', '-o', 'ServerAliveInterval=5',
+               '-o', 'ServerAliveCountMax=3']
+    if config := os.environ.get('G1_JETSON_SSH_CONFIG'):
+        options.extend(['-F', config])
+    return options
 
 
 def commande_ssh(script, tty=False):
@@ -1251,8 +1254,18 @@ def demarrer(args, executeur):
         lieux = Brut(f'"$HOME/{LIEUX_JETSON}:/lieux:ro"')
         journaux = Brut(f'"$HOME/{JOURNAUX_JETSON}:/journaux"')
         utilisateur = Brut('"$(id -u):$(id -g)"')
+    # Calibration mesurée sur Rémi, réservée au parcours bomboclat sur REMI.
+    masque_remi = (not local and ident == 'bomboclat' and args.etage == 'rdc'
+                   and hote_jetson() == 'unitree@192.168.0.105')
+    if (args.nuage == '/utlidar/cloud_livox_mid360'
+            and os.environ.get('G1_MASQUE_CORPS_LIVOX', '1' if masque_remi else '0') == '1'):
+        env.append(('G1_MASQUE_CORPS_LIVOX', '1'))
     run = arguments_run(nom, image, utilisateur, lieux, journaux, env, os.environ.get('G1_JETSON_RUNTIME'),
                         peripheriques)
+    if args.nuage:
+        if args.localisation != 'amcl' or args.veille or not re.fullmatch(r'/[A-Za-z0-9_/]+', args.nuage):
+            raise Erreur('--nuage est réservé à la navigation AMCL et attend un sujet ROS absolu')
+        run.append(f'nuage:={args.nuage}')
 
     if not executeur.a_blanc:
         existant = etat_docker(cible, nom)
@@ -1275,6 +1288,17 @@ def demarrer(args, executeur):
         cible.lancer_docker('rm', '-f', CONTENEUR_CAMERA_SEULE, delai=60)
         dire(f'la capture seule de g1-camera-tete ({CONTENEUR_CAMERA_SEULE}) est arrêtée : la navigation '
              'lance la sienne')
+    if not local and args.nuage == '/utlidar/cloud_livox_mid360':
+        # Le conteneur Humble existant peut charger le relais LiDAR corrigé sans reconstruction.
+        dossier_relais = '/home/unitree/Projets/esme-g1/atelier-g1/navigation'
+        source = RACINE / 'ws/src/g1_nav/g1_nav/odom_vers_tf.py'
+        destination = f'{dossier_relais}/odom_vers_tf.py'
+        module = '/opt/g1/install/g1_nav/lib/python3.10/site-packages/g1_nav/odom_vers_tf.py'
+        script = (f'set -e; mkdir -p {dossier_relais}; fichier=$(mktemp {dossier_relais}/.odom.XXXXXX); '
+                  f'cat > "$fichier"; mv -T -- "$fichier" {destination}')
+        if executeur.lancer(commande_ssh(script), entree=source.read_text(), delai=30).returncode:
+            raise Erreur('Impossible de copier le relais LiDAR dans le dossier Atelier G1 sur la Jetson')
+        run[-2:-2] = ['--mount', f'type=bind,source={destination},target={module},readonly']
     if not local and ident is not None:
         copier_lieu(executeur, dossier, ident)
     if not local:
@@ -1692,6 +1716,7 @@ def analyseur():
     p.add_argument('--localisation', choices=['unitree', 'amcl'],
                    help='unitree (relocalisation d\'Unitree, défaut) ou amcl (secours : notre carte et le LiDAR)')
     p.add_argument('--veille', action='store_true', help='sans navigation : le nœud de présence seul')
+    p.add_argument('--nuage', help='sujet ROS du LiDAR pour le repérage AMCL')
     p.add_argument('--wifi', metavar='IFACE', help='interface Wi-Fi du Jetson, pour joindre l\'Atelier sans câble')
     p.add_argument('--pair', metavar='IP', action='append',
                    help='adresse du PC de l\'Atelier sur le Wi-Fi (plusieurs --pair possibles)')

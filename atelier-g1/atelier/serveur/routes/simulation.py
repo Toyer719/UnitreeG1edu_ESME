@@ -10,7 +10,7 @@
           --localisation unitree (relais,
           pont, Nav2, guide) : aucune vitesse ne va directement à Gazebo
         mode robot : g1-jetson demarrer --lieu L --etage E (navigation dans le conteneur du
-          Jetson) ; seulement au câble, serveur lancé après source ~/robot-g1/setup/robot.sh
+          Jetson), par Ethernet ou par Wi-Fi configuré au lancement
         vague 7 (section 14.4) : dans les trois modes, le nœud recalage est lancé avec la navigation, sur le PC
         (routes/recalage.py, demarrer_avec_navigation) ; un échec n'est qu'un avertissement
   POST /api/simulation/arreter      arrête tout ce qui a été lancé (mode robot : g1-jetson arreter)
@@ -39,11 +39,12 @@ from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
-from atelier.lieu import (MODES_NAVIGATION, ErreurLieu, charger_itineraires, charger_monde, charger_salles,
+from atelier.lieu import (MODES_NAVIGATION, charger_fiche, ErreurLieu, charger_itineraires, charger_monde, charger_salles,
                           chemin_carte, chemin_monde, chemin_sdf)
 
 from ..communs import ErreurAtelier, dossier_du_lieu, etage_du_lieu, exiger_point_principal, verifier_id
 from ..processus import CommandeAbsente, commande, lancer_et_attendre
+from .liaison import adresse_ipv4
 from .scan import cable_branche, interface_robot, scan_robot_simule_actif
 from . import recalage as recalage_mires
 
@@ -123,12 +124,19 @@ def verifier_terminal_robot():
     if os.environ.get("G1_SLAM_FAUX") == "1":
         raise ErreurAtelier(409, "Le vrai robot est interdit pendant les essais (G1_SLAM_FAUX=1) : utilisez "
                                  "la répétition sans robot.")
-    if not cable_branche(interface):
+    wifi = os.environ.get("ATELIER_WIFI_PC")
+    if wifi:
+        interface = wifi
+        if not (os.environ.get("ATELIER_WIFI_JETSON") and os.environ.get("ATELIER_WIFI_IP_PC")
+                and adresse_ipv4(wifi) == os.environ["ATELIER_WIFI_IP_PC"]):
+            raise ErreurAtelier(409, "Liaison Wi-Fi REMI indisponible : relancez l’Atelier avec navigation-wifi.sh.")
+    if not wifi and not cable_branche(interface):
         raise ErreurAtelier(409, f"Robot non détecté : branchez le câble Ethernet entre le PC et le robot (port "
                                  f"{interface}), puis réessayez. Pour essayer sans robot : « Répétition sans robot ».")
     uri = os.environ.get("CYCLONEDDS_URI", "")
     domaine = os.environ.get("ROS_DOMAIN_ID", "0") or "0"
-    if f'"{interface}"' not in uri or domaine != "0":
+    interface_dds = "lo" if wifi and os.environ.get("ATELIER_RELAIS_SSH") else interface
+    if f'"{interface_dds}"' not in uri or domaine != "0":
         raise ErreurAtelier(409, "Le serveur de l'Atelier n'a pas été lancé dans un terminal relié au robot : "
                                  "fermez-le (Ctrl+C), puis dans un terminal : source ~/robot-g1/setup/robot.sh, "
                                  "puis g1-atelier.")
@@ -139,13 +147,31 @@ async def _demarrer_robot(etat, demande, dossier):
     if commande("g1-jetson") is None:
         raise ErreurAtelier(503, "Impossible de lancer la navigation du robot : la commande g1-jetson n'est pas "
                                  "installée (agent Jetson).")
-    r = await run_in_threadpool(lancer_et_attendre, "g1-jetson",
-                                ["demarrer", "--lieu", dossier, "--etage", demande.etage], DELAI_JETSON_S)
+    arguments = ["demarrer", "--lieu", dossier, "--etage", demande.etage]
+    if os.environ.get("ATELIER_WIFI_PC"):
+        if not etat.pont.actif:
+            raise ErreurAtelier(503, etat.pont.erreur or "Le pont ROS 2 de l’Atelier est indisponible.")
+        if os.environ.get("ATELIER_RELAIS_SSH"):
+            if commande("g1-relais-jetson") is None:
+                raise ErreurAtelier(503, "Commande g1-relais-jetson introuvable.")
+        else:
+            arguments.extend(["--wifi", os.environ["ATELIER_WIFI_JETSON"], "--pair", os.environ["ATELIER_WIFI_IP_PC"]])
+            if jetson := os.environ.get("ATELIER_JETSON"):
+                arguments.extend(["--pair", jetson, "--pair", "192.168.123.164"])
+        if not charger_fiche(dossier).carte_unitree:
+            arguments.extend(["--localisation", "amcl", "--nuage", "/utlidar/cloud_livox_mid360"])
+    r = await run_in_threadpool(lancer_et_attendre, "g1-jetson", arguments, DELAI_JETSON_S)
     if r["code"] != 0:
         lignes = [x for x in r["sortie"].strip().splitlines() if x.strip()]
         raise ErreurAtelier(502, "Le conteneur du robot n'a pas démarré : "
                                  + (lignes[-1] if lignes else "g1-jetson demarrer a échoué") + ".",
                             sortie=r["sortie"])
+    if os.environ.get("ATELIER_RELAIS_SSH"):
+        try:
+            await run_in_threadpool(etat.gestionnaire.lancer, "relais_jetson", "g1-relais-jetson", [])
+        except (OSError, CommandeAbsente):
+            await run_in_threadpool(lancer_et_attendre, "g1-jetson", ["arreter"], 60.0)
+            raise ErreurAtelier(502, "Le relais SSH de navigation n’a pas pu démarrer.") from None
     return r["sortie"]
 
 
@@ -271,10 +297,11 @@ async def arreter(request: Request):
         await run_in_threadpool(_recalage, "arreter", etat)
         r = await run_in_threadpool(lancer_et_attendre, "g1-jetson", ["arreter"], 60.0) \
             if commande("g1-jetson") is not None else {"code": None, "sortie": "g1-jetson absent"}
-        etat.simulation["en_cours"] = False
         if r["code"] != 0:
             raise ErreurAtelier(502, "Le conteneur du robot ne s'est pas arrêté proprement : vérifiez avec "
                                      "g1-jetson etat, puis g1-jetson arreter.", sortie=r["sortie"])
+        etat.simulation["en_cours"] = False
+        await run_in_threadpool(etat.gestionnaire.arreter, "relais_jetson")
         return etat_simulation(etat)
     # vague 7 : le recalage d'abord ; puis la navigation, le faux slam_operate et Gazebo (le faux service du scan
     # continue)

@@ -1,8 +1,19 @@
 # Graphe des itinéraires du guide. Format : atelier/lieu/schemas/itineraires.schema.json.
 # Écrit par l'Atelier G1 : les commentaires ajoutés à la main ne sont pas conservés.
 noeuds:
-  '1': {etage: rdc, x: 18.65, y: 12.95}
-  '2': {etage: rdc, x: 19.9, y: 5.5}
-  '3': {etage: rdc, x: 8.2, y: 37.95}
-  accueil: {etage: rdc, x: 1, y: 1}
-couloirs: []
+  '1': {etage: rdc, x: 4.7, y: 0.05}
+  '2': {etage: rdc, x: 5.05, y: -3.35}
+  '3': {etage: rdc, x: 5.9, y: -5.95}
+  '4': {etage: rdc, x: 1.4, y: -6.35}
+  accueil: {etage: rdc, x: 1.6, y: -0.15}
+  demo_allee: {etage: rdc, x: 2.6, y: -0.15}
+  approche_1: {etage: rdc, x: 3.1, y: -0.2}
+  virage_vers_4: {etage: rdc, x: 4.375, y: -6.375}
+couloirs:
+- [accueil, demo_allee]
+- [demo_allee, approche_1]
+- [approche_1, '1']
+- ['1', '2']
+- ['2', '3']
+- ['2', virage_vers_4]
+- [virage_vers_4, '4']

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+RACINE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+PY="$RACINE/.venv-projet/bin/python"
+[ -x "$PY" ] || PY="$HOME/robot-g1/.venv-projet/bin/python"
+export PYTHONPATH="$RACINE${PYTHONPATH:+:$PYTHONPATH}"
+exec "$PY" -m atelier.serveur.relais_jetson

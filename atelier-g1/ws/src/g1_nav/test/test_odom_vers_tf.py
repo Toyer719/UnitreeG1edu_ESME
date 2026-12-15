@@ -12,6 +12,7 @@ import os
 import signal
 import time
 
+import numpy as np
 import pytest
 
 pytest.importorskip('nav_msgs.msg')
@@ -146,3 +147,13 @@ def test_suivi_arret_ne_leve_rien_si_sigint_etait_ignore():
         assert suivi.demande is True
     finally:
         signal.signal(signal.SIGINT, ancien)
+
+def test_masque_livox_conserve_obstacles_proches_hors_du_corps():
+    from g1_nav.odom_vers_tf import filtrer_retours_corps_livox
+    retours_corps = [[0.0, -0.10, 0.11], [0.0, 0.10, 0.11],
+                     [0.11, 0.12, 0.07], [0.08, -0.10, 0.01]]
+    obstacles = [[0.13, 0.10, 0.11], [0.0, 0.22, 0.11], [0.0, -0.20, 0.11],
+                 [0.0, 0.10, -0.20], [0.0, 0.10, 0.17], [-0.08, 0.10, 0.11],
+                 [0.07, 0.0, 0.11]]
+    points = np.array(retours_corps + obstacles, dtype=np.float32)
+    np.testing.assert_array_equal(filtrer_retours_corps_livox(points), points[len(retours_corps):])

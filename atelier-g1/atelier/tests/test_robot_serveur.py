@@ -157,6 +157,23 @@ def test_mode_robot(client, lieux, robot_branche):
     assert client.get("/api/robot/etat").json()["mode"] is None
 
 
+def test_mode_robot_wifi(client, lieux, robot_branche, monkeypatch):
+    _generer(client)
+    monkeypatch.setenv("ATELIER_INTERFACE_ROBOT", "port_absent0")
+    monkeypatch.setenv("ATELIER_WIFI_PC", "lo")
+    monkeypatch.setenv("ATELIER_WIFI_IP_PC", "127.0.0.1")
+    monkeypatch.setenv("ATELIER_WIFI_JETSON", "wlan0")
+    pont = client.app.state.atelier.pont
+    assert _demarrer(client, "robot").status_code == 503
+    monkeypatch.setattr(pont, "actif", True)
+    monkeypatch.setattr(pont, "abonnes_aller", lambda: 0)
+    r = _demarrer(client, "robot")
+    assert r.status_code == 200, r.text
+    assert f"g1-jetson demarrer --lieu {lieux / 'demo'} --etage rdc --wifi wlan0 --pair 127.0.0.1 --localisation amcl --nuage /utlidar/cloud_livox_mid360" in robot_branche.appels()
+    assert client.post("/api/simulation/arreter").status_code == 200
+    assert robot_branche.appels()[-1] == "g1-jetson arreter"
+
+
 def test_mode_robot_refus(client, robot_branche, monkeypatch):
     _generer(client)
     monkeypatch.setenv("FAUX_ECHEC", "1")

@@ -59,10 +59,16 @@ export function etatVerification(nom, liaison, repetition) {
   // [etat, détail affiché, détail technique en infobulle]
   if (nom === 'ros') {
     if (repetition) return liaison.ros.actif ? ['ok', ''] : ['non', 'l\'Atelier ne voit pas ROS 2 : relancez-le'];
-    const bon = liaison.ros.domaine === '0' && (!liaison.ros.cyclonedds || liaison.ros.cyclonedds === liaison.interface);
+    const bon = liaison.ros.domaine === '0' && (!liaison.ros.cyclonedds || liaison.ros.cyclonedds === liaison.interface || (liaison.wifi && liaison.ros.cyclonedds === 'lo'));
     const technique = 'domaine ' + liaison.ros.domaine + (liaison.ros.cyclonedds ? ', interface ' + liaison.ros.cyclonedds : '');
     return bon ? ['ok', 'réglé pour le robot', technique]
       : ['non', 'relancez l\'Atelier après «\u00a0source ~/robot-g1/setup/robot.sh\u00a0»', technique];
+  }
+  if (liaison.wifi && nom === 'cable') {
+    return liaison.pret ? ['ok', 'Wi-Fi REMI'] : ['non', 'liaison Wi-Fi REMI indisponible'];
+  }
+  if (liaison.wifi && nom === 'robot') {
+    return liaison.jetson.repond ? ['ok', 'Jetson joignable'] : ['non', 'Jetson injoignable sur REMI'];
   }
   if (nom === 'cable') {
     const technique = 'interface ' + liaison.interface + (liaison.adresse_pc ? ', adresse ' + liaison.adresse_pc : '');
@@ -396,6 +402,10 @@ export function afficherAccueil(racine, options) {
         etat = r[0];
         detail = r[1];
         li.title = r[2] || '';
+      }
+      if (!repetition && liaison?.wifi) {
+        const libellesWifi = { ros: 'ROS 2 sur REMI', cable: 'Liaison Wi-Fi REMI', robot: 'Jetson' };
+        if (libellesWifi[nom]) li.querySelector('.verification-libelle').textContent = libellesWifi[nom];
       }
       li.setAttribute('data-etat', etat);
       li.querySelector('.verification-detail').textContent = detail;

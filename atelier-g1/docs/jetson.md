@@ -381,3 +381,40 @@ Essai sur le PC, sans robot : `g1-jetson tester-local --lieu demo --etage rdc` (
 `g1-jetson demarrer --local …` : image amd64, réseau de l'hôte, domaine du terminal, lieu monté
 en lecture seule ; `g1-jetson arreter --local` pour finir). Avec `G1_SIMU=true` et Gazebo
 lancé par `g1-monde simuler --jumeau`, c'est la répétition du niveau 2 dans le conteneur.
+
+### Navigation depuis le PC sur le Wi-Fi REMI
+
+Sur le PC connecté à REMI, lancer depuis la copie du dépôt :
+
+```bash
+bash setup/navigation-wifi.sh 192.168.0.105
+```
+
+Utiliser l’IPv4 actuelle de la Jetson si elle a changé. Le lanceur utilise
+la clé et le fichier d’hôtes connus de Rémi. Les variables
+`G1_WIFI_IDENTITE` et `G1_WIFI_HOTES` permettent de choisir d’autres fichiers.
+Dans l’Atelier, choisir un lieu déjà cartographié, puis **Robot réel →
+Naviguer → Lancer → Repérer → Y aller**. Le scan réel est aussi disponible avec ce lanceur.
+
+La navigation et le LiDAR restent sur le réseau interne de Rémi. Un relais
+SSH échange les commandes du guide, le repérage et l’état du pont avec le PC.
+Sans PCD Unitree, l’Atelier lance AMCL sur la carte 2D et le LiDAR embarqué.
+Si le relais perd la liaison, son processus côté Jetson demande l’arrêt du
+guide et verrouille le pont. Garder la télécommande officielle à portée de
+main pendant les essais, puis terminer par **Naviguer → Arrêter**.
+
+### Scanner un lieu sur REMI
+
+Avec le même lanceur Wi-Fi, ouvrir **Robot réel → Scanner**. Arrêter la
+navigation avant de commencer. **Scan** démarre un enregistreur indépendant
+sur la Jetson. Conduire le robot à la télécommande. **Fin** ferme
+l’enregistrement et transfère le bag au PC avant de fabriquer la carte et
+l’aperçu. Le trajet du scan ne dépend pas du débit du Wi-Fi. Le nuage final
+s’affiche après le transfert.
+
+Les fichiers du robot sont regroupés sous
+`/home/unitree/Projets/esme-g1/atelier-g1/scans/<lieu>/<session>/`.
+Un lien de compatibilité dans `/home/unitree` permet au conteneur de
+navigation existant de retrouver le PCD. Si REMI se coupe, reconnecter le PC
+et attendre la reprise. Si le serveur a été fermé, relancer le lanceur
+Wi-Fi et cliquer de nouveau sur **Fin** pour récupérer la session.

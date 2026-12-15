@@ -30,6 +30,7 @@ pose_suivi [x, y, theta], pose_capteur [x, y, z, roulis, tangage, lacet], z_cart
 """
 import json
 import math
+import os
 import signal
 import sys
 import time
@@ -52,6 +53,22 @@ FREQUENCE_NUAGE_MAX_HZ = 10.0
 FREQUENCE_AMCL_HZ = 4.0          # mises à jour d'AMCL sans mouvement, pendant le repérage
 # base_link → lidar du robot proxy (model.sdf de g1_proxy), si /tf_static ne le donne pas
 POSE_LIDAR_DEFAUT = [-0.004, 0.0, 1.245]
+
+SUJET_LIVOX_BRUT = '/utlidar/cloud_livox_mid360'
+
+
+def filtrer_retours_corps_livox(points):
+    """Retire les volumes de retours propres observés autour du capteur de Rémi.
+
+    Coordonnées dans livox_frame, en mètres. Filtre expérimental à vérifier
+    sur le montage physique. Les retours hors de ces volumes sont conservés.
+    """
+    x, y, z = points.T
+    lateral = (abs(y) >= 0.055) & (abs(y) <= 0.165)
+    haut = lateral & (x >= -0.04) & (x <= 0.12) & (z >= 0.04) & (z <= 0.15)
+    bas = lateral & (x >= -0.035) & (x <= 0.12) & (z >= -0.01) & (z < 0.04)
+    return points[~(haut | bas)]
+
 
 
 def odom_vers_transformation(odom, transformation, repere_odom='odom', repere_robot='base_link'):
@@ -102,6 +119,10 @@ class OdomVersTf(Node):
         sujet_reloc = p('relocalisation', '/unitree/slam_relocation/odom').value
         sujet_odom = p('odometrie', '/state_estimator/odom_pelvis').value
         sujet_nuage = p('nuage', '/unitree/slam_relocation/points').value
+        self.masque_corps_livox = (sujet_nuage == SUJET_LIVOX_BRUT
+                                  and os.environ.get('G1_MASQUE_CORPS_LIVOX') == '1')
+        if self.masque_corps_livox:
+            self.get_logger().warn('Masque expérimental des retours du corps actif sur livox_frame.')
         repere = [float(v) for v in p('repere_unitree', [0.0, 0.0, 0.0]).value]
         carte = p('carte', '').value or None
         self.lieu = p('lieu', '').value
@@ -277,7 +298,11 @@ class OdomVersTf(Node):
                                    'repère d\'Unitree')
         elif requete is not None:
             m = self.PoseWithCovarianceStamped()
-            m.header.stamp = self.get_clock().now().to_msg()
+            # AMCL compense le déplacement depuis la pose initiale avec TF.
+            # Utiliser la dernière TF odométrique évite de demander une
+            # transformation à un instant que TF n'a pas encore reçu.
+            if stamp_odom := self._stamps.get('odom'):
+                m.header.stamp.sec, m.header.stamp.nanosec = stamp_odom
             m.header.frame_id = self.repere_carte
             x, y, theta = requete['pose']
             m.pose.pose.position.x, m.pose.pose.position.y = x, y
@@ -327,6 +352,11 @@ class OdomVersTf(Node):
             m_carte_unitree = nuages.matrice_sol(self.reperage.repere, self.z_carte_unitree)
             points = nuages.appliquer(nuages.inverser(m_carte_lidar) @ m_carte_unitree, points)
         else:
+            # Le flux Livox brut encode les mesures sans retour par (0, 0, 0).
+            # Les écarter dans le repère du capteur, avant toute transformation.
+            points = points[(points != 0.0).any(axis=1)]
+            if self.masque_corps_livox and msg.header.frame_id == 'livox_frame':
+                points = filtrer_retours_corps_livox(points)
             points = nuages.appliquer(self.m_capteur, points)
         self._dernier_nuage = maintenant
         self.pub_points.publish(nuages.creer_nuage(points, self.repere_lidar,
