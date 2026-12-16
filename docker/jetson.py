@@ -943,8 +943,9 @@ def creer_jeton_pilotage(executeur):
 
 
 def lire_marche(texte):
-    """--marche ou G1_MARCHE : droite (le robot avance face à son chemin, défaut du lancement depuis le 16/12/2026)
-    ou diagonale (la marche d'avant, avec le pas de côté). Le lancement de la navigation lit G1_MARCHE."""
+    """--marche ou G1_MARCHE : diagonale (la marche d'avant le 16/12/2026, avec le pas de côté : défaut du lancement)
+    ou droite (le robot pivote sur place vers son chemin, puis avance face à lui). Le lancement de la navigation
+    lit G1_MARCHE."""
     marche = str(texte).strip().lower()
     if marche not in MARCHES:
         raise Erreur(f'marche « {texte} » inconnue : droite (le robot avance face à son chemin) ou diagonale '
@@ -1714,8 +1715,8 @@ def analyseur():
                    help='premiers essais : vitesse maximale en m/s (ex. 0.2), les plafonds du pont '
                         'baissent d\'autant (défaut : $G1_VITESSE_MAX, sinon 0,4 / 0,25 / 0,6)')
     p.add_argument('--marche', choices=MARCHES,
-                   help='droite : le robot avance face à son chemin (défaut) ; diagonale : la marche d\'avant le '
-                        '16/12, avec le pas de côté, en secours (défaut : $G1_MARCHE, sinon droite)')
+                   help='droite : le robot pivote sur place vers son chemin, puis avance face à lui ; diagonale : la '
+                        'marche d\'avant le 16/12, avec le pas de côté (défaut : $G1_MARCHE, sinon diagonale)')
     p = ajouter('tester-local', 'essai sur le PC : demarrer --local (image amd64, réseau de l\'hôte, lieu '
                 'monté), puis lecture de /g1_jetson/etat', local=False)
     p.add_argument('--lieu', help='id du lieu ou chemin (obligatoire sans --veille)')

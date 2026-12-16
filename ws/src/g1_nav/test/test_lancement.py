@@ -357,7 +357,8 @@ def test_vitesse_sous_0_2_refusee_avec_le_message_du_contrat(lancement):
 
 def test_vitesse_reduite_aussi_pour_nav2(lancement, dossier):
     """Vague 5 (section 12.6) : vitesse_max:=0.25 baisse aussi le contrôleur et le lisseur."""
-    liste = actions(lancement, dossier, localisation='unitree', vitesse_max='0.25')
+    liste = actions(lancement, dossier, localisation='unitree', vitesse_max='0.25',
+                    marche='droite')
     n = noeuds(liste)
     controleur = parametres(n['controller_server'])
     assert {k: controleur[k] for k in ('FollowPath.vx_max', 'FollowPath.vy_max',
@@ -365,6 +366,10 @@ def test_vitesse_reduite_aussi_pour_nav2(lancement, dossier):
         'FollowPath.vx_max': 0.25, 'FollowPath.vy_max': 0.0, 'FollowPath.wz_max': 0.375}
     # 16/12/2026 : le pivot sur place de la marche droite baisse comme wz_max
     assert controleur['FollowPath.rotate_to_heading_angular_vel'] == 0.375
+    # marche par défaut (diagonale) : le pas de côté vaut la moitié de la vitesse d'avance
+    defaut = parametres(noeuds(actions(lancement, dossier, localisation='unitree',
+                                       vitesse_max='0.25'))['controller_server'])
+    assert defaut['FollowPath.vx_max'] == 0.25 and defaut['FollowPath.vy_max'] == 0.125
     # 16/12/2026 : marche droite, vy_max 0 dans le fichier ; le lisseur garde son plafond
     lisseur = parametres(n['velocity_smoother'])
     assert list(lisseur['max_velocity']) == [0.25, 0.125, 0.375]       # launch_ros : un tuple
@@ -594,6 +599,7 @@ def test_course_copies_du_contrat(lancement):
 # --- Marche droite ou diagonale (correction du 16/12/2026) -----------------------------------
 
 DIAGONALE = {'FollowPath.plugin': 'nav2_mppi_controller::MPPIController',
+             'progress_checker.plugin': 'nav2_controller::SimpleProgressChecker',
              'FollowPath.TwirlingCritic.cost_weight': 10.0,
              'FollowPath.PathAngleCritic.cost_weight': 2.0,
              'FollowPath.PathAngleCritic.max_angle_to_furthest': 1.0,
@@ -601,13 +607,37 @@ DIAGONALE = {'FollowPath.plugin': 'nav2_mppi_controller::MPPIController',
              'FollowPath.GoalAngleCritic.threshold_to_consider': 0.5}
 
 
-def test_marche_droite_par_defaut(lancement, dossier, monkeypatch):
-    """Sans marche:= ni G1_MARCHE : les fichiers de réglages font foi, rien n'est ajouté."""
+def test_marche_diagonale_par_defaut(lancement, dossier, monkeypatch):
+    """
+    Sans marche:= ni G1_MARCHE : la marche d'avant le 16/12 (MARCHE_PAR_DEFAUT).
+
+    La marche droite réussit tous les critères lancés le 16/12 sauf le 24 (pire cas des
+    passants : le robot avançait encore au contact) : elle se demande, elle ne s'impose pas.
+    """
     monkeypatch.delenv('G1_MARCHE', raising=False)
-    for options in ({}, {'marche': 'droite'}, {'marche': ' Droite '}, {'marche': ''}):
+    assert lancement.MARCHE_PAR_DEFAUT == 'diagonale'
+    for options in ({}, {'marche': 'diagonale'}, {'marche': ''}):
+        liste = actions(lancement, dossier, **options)
+        controleur = parametres(noeuds(liste)['controller_server'])
+        assert controleur['FollowPath.vy_max'] == pytest.approx(0.25), options
+        assert texte(controleur['FollowPath.plugin']) == 'nav2_mppi_controller::MPPIController'
+        assert texte(controleur['progress_checker.plugin']) == (
+            'nav2_controller::SimpleProgressChecker')
+        # le guide du 15/12 : un pivot sur place n'y compte pas comme un progrès
+        assert parametres(noeuds(liste)['guide'])['pivot_progres'] is False
+        assert any(isinstance(a, LogInfo) and 'marche diagonale' in texte(a.msg) for a in liste)
+
+
+def test_marche_droite_sur_demande(lancement, dossier, monkeypatch):
+    """marche:=droite : les fichiers de réglages font foi, rien n'est ajouté au contrôleur."""
+    monkeypatch.delenv('G1_MARCHE', raising=False)
+    for options in ({'marche': 'droite'}, {'marche': ' Droite '}):
         liste = actions(lancement, dossier, **options)
         controleur = parametres(noeuds(liste)['controller_server'])
         assert not [k for k in controleur if k.startswith('FollowPath.')], options
+        # le vérificateur de progrès du fichier, où la rotation compte
+        assert 'progress_checker.plugin' not in controleur
+        assert parametres(noeuds(liste)['guide'])['pivot_progres'] is True
         assert any(isinstance(a, LogInfo) and 'marche droite' in texte(a.msg) for a in liste)
 
 
@@ -617,8 +647,10 @@ def test_marche_diagonale_rend_le_controleur_d_avant(lancement, dossier, monkeyp
     liste = actions(lancement, dossier, marche='diagonale')                 # simulation : vx 0,5
     controleur = parametres(noeuds(liste)['controller_server'])
     # MPPI seul, sans le pivot sur place (launch_ros range les chaînes en substitutions)
-    controleur['FollowPath.plugin'] = texte(controleur['FollowPath.plugin'])
-    assert {k: v for k, v in controleur.items() if k.startswith('FollowPath.')} == dict(
+    for cle in ('FollowPath.plugin', 'progress_checker.plugin'):
+        controleur[cle] = texte(controleur[cle])
+    assert {k: v for k, v in controleur.items()
+            if k.startswith(('FollowPath.', 'progress_checker.'))} == dict(
         DIAGONALE, **{'FollowPath.vy_max': 0.25})
     assert isinstance(controleur['FollowPath.PathAlignCritic.offset_from_furthest'], int)
     assert any(isinstance(a, LogInfo) and 'marche diagonale' in texte(a.msg) for a in liste)
@@ -633,7 +665,8 @@ def test_marche_diagonale_rend_le_controleur_d_avant(lancement, dossier, monkeyp
     assert {k: controleur[k] for k in ('FollowPath.vx_max', 'FollowPath.vy_max',
                                        'FollowPath.wz_max')} == {
         'FollowPath.vx_max': 0.2, 'FollowPath.vy_max': 0.1, 'FollowPath.wz_max': 0.3}
-    controleur['FollowPath.plugin'] = texte(controleur['FollowPath.plugin'])
+    for cle in ('FollowPath.plugin', 'progress_checker.plugin'):
+        controleur[cle] = texte(controleur[cle])
     assert {k: controleur[k] for k in DIAGONALE} == DIAGONALE
 
 
@@ -641,12 +674,13 @@ def test_marche_diagonale_remet_les_valeurs_d_avant_le_16_12(lancement):
     """Les réglages remplacés existent dans les fichiers, aux valeurs de la marche droite."""
     for nom, vy in (('nav2_g1_reel.yaml', 0.2), ('nav2_g1_simu.yaml', 0.25)):
         chemin = PAQUET / 'config' / nom
-        suivi = yaml.safe_load(chemin.read_text(encoding='utf-8'))[
-            'controller_server']['ros__parameters']['FollowPath']
+        controleur = yaml.safe_load(chemin.read_text(encoding='utf-8'))[
+            'controller_server']['ros__parameters']
+        suivi = controleur['FollowPath']
         assert suivi['vy_max'] == 0.0 and suivi['TwirlingCritic']['cost_weight'] == 0.0
         for cle in DIAGONALE:
-            valeur = suivi
-            for nom_cle in cle.split('.')[1:]:          # FollowPath.plugin, FollowPath.X.y
+            valeur = controleur
+            for nom_cle in cle.split('.'):      # FollowPath.plugin, progress_checker.plugin...
                 assert nom_cle in valeur, cle
                 valeur = valeur[nom_cle]
             assert valeur != DIAGONALE[cle], cle
@@ -656,17 +690,22 @@ def test_marche_diagonale_remet_les_valeurs_d_avant_le_16_12(lancement):
 
 
 def test_marche_par_la_variable_g1_marche(lancement, dossier, monkeypatch):
-    """G1_MARCHE=diagonale (g1-jetson --marche, ou avant g1-atelier) : défaut de marche:=."""
-    monkeypatch.setenv('G1_MARCHE', 'diagonale')
-    controleur = parametres(noeuds(actions(lancement, dossier))['controller_server'])
-    assert controleur['FollowPath.vy_max'] == pytest.approx(0.25)
+    """G1_MARCHE=droite (g1-jetson --marche, ou avant g1-atelier) : défaut de marche:=."""
+    monkeypatch.setenv('G1_MARCHE', 'droite')
+    liste = actions(lancement, dossier)
+    assert 'FollowPath.vy_max' not in parametres(noeuds(liste)['controller_server'])
+    assert any(isinstance(a, LogInfo) and 'marche droite' in texte(a.msg) for a in liste)
     # l'argument l'emporte sur la variable
     controleur = parametres(
-        noeuds(actions(lancement, dossier, marche='droite'))['controller_server'])
-    assert 'FollowPath.vy_max' not in controleur
+        noeuds(actions(lancement, dossier, marche='diagonale'))['controller_server'])
+    assert controleur['FollowPath.vy_max'] == pytest.approx(0.25)
+    monkeypatch.setenv('G1_MARCHE', 'diagonale')
+    assert parametres(noeuds(actions(lancement, dossier))['controller_server'])[
+        'FollowPath.vy_max'] == pytest.approx(0.25)
+    # variable vide : la marche par défaut
     monkeypatch.setenv('G1_MARCHE', '')
-    assert 'FollowPath.vy_max' not in parametres(
-        noeuds(actions(lancement, dossier))['controller_server'])
+    assert parametres(noeuds(actions(lancement, dossier))['controller_server'])[
+        'FollowPath.vy_max'] == pytest.approx(0.25)
 
 
 @pytest.mark.parametrize('valeur', ['crabe', 'tout droit', '1'])

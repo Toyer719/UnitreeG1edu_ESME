@@ -185,7 +185,7 @@ def test_vitesse_reduite(monkeypatch):
 
 def test_marche(monkeypatch):
     """16/12/2026 : --marche, sinon G1_MARCHE : G1_MARCHE du conteneur, que lit le lancement de la navigation
-    (droite : le robot avance face à son chemin ; diagonale : la marche d'avant, en secours)."""
+    (diagonale : la marche d'avant, défaut du lancement ; droite : le robot avance face à son chemin)."""
     class Args:
         veille = False
         etage = 'rdc'

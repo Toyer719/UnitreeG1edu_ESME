@@ -703,9 +703,10 @@ def test_pivot_vers_le_chemin_ni_bloque_ni_detour(dossier):
     16/12/2026 : le robot ne marche plus de côté, il se tourne d'abord vers son chemin.
 
     Un demi-tour du vrai G1 dure 15 s (12° par seconde, mesuré le 14/12) : avant, le guide le
-    disait bloqué au bout de 3 s et cherchait un détour au bout de 8 s.
+    disait bloqué au bout de 3 s et cherchait un détour au bout de 8 s. Règle de la marche droite
+    (réglage pivot_progres, que le lancement met à vrai avec marche:=droite).
     """
-    banc = Banc(dossier)
+    banc = Banc(dossier, pivot_progres=True)
     banc.guide.aller('b204')
     banc.tourner(15.0, obstacle=pivot(banc, 0.21), jusqu_a=())
     assert banc.etats() == ['en_route']
@@ -715,9 +716,20 @@ def test_pivot_vers_le_chemin_ni_bloque_ni_detour(dossier):
     assert banc.etats() == ['en_route', 'arrive']
 
 
+def test_pivot_sans_la_marche_droite_le_guide_du_15_12(dossier):
+    """Marche diagonale (défaut, pivot_progres faux) : seul le chemin qui reste compte."""
+    from g1_nav.guide import REGLAGES_NOEUD
+    assert REGLAGES_NOEUD['pivot_progres'] is False
+    banc = Banc(dossier)
+    banc.guide.aller('b204')
+    banc.tourner(4.0, jusqu_a=())
+    banc.tourner(DELAI_BLOQUE_S + 1.4, obstacle=pivot(banc, 0.21), jusqu_a=('bloque',))
+    assert banc.etats() == ['en_route', 'bloque']
+
+
 def test_pivot_sans_fin_ou_balancement_restent_un_blocage(dossier):
     # Le robot tourne en rond sans jamais avancer : au-delà d'un demi-tour et un quart, bloqué
-    banc = Banc(dossier)
+    banc = Banc(dossier, pivot_progres=True)
     banc.guide.aller('b204')
     duree_pivot = PIVOT_MAX_RAD / 0.21
     en_rond = pivot(banc, 0.21)
@@ -728,7 +740,7 @@ def test_pivot_sans_fin_ou_balancement_restent_un_blocage(dossier):
     banc.tourner(DELAI_DETOUR_S, obstacle=en_rond, jusqu_a=('detour',))
     assert banc.etats() == ['en_route', 'bloque', 'detour']
     # Le robot balance de gauche à droite (0,3 rad/s, sens inversé toutes les 0,4 s) : bloqué
-    banc = Banc(dossier)
+    banc = Banc(dossier, pivot_progres=True)
     banc.guide.aller('b204')
     balance = pivot(banc, lambda t: 0.3 if int(t / 0.4) % 2 else -0.3)
     banc.tourner(DELAI_DEPART_S + DELAI_BLOQUE_S + 1.0, obstacle=balance, jusqu_a=('bloque',))
@@ -736,7 +748,7 @@ def test_pivot_sans_fin_ou_balancement_restent_un_blocage(dossier):
 
 
 def test_bloque_puis_pivot_le_robot_n_est_plus_bloque(dossier):
-    banc = Banc(dossier)
+    banc = Banc(dossier, pivot_progres=True)
     banc.guide.aller('b204')
     banc.tourner(4.0, jusqu_a=())
     banc.moteur.bloquer(True)

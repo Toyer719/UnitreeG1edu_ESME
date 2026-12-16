@@ -166,6 +166,10 @@ REGLAGES_NOEUD = {
     'anticipation_rotation_rad': 0.0,    # la rotation demandée est raccourcie d'autant (au plus
                                          # la moitié) : le dépassement mesuré du robot
     'pourcentage_min': 10.0,             # /speed_limit jamais plus bas (pourcentage)
+    # 16/12/2026 : un pivot sur place compte comme un progrès (moteurs.SuiviPivot). Vrai avec la
+    # marche droite seulement (navigation.launch.py, marche:=droite) : en marche diagonale, le
+    # guide reste celui du 15/12, où seule la distance qui reste compte
+    'pivot_progres': False,
 }
 REGLAGES_DEFAUT = dict(DELAIS_GUIDE, **REGLAGES_NOEUD)
 # Réglages qu'on peut changer en marche (vague 5 : à la séance 2, sans relancer la navigation),
@@ -1226,7 +1230,8 @@ class Guide:
             if self._etat == 'bloque':
                 self._changer(self._etat_route, 'le robot avance de nouveau')
             return
-        if self._pivot.pivote(maintenant) and self._pivot.total() <= PIVOT_MAX_RAD:
+        if self.reglages.get('pivot_progres') and self._pivot.pivote(maintenant) \
+                and self._pivot.total() <= PIVOT_MAX_RAD:
             # Le robot se tourne vers son chemin (départ, détour, angle) : ni bloqué ni détour.
             # Au départ, _dernier_progres est déjà dans le futur (DELAI_DEPART_S) : on le garde
             self._dernier_progres = max(self._dernier_progres, maintenant)
