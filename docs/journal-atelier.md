@@ -1864,9 +1864,9 @@ Travail de l'agent Passants, coupé par la limite d'utilisation juste avant la f
 
   Jamais « bloqué », aucun pas de côté envoyé au robot en marche droite, cap qui ondule de 1,5° (écart au cap moyen
   sur 3 s). Un essai par case.
-- **Le prix de la marche droite** : des trajets plus longs (7 à 30 % dans ces essais), parce que le robot pivote sur place aux
-  virages au lieu de glisser de côté ; et un robot moins agile près d'un passant (il ne s'écarte plus de côté : le
-  Collision Monitor l'arrête plus souvent). En simulation sans le pont, il passe à demi-vitesse dans le couloir nord
+- **Le prix de la marche droite** : des trajets plus longs (7 à 30 % dans ces essais), parce que le robot pivote sur
+  place aux virages au lieu de glisser de côté ; et un robot moins agile près d'un passant (il ne s'écarte plus de
+  côté : le Collision Monitor l'arrête plus souvent). En simulation sans le pont, il passe à demi-vitesse dans le couloir nord
   du lieu de démonstration (il suit la ligne à 1 m du mur, que touche la zone « ralentir ») ; avec le pont, un
   ralentissement sous 0,2 m/s n'a pas d'effet.
 - **Non simulable** : la copie du lieu « seance » de l'utilisateur échoue dans les deux marches (« une personne
@@ -1874,3 +1874,61 @@ Travail de l'agent Passants, coupé par la limite d'utilisation juste avant la f
 - **Limites, dites à l'utilisateur** : rien de tout cela n'a tourné sur le vrai robot. La simulation et le faux G1 ne
   disent pas comment le vrai G1 pivote sur place à 0,3 rad/s ni comment la relocalisation d'Unitree vit ces pivots :
   un essai de deux trajets sur le robot avant la démo, et `G1_MARCHE=diagonale` prêt si la marche droite déçoit.
+
+## 16/12/2026, 2 h : marche droite, suite : le vrai pivot sur place, et les passants qui coupent la route
+
+- **Les essais de bout en bout du premier réglage** (commit 74457c7, MPPI sans pas de côté) : 19 critères réussis
+  sur 20 dans la première voie (4, 5, 22, 23, 41, 26, 21, 27, 19, 17, 20, 18, 42, 46, 36, 34, 38, 47, 16), et
+  **deux échecs** : le 45 (recalage) et le 24 (passants qui croisent le robot). L'entrée précédente disait que le
+  robot « pivote sur place au-delà de 30° » : ce n'était vrai qu'en simulation sans le pont.
+- **Critère 45 : le robot restait coincé au départ du CDI** (« Aucun autre chemin de cdi à accueil »). Au CDI, le
+  robot s'arrête sur la mire, face au mur, à moins de 0,5 m de lui, et repart par un virage de 100°. Vu dans le
+  journal : « Robot to stop due to arret polygon » 3,4 s après le départ, puis « Starting point in lethal space »,
+  le robot à moins de 0,4 m d'un obstacle de la carte, blocage, détour, échec. L'explication la plus probable (les
+  commandes de ce passage n'étaient pas enregistrées) : MPPI seul tourne en avançant un peu ; or le pont remonte
+  toute petite avance à 0,2 m/s (règle 11) et efface la rotation sous 0,1 rad/s : le robot marche vers le mur et
+  entre dans le cercle d'arrêt du Collision Monitor (0,4 m), qui arrête tout, rotation comprise. Avec le pas de
+  côté, l'ancienne marche partait tout de suite le long du chemin.
+- **La correction** (commit e9192d6) : le pivot sur place de Nav2, `RotationShimController`, devant MPPI
+  (`FollowPath.plugin`, `primary_controller` ; le paquet était déjà dans les deux images). À chaque nouveau chemin
+  (un par seconde), si le chemin part à plus de 0,5 rad du cap du robot, visé 0,5 m plus loin, le robot pivote sans
+  avancer (vx = 0 exactement), puis MPPI marche droit. Deux réglages comptent :
+  - `max_angular_accel: 20.0` : avec la valeur par défaut (3,2), la consigne du pivot restait à 0,16 rad/s tant que
+    l'odométrie ne voyait pas le robot tourner ; ralentie de moitié près d'un mur (0,08), elle passait sous la zone
+    morte du pont, et le robot ne tournait pas (premier essai : critère réussi de justesse, 14 s sans bouger, deux
+    « bloqué »). Le pivot part maintenant à sa vitesse, et le lisseur fait la rampe ;
+  - `rotate_to_heading_angular_vel` comme `wz_max`, baissée avec lui par `vitesse_max:=` (0,3 rad/s à 0,2 m/s : ralentie
+    de moitié, 0,15, elle reste au-dessus de la zone morte ; `test_marche_droite` le vérifie).
+  `marche:=diagonale` remet MPPI seul (vérifié dans le conteneur : « Created controller : FollowPath of type
+  nav2_mppi_controller::MPPIController »).
+- **Mesuré au départ du CDI après la correction** (`controleur_leger/resultats/c45_pivot2_commandes.json`) : le robot
+  tourne de 115° en 9 s sans se déplacer (position constante à 2 cm près), puis sort en marchant ; aucun « bloqué »,
+  2 arrêts du Collision Monitor dans tout le critère au lieu de 11. Critère 45 réussi deux fois (518 s, 526 s).
+- **Validation de la version finale** (e9192d6) : 20 critères réussis sur 20 lancés : 4 (70 s), 5 (182 s), 22
+  (209 s), 23 (330 s : 5 arrivées devant un passant immobile, sans détour ni contact), 41 (390 s : démo à trois
+  visiteurs), 26, 27, 21, 18, 34, 19 (280 s), 17, 20, 42, 46, 36, 38, 47, 16 (images amd64 et arm64) et 45.
+  Dans la vraie chaîne à 0,2 m/s (`repetition_lente.sh`, navigation dans l'image amd64, pont, faux G1) : vie
+  scolaire 40 s à 0,14 m et retour 54 s à 0,18 m ; b204 122 s à 0,21 m et retour 118 s à 0,14 m ; angle de marche
+  0,6 à 1,3° en moyenne, jamais « bloqué », aucun arrêt du Collision Monitor. `g1_nav` : 405 essais réussis.
+- **Critère 24 : la faiblesse qui reste, les passants qui coupent la route.** Scène `coupe_route`, piétons qui ne
+  réagissent pas (pire cas), 5 trajets accueil → b204 par passage (`g1-banc`) :
+
+  | Marche | Arrivées | Durée moyenne des trajets réussis | Contacts causés par le robot |
+  |---|---|---|---|
+  | diagonale, 15/12 à 19 h 44 | 5 sur 5 | 73 s | 0 |
+  | diagonale, cette nuit | 4 sur 5 | 89 s | 0 |
+  | droite sans pivot (critère 24) | 3 sur 5 | 112 s | 1 |
+  | droite avec pivot | 3 sur 5 | 108 s | 0 |
+
+  Soit 9 arrivées sur 10 contre 6 sur 10 : peu de trajets, mais le sens est celui qu'on attend. Sans pas de côté,
+  le robot ne peut que s'arrêter et attendre quand quelqu'un passe devant lui : plus d'« attente de passage », parfois
+  8 s sans progrès, et le guide part alors dans un détour de 44 m qui dépasse le délai. Les trajets ratés sont des
+  délais dépassés, pas des chocs. Dans le passage du critère 24 sans pivot, les scènes `en_face` (passants qui
+  viennent en face) réussissaient 5 sur 5, et `coupe_route` avec des piétons qui s'écartent aussi (5 sur 5, aucun
+  contact causé par le robot, mais un trajet de 210 s pour 180 s permis).
+- **Décision pour la démo** : la marche droite reste le défaut. C'est la demande de l'utilisateur, elle réussit tous
+  les critères lancés sauf le pire cas des passants qui coupent la route, où l'ancienne marche ne tient pas non plus
+  le seuil de durée cette nuit. Le choix lui revient : `G1_MARCHE=diagonale g1-atelier` remet l'ancienne marche en
+  une commande, sans reconstruire l'image. À lui dire clairement : s'il y a du monde qui traverse devant le robot,
+  la marche diagonale se faufile mieux ; dans un lieu au graphe sans boucle (son lieu « seance »), 10 s de blocage
+  donnent « Aucun autre chemin ».
