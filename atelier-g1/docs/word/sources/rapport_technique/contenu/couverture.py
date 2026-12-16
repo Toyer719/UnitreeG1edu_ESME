@@ -29,7 +29,8 @@ COUVERTURE = {
                                  "recalage corrigés après les revues, recette des 48 critères réussie "
                                  "(chapitres 10 et 13)."],
         ["Essais sur le robot", "27/10 (scan du bâtiment, premier ordre de marche), 10/11 (seuils de vitesse, "
-                                "sécurités), 19/11 (caméra de la tête, suivi d'une mire ArUco)."],
+                                "sécurités), 19/11 (caméra de la tête, suivi d'une mire ArUco), 14/12 (premiers "
+                                "trajets autonomes)."],
     ],
     "lecture_titre": "Comment lire ce rapport",
     "lecture": [

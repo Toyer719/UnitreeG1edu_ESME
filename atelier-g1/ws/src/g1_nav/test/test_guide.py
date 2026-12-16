@@ -177,15 +177,46 @@ def test_alias(dossier):
 
 
 def test_aucun_chemin(dossier):
+    """Aucun couloir ne mène à la cible : échec, et le trajet précédent ne continue pas."""
+    banc = Banc(dossier)
+    banc.guide.aller('cdi')
+    banc.tourner(2.0, jusqu_a=())
+    for voisin in list(banc.routeur.voisins['b204']):      # b204 n'est plus relié à rien
+        banc.routeur.voisins['b204'].discard(voisin)
+        banc.routeur.voisins[voisin].discard('b204')
+    assert not banc.guide.aller('b204')
+    assert banc.guide.etat()['etat'] == 'echec'
+    assert 'aucun chemin libre' in banc.messages[-1]
+    # Le trajet précédent (vers cdi) ne continue pas
+    assert not banc.moteur.etat()['en_cours']
+
+
+def test_couloirs_marques_bouches_oublies_plutot_que_refuser(dossier):
+    """
+    Correction du 15/12/2026 : « Y aller » n'est pas refusé sur un souvenir.
+
+    Séance du 14/12 : après un échec, les deux couloirs du nœud étaient marqués bouchés pour
+    120 s, et dix « Y aller » ont été refusés d'affilée (« aucun chemin libre »), sans essayer.
+    """
     banc = Banc(dossier)
     banc.guide.aller('cdi')
     banc.tourner(2.0, jusqu_a=())
     banc.routeur.bloquer('amphi', 'couloir_nord_1')
     banc.routeur.bloquer('infirmerie', 'couloir_sud_2')
-    assert not banc.guide.aller('b204')
-    assert banc.guide.etat()['etat'] == 'echec'
-    # Le trajet précédent (vers cdi) ne continue pas
-    assert not banc.moteur.etat()['en_cours']
+    assert banc.guide.aller('b204')
+    assert banc.guide.etat()['etat'] == 'en_route'
+    assert banc.routeur.couloirs_bloques() == []
+    assert any('retourne voir' in m for m in banc.messages)
+    assert banc.tourner(120.0)['etat'] == 'arrive'
+
+
+def test_un_seul_couloir_bouche_le_detour_reste(dossier):
+    """Tant qu'un autre chemin existe, le couloir marqué bouché reste évité (120 s)."""
+    banc = Banc(dossier)
+    banc.routeur.bloquer('amphi', 'couloir_nord_1')
+    assert banc.guide.aller('b204')
+    assert 'couloir_nord_1' not in banc.guide.etat()['itineraire'][:-1]
+    assert banc.routeur.est_bloque('amphi', 'couloir_nord_1')
 
 
 def test_detour_impossible_donne_echec(dossier):

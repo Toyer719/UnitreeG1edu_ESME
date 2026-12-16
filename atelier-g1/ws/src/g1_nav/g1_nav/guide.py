@@ -76,6 +76,14 @@ voyant).
   arrive, echec    fin d'une visite (le retour qui suit est un nouveau trajet, cible : le
                    point principal).
 
+Arrivée (correction du 15/12/2026, après la séance 3 sur le vrai robot) : avec un moteur qui sait
+tourner sur place (MoteurNav2), le robot marche jusqu'au point dans le sens de la marche, puis le
+guide le tourne vers la flèche de la salle (_orienter : à 0,4 rad près dans une salle, à
+tolerance_orientation_rad près au point principal). Près du but (0,5 m) et immobile depuis
+DELAI_ARRIVEE_PROCHE_S, le guide accepte l'arrivée au lieu d'attendre sans fin. Et un « Y aller »
+n'est plus refusé parce que tous les chemins passent par un couloir que le guide avait marqué
+bouché : il oublie ces marques et le robot retourne voir.
+
 Le guide ne parle jamais directement à Nav2 : il passe par un Moteur (moteurs.py). Le paramètre
 ROS « moteur » le choisit : nav2 (MoteurNav2), unitree (MoteurUnitree) ou factice (MoteurFactice).
 
@@ -95,6 +103,7 @@ from pathlib import Path
 from atelier.lieu.comportement import (DELAI_VISITEUR_DEPART_S, DELAIS_GUIDE,
                                        DISTANCE_VISITEUR_DEPART_M, ETATS_GUIDE, evenement,
                                        RAISONS_IMMOBILE, TOLERANCE_RETOUR_M)
+from g1_nav.moteurs import SuiviPivot
 from g1_nav.routeur import CibleInconnue, Routeur
 from g1_nav.visiteur import lire_personnes, personne_devant, SuiviVisiteur
 
@@ -116,10 +125,21 @@ DELAI_DETOUR_S = 8.0
 # Au départ (et après un détour), le robot a DELAI_DEPART_S de plus pour démarrer : Nav2
 # calcule le chemin et le robot se tourne dans le bon sens
 DELAI_DEPART_S = 2.0
+# Correction du 16/12/2026 : un robot qui pivote vers son chemin n'est pas bloqué (voir
+# moteurs.SuiviPivot). Tant qu'il n'a pas avancé, la rotation compte comme un progrès jusqu'à
+# PIVOT_MAX_RAD en tout (un demi-tour et un quart de tour) : au-delà, il tourne en rond.
+PIVOT_MAX_RAD = 1.25 * math.pi
 # Au-delà de MAX_DETOURS détours pour un même trajet, le guide renonce (echec)
 MAX_DETOURS = 3
 # Près du but, le robot peut tourner sur place sans gagner de distance : ce n'est pas bloqué
 DISTANCE_APPROCHE_M = 0.5
+# Correction du 15/12/2026 (séance du 14/12 : 5 minutes immobile à 41 cm de l'accueil, le guide
+# resté « retour ») : près du but et sans progrès depuis ce délai, le robot ne s'approchera plus
+# (le pont ne transmet pas les toutes petites vitesses) : le guide accepte l'arrivée et le dit
+DELAI_ARRIVEE_PROCHE_S = 10.0
+# À l'arrivée dans une salle, le robot se tourne vers sa flèche si son cap s'en écarte de plus
+# que cela (la tolérance de cap de Nav2, qui s'en chargeait jusqu'au 15/12/2026)
+TOLERANCE_CAP_VISITE_RAD = 0.4
 # Attente de la navigation (Nav2 qui démarre, repérage) après /guide/aller, au plus
 DELAI_PREPARATION_S = 90.0
 MESSAGE_PREPARATION = 'La navigation démarre : départ dès qu\'elle est prête.'
@@ -146,6 +166,10 @@ REGLAGES_NOEUD = {
     'anticipation_rotation_rad': 0.0,    # la rotation demandée est raccourcie d'autant (au plus
                                          # la moitié) : le dépassement mesuré du robot
     'pourcentage_min': 10.0,             # /speed_limit jamais plus bas (pourcentage)
+    # 16/12/2026 : un pivot sur place compte comme un progrès (moteurs.SuiviPivot). Vrai avec la
+    # marche droite seulement (navigation.launch.py, marche:=droite) : en marche diagonale, le
+    # guide reste celui du 15/12, où seule la distance qui reste compte
+    'pivot_progres': False,
 }
 REGLAGES_DEFAUT = dict(DELAIS_GUIDE, **REGLAGES_NOEUD)
 # Réglages qu'on peut changer en marche (vague 5 : à la séance 2, sans relancer la navigation),
@@ -366,6 +390,7 @@ class Guide:
         self._itineraire = []
         self._reste = None
         self._dernier_progres = horloge()
+        self._pivot = SuiviPivot()       # le robot se tourne-t-il vers son chemin ? (16/12/2026)
         self._etat_route = 'en_route'    # en_route ou retour ; detour après un détour
         self._relances = 0
         self._mission = None             # visite, retour, ou None au repos
@@ -430,6 +455,11 @@ class Guide:
             return self._echouer(f'cible inconnue : {e}')
         accompagner = bool(accompagner) and bool(self.reglages['accompagnement']) \
             and self.personnes is not None
+        if self._orientation is not None:
+            # Correction du 15/12/2026 : demande reçue pendant la rotation d'arrivée (visite ou
+            # retour). La rotation est arrêtée tout de suite : oubliée par le guide, elle
+            # continuerait pendant l'attente de la navigation, ou sous le nouveau trajet.
+            self.moteur.annuler()
         self._nouvelle_mission('visite', but, accompagner, {'retour': retour, 'source': source})
         if source:
             self.journal(f'demande de « {source} » : {but}'
@@ -547,6 +577,7 @@ class Guide:
             self._interrompre_pilotage()
             return self.etat()
         pose = self.position()
+        self._pivot.noter(maintenant, None if pose is None else pose[2])
         self._compter_parcours(pose)
         if self._verifier_perdu(maintenant, pose):
             return self.etat()
@@ -633,6 +664,7 @@ class Guide:
         self.arrets = 0
         self._orientation = None
         self._essais_orientation = 0
+        self._immobile_pres_du_but = None    # depuis quand, près du but, le robot n'avance plus
         self._retour_annonce = True
         self._longueur_directe = None
         self._parcouru = 0.0
@@ -778,11 +810,15 @@ class Guide:
             self._evenement('retour_arrive', salle=cible, nom=nom, mission='retour')
 
     def _arriver(self):
-        """Le moteur dit arrivé : fin de la visite (puis retour prévu), ou fin du retour."""
+        """Le moteur dit arrivé : le robot se tourne vers la flèche du point, puis c'est fini."""
         self._reste = 0.0
+        if not self._orienter():
+            self._finir_arrivee()
+
+    def _finir_arrivee(self):
+        """Arrivé et tourné : fin de la visite (puis retour prévu), ou fin du retour."""
         if self._mission == 'retour':
-            if not self._orienter():
-                self._finir_retour()
+            self._finir_retour()
             return
         self._lever_limite()
         self._changer('arrive', f'arrivé à « {self._cible} »')
@@ -794,20 +830,46 @@ class Guide:
             self._evenement('arrivee', texte=phrase)
         self._programmer_retour()
 
+    def _tourne_sur_place(self):
+        """Vrai si le moteur sait tourner le robot sur place (MoteurNav2 : action Spin)."""
+        return callable(getattr(self.moteur, 'tourner', None))
+
+    def _poses(self, itineraire, sauter=False):
+        """
+        Poses de l'itinéraire pour le moteur.
+
+        Correction du 15/12/2026 : si le moteur sait tourner sur place, la dernière pose est
+        dans le sens de la marche, et c'est le guide qui tourne le robot vers la flèche une fois
+        arrivé (_orienter). Le robot marche jusqu'au point, puis se tourne.
+        """
+        if not self._tourne_sur_place():
+            return self.routeur.poses(itineraire, sauter)
+        return self.routeur.poses(itineraire, sauter, depuis=self.position(),
+                                  arrivee_en_marche=True)
+
+    def _tolerance_cap(self):
+        """Écart de cap toléré à l'arrivée : plus large dans une salle qu'au point principal."""
+        tolerance = float(self.reglages.get('tolerance_orientation_rad', SEUIL_ORIENTATION_RAD))
+        if self._mission == 'retour' or self._cible == self.principal:
+            return tolerance
+        return max(tolerance, TOLERANCE_CAP_VISITE_RAD)
+
     def _orienter(self):
         """
-        Au point principal : se tourne dans le sens de la flèche. True si le robot tourne.
+        À l'arrivée : se tourne dans le sens de la flèche du point. True si le robot tourne.
 
-        Pas de rotation sous tolerance_orientation_rad ; la rotation demandée est raccourcie de
+        Un simple nœud n'a pas de flèche : pas de rotation. Pas de rotation non plus sous la
+        tolérance (_tolerance_cap) ; la rotation demandée est raccourcie de
         anticipation_rotation_rad (au plus la moitié de l'écart) : le robot dépasse un peu.
         """
         tourner = getattr(self.moteur, 'tourner', None)
         pose = self.position()
         if tourner is None or pose is None or self._essais_orientation >= ESSAIS_ORIENTATION:
             return False
+        if not self.routeur.a_une_fleche(self._cible):
+            return False
         ecart = ecart_angle(self.routeur.pose_arrivee(self._cible)[2], pose[2])
-        tolerance = float(self.reglages.get('tolerance_orientation_rad', SEUIL_ORIENTATION_RAD))
-        if abs(ecart) <= tolerance:
+        if abs(ecart) <= self._tolerance_cap():
             return False
         anticipation = max(0.0, float(self.reglages.get('anticipation_rotation_rad', 0.0)))
         demande = ecart - math.copysign(min(anticipation, abs(ecart) / 2.0), ecart)
@@ -815,8 +877,13 @@ class Guide:
         if not tourner(demande):
             return False
         self._orientation = self.horloge()
-        self._changer('retour', f'se tourne de {math.degrees(ecart):.0f}° vers la flèche',
-                      'Le robot se tourne dans le sens de la flèche du point principal.')
+        if self._mission == 'retour':
+            self._changer('retour', f'se tourne de {math.degrees(ecart):.0f}° vers la flèche',
+                          'Le robot se tourne dans le sens de la flèche du point principal.')
+        else:
+            self._changer(self._etat_route,
+                          f'au point, se tourne de {math.degrees(ecart):.0f}° vers la flèche',
+                          'Le robot est au point : il se tourne dans le sens de la flèche.')
         return True
 
     def _suivre_orientation(self, maintenant):
@@ -828,7 +895,7 @@ class Guide:
             self.moteur.annuler()
         self._orientation = None
         if not self._orienter():
-            self._finir_retour()
+            self._finir_arrivee()
 
     # ------------------------------------------------------------ visiteur
 
@@ -1144,10 +1211,32 @@ class Guide:
 
     def _suivre_progres(self, maintenant, e):
         approche = self._reste is not None and self._reste < DISTANCE_APPROCHE_M
+        if approche and not e['progresse']:
+            if self._immobile_pres_du_but is None:
+                self._immobile_pres_du_but = maintenant
+            elif maintenant - self._immobile_pres_du_but >= DELAI_ARRIVEE_PROCHE_S:
+                duree = maintenant - self._immobile_pres_du_but
+                self.moteur.annuler()
+                self.journal(f'à {self._reste:.2f} m du point et immobile depuis {duree:.0f} s : '
+                             'le robot ne s\'approchera plus, arrivée acceptée')
+                self._immobile_pres_du_but = None
+                self._arriver()
+                return
+        else:
+            self._immobile_pres_du_but = None
         if e['progresse'] or approche:
             self._dernier_progres = maintenant
+            self._pivot.effacer()
             if self._etat == 'bloque':
                 self._changer(self._etat_route, 'le robot avance de nouveau')
+            return
+        if self.reglages.get('pivot_progres') and self._pivot.pivote(maintenant) \
+                and self._pivot.total() <= PIVOT_MAX_RAD:
+            # Le robot se tourne vers son chemin (départ, détour, angle) : ni bloqué ni détour.
+            # Au départ, _dernier_progres est déjà dans le futur (DELAI_DEPART_S) : on le garde
+            self._dernier_progres = max(self._dernier_progres, maintenant)
+            if self._etat == 'bloque':
+                self._changer(self._etat_route, 'le robot se tourne vers son chemin')
             return
         immobile = maintenant - self._dernier_progres
         devant = self._passant_devant(maintenant)
@@ -1271,13 +1360,23 @@ class Guide:
         if depart is None:
             return self._echouer('le graphe des itinéraires est vide')
         itineraire = self.routeur.itineraire(depart, but)
+        if itineraire is None and self.routeur.couloirs_bloques():
+            # Correction du 15/12/2026 (séance du 14/12 : dix « Y aller » refusés d'affilée) :
+            # tous les chemins passent par un couloir que le guide a lui-même marqué bouché.
+            # C'est un souvenir, pas ce que le robot voit maintenant : il retourne voir.
+            bouches = ', '.join(f'« {a} » – « {b} »'
+                                for a, b, _ in self.routeur.couloirs_bloques())
+            self.routeur.debloquer()
+            self.journal(f'tous les chemins vers « {but} » passaient par un couloir marqué '
+                         f'bouché ({bouches}) : le robot retourne voir s\'il l\'est encore')
+            itineraire = self.routeur.itineraire(depart, but)
         if itineraire is None:
             return self._echouer(f'aucun chemin libre de « {depart} » à « {but} »')
         # Le robot est déjà sur le premier couloir : inutile de revenir au nœud de départ
         sauter = (position is not None and len(itineraire) > 1
                   and math.dist(position, self.routeur.noeuds[itineraire[1]])
                   < self.routeur.distance(itineraire[0], itineraire[1]))
-        return self._partir(itineraire, self.routeur.poses(itineraire, sauter), etat)
+        return self._partir(itineraire, self._poses(itineraire, sauter), etat)
 
     def _relancer(self, raison):
         """
@@ -1298,6 +1397,11 @@ class Guide:
         if not self.moteur.demarrer(poses):
             return self._echouer('le moteur a refusé le déplacement')
         self._dernier_progres = self.horloge() + DELAI_DEPART_S
+        self._pivot.effacer()
+        # Correction du 15/12/2026 : nouveau départ, la mesure « immobile près du but » repart
+        # de zéro. Gardée pendant un arrêt (robot perdu, passant, visiteur), elle faisait
+        # accepter l'arrivée dès la reprise, sans les 10 s d'immobilité.
+        self._immobile_pres_du_but = None
         self._relances = 0
         self._etat_route = etat
         self._changer(etat, 'itinéraire : ' + ' → '.join(itineraire))
@@ -1368,9 +1472,11 @@ class Guide:
         reste = self._itineraire[self._itineraire.index(couloir[1]):] if couloir \
             else self._itineraire
         self.journal('le moteur a renoncé : nouvel essai par ' + ' → '.join(reste))
-        if not self.moteur.demarrer(self.routeur.poses(reste)):
+        if not self.moteur.demarrer(self._poses(reste)):
             return self._echouer('le moteur a refusé le déplacement')
         self._dernier_progres = self.horloge() + DELAI_DEPART_S
+        self._pivot.effacer()
+        self._immobile_pres_du_but = None    # nouveau départ : voir _partir (15/12/2026)
         return True
 
     def _detour_raisonnable(self, itineraire, depart):
@@ -1435,7 +1541,7 @@ class Guide:
                      f'plus {limite:.0f} m)')
         self.detours += 1
         self._passage_debut = None
-        ok = self._partir(itineraire, self.routeur.poses(itineraire), 'detour')
+        ok = self._partir(itineraire, self._poses(itineraire), 'detour')
         if ok:
             self._evenement('detour')
         return ok

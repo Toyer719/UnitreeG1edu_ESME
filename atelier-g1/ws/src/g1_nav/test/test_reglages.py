@@ -35,13 +35,85 @@ def params(reglages, *chemin):
 
 def test_mppi_omni(reglages):
     suivi = params(reglages, 'controller_server')['FollowPath']
-    assert suivi['plugin'] == 'nav2_mppi_controller::MPPIController'
+    # 16/12/2026 : MPPI derrière le pivot sur place de Nav2 (test_marche_droite)
+    assert suivi['primary_controller'] == 'nav2_mppi_controller::MPPIController'
     assert suivi['motion_model'] == 'Omni'
     assert 'TwirlingCritic' in suivi['critics']
     for critique in suivi['critics']:
         assert critique in suivi, f'réglages du critique {critique} manquants'
-    # Le contrôleur prend vy en compte (déplacement sur le côté)
+        # les noms lus par Nav2 1.1.20 (twirling_cost_weight, d'avant le 16/12, n'était pas lu)
+        assert {'enabled', 'cost_power', 'cost_weight'} <= set(suivi[critique]), critique
+    # Le contrôleur prend vy en compte (déplacement sur le côté, en marche diagonale)
     assert params(reglages, 'controller_server')['min_y_velocity_threshold'] < 0.01
+
+
+def test_marche_droite(reglages):
+    """
+    Correction du 16/12/2026 : le robot avance face à son chemin, sans pas de côté.
+
+    vy_max 0 (avec un pas de côté permis, MPPI avançait en diagonale à 32° du chemin) ; rien ne
+    freine la rotation (TwirlingCritic à 0) ; le robot se tourne vers son chemin dès 0,5 rad
+    d'écart ; il suit sa ligne dès 0,4 m (PathAlignCritic : 8 points de 5 cm), même à 0,2 m/s où
+    les trajectoires essayées ne portent qu'à 0,56 m ; et Nav2 compte la rotation comme une
+    progression (un demi-tour du vrai robot dure 15 s, le délai d'abandon). La marche d'avant :
+    marche:=diagonale (test_lancement.py).
+    """
+    controleur = params(reglages, 'controller_server')
+    suivi = controleur['FollowPath']
+    assert suivi['vy_max'] == 0.0
+    assert suivi['TwirlingCritic']['cost_weight'] == 0.0
+    angle = suivi['PathAngleCritic']
+    assert angle['enabled'] and angle['forward_preference']
+    assert angle['max_angle_to_furthest'] <= 0.5 and angle['cost_weight'] >= 4.0
+    aligne = suivi['PathAlignCritic']
+    # portée des trajectoires à 0,2 m/s (vitesse_max:=0.2 sur le vrai robot), en points de 5 cm
+    portee = 0.2 * suivi['time_steps'] * suivi['model_dt'] / 0.05
+    assert aligne['enabled'] and aligne['offset_from_furthest'] < portee - 2
+    # le robot vise le point jusqu'au bout, puis se tourne : le cap d'arrivée ne compte que tout
+    # près du but, mais encore au-delà de la tolérance d'arrivée (la rotation finale se fait)
+    tolerance = controleur['general_goal_checker']['xy_goal_tolerance']
+    assert tolerance < suivi['GoalAngleCritic']['threshold_to_consider'] <= 0.3
+    progres = controleur['progress_checker']
+    assert progres['plugin'] == 'nav2_controller::PoseProgressChecker'
+    assert 0.0 < progres['required_movement_angle'] <= 1.0
+    # un pivot de cet angle tient largement dans le délai, à la rotation du vrai robot (12 °/s)
+    duree_pivot = progres['required_movement_angle'] / math.radians(12.0)
+    assert duree_pivot < progres['movement_time_allowance'] / 3
+    # Le pivot sur place de Nav2 devant MPPI : sans lui, MPPI faisait ses demi-tours en arc, en
+    # avançant, et près d'un mur l'arc menait le robot dans le cercle d'arrêt du Collision
+    # Monitor, où il restait coincé (critère 45, départ du CDI, nuit du 16/12).
+    assert suivi['plugin'] == 'nav2_rotation_shim_controller::RotationShimController'
+    assert 0.4 <= suivi['angular_dist_threshold'] <= 0.8          # pivot au-delà de 23 à 46°
+    assert 0.3 <= suivi['forward_sampling_distance'] <= 1.0
+    assert suivi['rotate_to_heading_angular_vel'] == suivi['wz_max']
+    assert suivi['simulate_ahead_time'] > 0.0
+    # le pivot part d'un coup à sa vitesse (le lisseur fait la rampe) : sinon, ralenti de moitié
+    # près d'un mur, il passe sous la zone morte de rotation du pont et le robot ne tourne pas
+    periode = 1.0 / controleur['controller_frequency']
+    assert suivi['max_angular_accel'] * periode >= suivi['rotate_to_heading_angular_vel']
+    fichier_pont = Path(__file__).resolve().parents[2] / 'g1_bridge' / 'config' / 'pont.yaml'
+    pont = yaml.safe_load(fichier_pont.read_text(encoding='utf-8'))['pont_g1']['ros__parameters']
+    ralenti = min(z['slowdown_ratio'] for z in params(reglages, 'collision_monitor').values()
+                  if isinstance(z, dict) and z.get('action_type') == 'slowdown')
+    # même avec vitesse_max:=0.2 (rotation divisée par deux) et dans une zone « ralentir »
+    assert suivi['rotate_to_heading_angular_vel'] * 0.5 * ralenti >= pont['zone_morte_rot']
+
+
+def test_calcul_du_controleur_allege_pour_le_jetson(reglages):
+    """
+    15/12/2026 : 1000 trajectoires essayées par calcul, au lieu de 2000.
+
+    Le 14/12, sur le Jetson, un calcul durait 50 à 60 ms pour 50 ms prévus (2974 retards).
+    Le reste ne change pas : 20 calculs par seconde, prévision sur 56 pas de 0,05 s (2,8 s).
+    """
+    serveur = params(reglages, 'controller_server')
+    suivi = serveur['FollowPath']
+    assert suivi['batch_size'] == 1000
+    assert suivi['iteration_count'] == 1
+    assert (suivi['time_steps'], suivi['model_dt']) == (56, 0.05)
+    assert serveur['controller_frequency'] == 20.0
+    # un pas de prévision = un calcul : sinon la commande prévue se décale d'un calcul au suivant
+    assert math.isclose(suivi['model_dt'], 1.0 / serveur['controller_frequency'])
 
 
 def test_smac_2d(reglages):
@@ -243,8 +315,10 @@ def vitesses(reglages):
 
 
 def test_vitesses_maximales():
-    assert vitesses(charger('nav2_g1_simu.yaml')) == ((0.5, 0.25, 0.8), [0.5, 0.25, 0.8])
-    assert vitesses(charger('nav2_g1_reel.yaml')) == ((0.4, 0.2, 0.6), [0.4, 0.2, 0.6])
+    # 16/12/2026 : plus de pas de côté dans le contrôleur (vy_max 0) ; le lisseur garde son plafond
+    # de côté, qui sert à la marche diagonale (marche:=diagonale : vy_max à la moitié de vx_max)
+    assert vitesses(charger('nav2_g1_simu.yaml')) == ((0.5, 0.0, 0.8), [0.5, 0.25, 0.8])
+    assert vitesses(charger('nav2_g1_reel.yaml')) == ((0.4, 0.0, 0.6), [0.4, 0.2, 0.6])
 
 
 def test_temps_simule():
@@ -278,7 +352,8 @@ def test_reel_ne_differe_que_par_les_vitesses_et_l_horloge():
 
     comparer(simu, reel, ())
     autorisees = {'use_sim_time', 'vx_max', 'vy_max', 'wz_max', 'max_velocity', 'min_velocity',
-                  'max_rotational_vel', 'vx_min'}         # vx_min : vague 5, pas de recul
+                  'max_rotational_vel', 'vx_min',         # vx_min : vague 5, pas de recul
+                  'rotate_to_heading_angular_vel'}        # le pivot sur place, comme wz_max
     assert set(differences) <= autorisees, set(differences) - autorisees
 
 
@@ -313,3 +388,34 @@ def test_reperes_sujets_et_chaine_inchanges(reglages):
     # speed_limit_topic : le défaut de Nav2, /speed_limit (au guide, section 11.4)
     assert 'speed_limit_topic' not in params(reglages, 'controller_server')
     assert params(reglages, 'velocity_smoother')['feedback'] == 'OPEN_LOOP'
+
+
+# ---------------------------------------------------------------- correction du 15/12/2026
+
+def test_le_chemin_se_calcule_sur_la_carte_corrigee_par_le_lidar(reglages):
+    """
+    La carte du lieu passe par carte_vivante avant le calcul du chemin ; le reste lit le LiDAR.
+
+    Séance du 14/12 sur le vrai robot : 29 « Starting point in lethal space », le robot à 35 cm
+    d'une table de la carte, dans une pièce dégagée.
+    """
+    from g1_nav.carte_vivante import REGLAGES, SUJET_CARTE
+    g = params(reglages, 'global_costmap', 'global_costmap')
+    assert g['static_layer']['map_topic'] == SUJET_CARTE == '/carte_vivante'
+    assert g['static_layer']['map_subscribe_transient_local'] is True
+    # la carte locale (évitement) et le Collision Monitor (arrêt) ne lisent que le LiDAR
+    p = params(reglages, 'local_costmap', 'local_costmap')
+    assert p['plugins'] == ['voxel_layer', 'inflation_layer'] and 'static_layer' not in p
+    cm = params(reglages, 'collision_monitor')
+    assert [cm[s]['topic'] for s in cm['observation_sources']] == ['/points']
+    # le disque dégagé autour du robot dépasse le rayon du planificateur d'une case au moins...
+    rayon, libre = g['robot_radius'], REGLAGES['rayon_libre']
+    assert libre >= rayon + g['resolution'] - 1e-9
+    # ... sans ouvrir dans un mur fin un passage où un chemin tiendrait (2 × rayon), même pour
+    # un robot dont le centre est à 25 cm du mur (ses épaules le touchent presque)
+    assert 2 * math.sqrt(libre ** 2 - 0.25 ** 2) < 2 * rayon
+    # la tranche des obstacles est la même que celle de la carte locale
+    bas = min(p['voxel_layer'][s]['min_obstacle_height']
+              for s in p['voxel_layer']['observation_sources'].split()
+              if p['voxel_layer'][s]['marking'])
+    assert REGLAGES['hauteur_min'] == bas and REGLAGES['hauteur_sol'] < bas

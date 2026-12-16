@@ -7,7 +7,8 @@ Tests de l'interface Moteur et du moteur factice, sans robot ni ROS.
 """
 import math
 
-from g1_nav.moteurs import CLES_ETAT, etat_repos, Moteur, MoteurFactice, SuiviProgres
+from g1_nav.moteurs import (CLES_ETAT, etat_repos, Moteur, MoteurFactice, PIVOT_MIN_RAD,
+                            SuiviPivot, SuiviProgres)
 import pytest
 
 
@@ -152,3 +153,57 @@ def test_suivi_progres():
     assert suivi.progresse()
     suivi.effacer()
     assert not suivi.progresse()
+
+
+def pivoter(suivi, depart_s, duree_s, cap, vitesse, pas_s=0.2):
+    """Note un cap qui tourne à vitesse (rad/s, ou fonction du temps) ; renvoie (instant, cap)."""
+    t = depart_s
+    for _ in range(int(round(duree_s / pas_s))):
+        t += pas_s
+        cap += (vitesse(t) if callable(vitesse) else vitesse) * pas_s
+        suivi.noter(t, math.remainder(cap, 2 * math.pi))
+    return t, cap
+
+
+def test_suivi_pivot_rotation_reguliere():
+    """Le vrai G1 tourne à 12° par seconde (0,21 rad/s) : c'est un pivot, dans les deux sens."""
+    for vitesse in (0.21, -0.21):
+        suivi = SuiviPivot()
+        assert not suivi.pivote(0.0)
+        suivi.noter(0.0, 3.0)
+        t, _ = pivoter(suivi, 0.0, 0.4, 3.0, vitesse)
+        assert not suivi.pivote(t)             # moins d'une demi-seconde de mesures
+        t, _ = pivoter(suivi, t, 20.0, 3.0 + 0.4 * vitesse, vitesse)     # passe par ±π
+        assert suivi.pivote(t)
+        assert math.isclose(suivi.total(), 20.4 * 0.21, abs_tol=1e-6)
+        suivi.effacer()
+        assert math.isclose(suivi.total(), 0.0, abs_tol=1e-9)
+        assert suivi.pivote(t)                 # effacer() ne remet à zéro que la rotation nette
+
+
+def test_suivi_pivot_immobile_ou_qui_balance():
+    suivi = SuiviPivot()
+    t, cap = pivoter(suivi, 0.0, 5.0, 1.0, 0.0)
+    assert not suivi.pivote(t)                 # immobile
+    t, cap = pivoter(suivi, t, 5.0, cap, 0.3 * PIVOT_MIN_RAD)
+    assert not suivi.pivote(t)                 # dérive lente du cap : pas un pivot
+    # Balance de gauche à droite : 0,3 rad/s, sens inversé toutes les 0,4 s
+    t, cap = pivoter(suivi, t, 6.0, cap, lambda t: 0.3 if int(t / 0.4) % 2 else -0.3)
+    assert not suivi.pivote(t)
+    assert suivi.total() < 0.3
+
+
+def test_suivi_pivot_position_inconnue_et_mesures_anciennes():
+    suivi = SuiviPivot()
+    t, cap = pivoter(suivi, 0.0, 3.0, 0.0, 0.21)
+    assert suivi.pivote(t)
+    suivi.noter(t + 0.2, None)                 # position inconnue : plus de pivot
+    assert not suivi.pivote(t + 0.2)
+    # Deux mesures séparées par une longue pause (le guide était au repos) : pas un pivot
+    suivi = SuiviPivot()
+    suivi.noter(0.0, 0.0)
+    suivi.noter(60.0, 2.0)
+    suivi.noter(60.2, 2.0)
+    suivi.noter(60.4, 2.0)
+    suivi.noter(60.6, 2.0)
+    assert not suivi.pivote(60.6)

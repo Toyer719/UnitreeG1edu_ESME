@@ -21,6 +21,8 @@ from atelier.lieu import charger_itineraires, charger_salles
 
 # Durée pendant laquelle un couloir reste bloqué, en secondes
 DUREE_BLOCAGE_S = 120.0
+# Robot déjà à cette distance du point d'arrivée, au plus : il y arrive sans se tourner
+DISTANCE_SUR_PLACE_M = 0.3
 
 
 class CibleInconnue(ValueError):
@@ -180,13 +182,24 @@ class Routeur:
                                    (nouveau + self.distance(voisin, arrivee), nouveau, voisin))
         return None
 
-    def poses(self, itineraire, sauter_depart=False):
+    def a_une_fleche(self, noeud):
+        """Vrai si le point a une flèche (une salle, avec son cap) : un simple nœud n'en a pas."""
+        return noeud in self.salles
+
+    def poses(self, itineraire, sauter_depart=False, depuis=None, arrivee_en_marche=False):
         """
         Poses (x, y, theta) à donner au moteur pour suivre l'itinéraire.
 
         Chaque nœud est tourné vers le suivant ; la dernière pose est celle de la salle (ou
         le nœud, tourné dans le sens de la marche). sauter_depart : le premier nœud est omis
         (le robot est déjà sur le premier couloir), sauf si l'itinéraire n'a qu'un nœud.
+
+        arrivee_en_marche (correction du 15/12/2026) : la dernière pose garde la position de la
+        salle, mais tournée dans le sens où le robot arrive (depuis le nœud d'avant, ou depuis
+        depuis = (x, y, theta) du robot s'il part de là) ; à moins de DISTANCE_SUR_PLACE_M du
+        point, le cap du robot lui-même. Le guide tourne ensuite le robot vers la flèche, sur
+        place. Sans cela, un robot qui ne recule pas se tournait vers la flèche 50 cm avant le
+        point et n'y arrivait plus (séance du 14/12/2026 : 5 minutes à 41 cm de l'accueil).
         """
         poses = []
         cap = 0.0
@@ -198,6 +211,18 @@ class Routeur:
                 poses.append((x, y, cap))
             else:
                 poses.append(self.pose_arrivee(noeud, cap))
+        if arrivee_en_marche and poses:
+            x, y, fleche = poses[-1]
+            origine = self.noeuds[itineraire[-2]] if len(itineraire) > 1 else None
+            if depuis is not None and (origine is None
+                                       or (sauter_depart and len(itineraire) == 2)):
+                origine = (float(depuis[0]), float(depuis[1]))
+            if origine is not None:
+                if math.dist(origine, (x, y)) > DISTANCE_SUR_PLACE_M:
+                    fleche = math.atan2(y - origine[1], x - origine[0])
+                elif depuis is not None and len(depuis) > 2:
+                    fleche = float(depuis[2])
+            poses[-1] = (x, y, fleche)
         if sauter_depart and len(poses) > 1:
             poses = poses[1:]
         return poses

@@ -146,9 +146,102 @@ et `~/robot-g1-donnees/vague6/captures/`) :
 ~/robot-g1-donnees/vague5/documents/fiches/rendu/rendre.sh
 ```
 
-## Rapport technique (12/12/2026, mis à jour les 13 et 14/12/2026)
+## Dossier technique des outils et du code (15/12/2026, mis à jour deux fois le même jour)
 
-`Atelier_G1_rapport_technique.docx` : rapport technique du logiciel pour le rapport de projet (52 pages,
+`Atelier_G1_dossier_technique_outils_et_code.docx` : dossier technique (32 pages, 20 figures) qui explique, outil
+par outil, comment le logiciel est fait : ROS 2, le réseau (DDS, câble ou Wi-Fi, débits), Gazebo, RViz, Nav2
+(cartes de coût, carte vivante, MPPI, Collision Monitor), le LiDAR et le nuage de points, le pont de marche, puis
+les mesures de la séance du 14/12 (premiers trajets autonomes). Il cite le code important (avec le nom des
+fichiers) et ses courbes sont tracées à partir des enregistrements du robot. Il complète le rapport technique.
+
+Mise à jour du 15/12 après-midi (30 → 32 pages, 19 → 20 figures), après les corrections du code du même jour
+(`g1_nav/carte_vivante.py`, `guide.py`, `routeur.py`, `nav2_g1_reel.yaml` ; journal :
+`~/robot-g1-donnees/capteurs_avant_carte/analyse/journal_15_12.md`) :
+
+- **nouvelle section 6.5, « La carte vivante : le robot se fie à ses capteurs avant la carte »** (deux pages, 17 à
+  19) : le blocage du 14/12 à 0,35 m d'un obstacle de la carte, la chaîne `map_server → /map → carte_vivante →
+  /carte_vivante → carte de coût globale` (nouveau schéma `schemas/carte_vivante.dot`), les trois règles et leurs
+  chiffres (**texte refait en fin d'après-midi, voir ci-dessous**), ce qui ne change pas (la carte de coût locale
+  et le Collision Monitor ne lisent que le LiDAR), l'arrivée en deux temps, les couloirs oubliés, ce qui est
+  vérifié et les limites ; les anciennes sections 6.5 et 6.6 deviennent 6.6 et 6.7 ;
+- **phrases corrigées** : la couche statique lit `/carte_vivante` (tableau des couches, section 6.3), les
+  couloirs marqués bloqués (6.2), l'état des défauts de la séance et « La suite » (9.3, 9.5) ; renvois ajoutés
+  aux chapitres 4, 7 et 8, à la couverture, au chapitre 1 et aux annexes (commande, fichier, glossaire) ; les
+  schémas `outils.dot` et `chaine_nuage.dot` montrent la carte vivante ;
+- **ce que le document dit clairement** : rien de ces corrections n'a encore été essayé sur le vrai robot ;
+- **vérifications de cette version-là** : validateur OOXML du skill docx (« All validations PASSED! ») ; dans le
+  PDF de contrôle, les 54 titres de la table des matières sont à la page annoncée, les figures (1 à 20) et les
+  tableaux (1 à 15) se suivent, tous les renvois « section » et « chapitre » tombent sur le bon titre ; les pages
+  changées ont été regardées (aucune page presque vide).
+
+Mise à jour du 15/12 en fin d'après-midi (toujours 32 pages et 20 figures), après la relecture du code : le
+comportement de `carte_vivante` a changé, et la section 6.5 décrit maintenant le comportement final (référence :
+l'en-tête de `ws/src/g1_nav/g1_nav/carte_vivante.py`) :
+
+- **règle 1** (là où le robot se tient) : le disque de 0,40 m autour de la position actuelle du robot ; un mur ou
+  un gros obstacle n'est ignoré que tant que le robot est là, seules les petites taches (100 cases au plus) le
+  restent 20 s après son passage ; **règle 2** (là où le LiDAR voit le sol) : **désactivée par défaut**, avec un
+  encadré qui dit pourquoi (dans `/points`, un objet bas de 10 à 20 cm est indiscernable du sol, et ni la carte
+  de coût locale ni le Collision Monitor ne le voient : la carte du lieu est la seule protection) ; **règle 3**
+  (autour des points placés) : pas de disque à moins de 0,25 m d'un mur ou d'un gros obstacle ;
+- le nœud corrige 2 fois par seconde au plus, il est relancé par `ros2 launch` s'il s'arrête, il oublie ses
+  corrections quand le repérage saute ou est retrouvé, et son état (`/carte_vivante/etat`) est décrit champ par
+  champ ;
+- **la limite dite clairement** : règle 2 désactivée, une fausse tache de la carte loin du robot reste un obstacle
+  pour le calcul du chemin ; ce qui est corrigé, c'est le refus de calculer un chemin parce que le robot ou un
+  point placé est près d'un obstacle de la carte ; rien n'a encore été essayé sur le vrai robot ;
+- **le tableau « ce qui est vérifié »** ne donne plus aucun nombre de tests ni de liste de critères : il renvoie
+  au journal de l'Atelier (`docs/journal-atelier.md`, entrée du 15/12/2026) pour les scénarios de bout en bout
+  rejoués après la correction ; l'essai en simulation sur la carte abîmée exprès a été refait avec la version
+  finale (aucun refus de Nav2, arrivée à 0,20 m du point et 5° de la flèche) ;
+- **schémas** : `carte_vivante.dot` (la position du robot entre dans le nœud ; la flèche « le sol vu » est en
+  pointillés, « règle 2, désactivée par défaut »), `chaine_nuage.dot` (même flèche en pointillés) et `outils.dot`
+  (« la carte donnée au calcul du chemin ») ;
+- **phrases corrigées ailleurs** : l'encadré de la section 6.4 (« Le LiDAR ajoute des obstacles, il n'en efface
+  aucun » : c'est toujours vrai par défaut), les chapitres 4 et 7 (le sol ramené au sol cache aussi les objets
+  bas), le chapitre 10 (commande, fichier, glossaire), et `docs/jetson.md` ;
+- **vérifications de cette version** : le `.docx` s'ouvre avec python-docx et la section 6.5 contient le nouveau
+  texte (25 phrases cherchées, toutes trouvées ; plus de « douze scénarios » ni de phrase qui dise que le LiDAR
+  écarte les taches par défaut) ; validateur OOXML du skill docx (« All validations PASSED! ») ; PDF de contrôle
+  de 32 pages ; les pages 3, 17 à 20 et 24 ont été regardées (les trois schémas refaits, aucun tableau coupé,
+  aucune page presque vide). Les renvois « section » et « chapitre » n'ont pas été recontrôlés un par un (aucun
+  titre n'a changé) ; les tests et les essais cités dans le tableau n'ont pas été relancés pour ce document.
+
+Sources dans `sources/dossier_technique/` (la référence) ; dossier de travail et PDF de contrôle :
+`~/robot-g1-donnees/dossier_technique/`. Regénérer, depuis ce dossier de travail :
+
+```bash
+~/robot-g1/.venv-projet/bin/python extraire.py          # séries tirées des boîtes noires → travail/seance3.npz
+~/robot-g1/.venv-projet/bin/python figures_dossier.py   # les courbes (figures/)
+rviz/capturer_simulation.sh rviz ; rviz/capturer_simulation.sh gazebo    # captures de RViz et de Gazebo
+~/robot-g1-donnees/venv-docx/bin/python generer.py --images
+```
+
+- `extraire.py` lit les boîtes noires `journaux/seances/2026-12-14_13h27` et `_14h17` (hors Git) ; le résultat,
+  `travail/seance3.npz`, est dans les sources. Deux figures lisent aussi l'échantillon du LiDAR et les cartes
+  d'avant et d'après nettoyage, gardés dans `~/robot-g1-donnees/seance3/`.
+- Les captures de RViz utilisent les configurations du dépôt, `outils/rviz/navigation.rviz` (vue d'ensemble) et
+  `navigation_de_pres.rviz` (vue qui suit le robot) ; les fenêtres sont prises avec `xwd`, dans une simulation à
+  part (domaine ROS 170, port 8170).
+- `controle/fonts.conf` remplace Calibri par Lato pour le PDF de contrôle (ce PC n'a pas Calibri).
+
+Pour une simple correction du texte (`contenu/`) ou d'un schéma (`schemas/*.dot`), comme le 15/12 après-midi : on
+modifie les sources ici, on les recopie dans le dossier de travail, on ne relance que la dernière commande, puis
+on recopie le `.docx` ici (le générateur écrit le `.docx` à côté de lui, dans le dossier de travail) :
+
+```bash
+rsync -a --exclude __pycache__ ~/robot-g1/docs/word/sources/dossier_technique/ ~/robot-g1-donnees/dossier_technique/
+cd ~/robot-g1-donnees/dossier_technique && ~/robot-g1-donnees/venv-docx/bin/python generer.py --images
+cp ~/robot-g1-donnees/dossier_technique/Atelier_G1_dossier_technique_outils_et_code.docx ~/robot-g1/docs/word/
+```
+
+Mise à jour du 15/12 au soir (contrôleur allégé) : section 6.6 (`batch_size` 1 000 au lieu de 2 000, encadré « Mesuré
+le 14/12 : le Jetson peinait à suivre ; allégé le 15/12 »), limites de la section 6.5, tableau 15 et section 9.5.
+Toujours 32 pages ; les pages 19, 20 et 30 du PDF de contrôle ont été regardées.
+
+## Rapport technique (12/12/2026, mis à jour les 13, 14 et 15/12/2026)
+
+`Atelier_G1_rapport_technique.docx` : rapport technique du logiciel pour le rapport de projet (53 pages,
 52 figures) : technologies, services d'Unitree, scan 3D, placement des points, Gazebo, Nav2, pont et
 sécurité, mires ArUco et recalage, accueil, outils de séance, validation. Sources dans
 `sources/rapport_technique/` ; dossier de travail et PDF de contrôle : `~/robot-g1-donnees/rapport_technique/`.
@@ -165,3 +258,11 @@ revues et corrections (section 13.2). Les captures sont dans `~/robot-g1-donnees
 
 Mise à jour du 14/12 : la section 13.2 donne le résultat de la recette de la vague 7 (48 critères sur 48,
 2 326 tests de l'Atelier réussis sur le code final, 31 défauts des revues et 5 de la recette corrigés).
+
+Mise à jour du 15/12 : la séance du 14/12 est ajoutée aux essais sur le robot (premiers trajets autonomes), et une
+phrase inexacte est corrigée : l'arrêt du robot « pont coupé » n'a pas été essayé le 10/11 ; ce jour-là, on a
+mesuré qu'il s'arrête 1,5 à 2 s après le dernier ordre (chapitres 9 et 13). Le rapport fait 53 pages.
+
+Mise à jour du 15/12 au soir : le contrôleur MPPI essaie 1 000 trajectoires par calcul au lieu de 2 000 (chapitre 8,
+tableau des éléments de Nav2) ; les chiffres du dépôt sont recalculés par le générateur (141 commits, 796 fonctions
+de test des paquets ROS 2). 53 pages.

@@ -17,8 +17,13 @@ Structure et habillage d'un logiciel de bureau (SolidWorks, CATIA, MATLAB), aux 
 1. **L'accueil** : deux grandes cartes, **Simulation** (« Dessiner un lieu et essayer le guide sur
    l'ordinateur, sans robot ») et **Robot réel** (« Scanner le bâtiment, placer les salles et guider le vrai
    G1 »). Un clic choisit, un double-clic ou Entrée ouvre. Dessous : la liste des lieux (le dernier ouvert
-   présélectionné), « Nouveau lieu », le bouton **Ouvrir**. En Robot réel : la case **« Répétition sans robot
-   (faux G1) »** et les vérifications (Atelier lancé avec robot.sh, câble branché, PC1 et Jetson répondent,
+   présélectionné), « Nouveau lieu », le bouton **Ouvrir**. **Supprimer un lieu** : clic droit sur le lieu (ou
+   la touche Menu, ou Maj+F10, sur le lieu qui a le focus) › « Supprimer… », puis une fenêtre de confirmation
+   (« Annuler » par défaut). Rien n'est effacé : le dossier du lieu part dans la corbeille de l'Atelier,
+   `lieux/.corbeille/<id>_<AAAA-MM-JJ_HHhMMSS>` ; pour le retrouver, le remettre à la main
+   (`mv lieux/.corbeille/<id>_<date> lieux/<id>`). Refusé, avec la raison, pour le lieu `demo` (il sert aux
+   tests) et pour un lieu en service (simulation, navigation, scan, séance). En Robot réel : la case
+   **« Répétition sans robot (faux G1) »** et les vérifications (Atelier lancé avec robot.sh, câble branché, PC1 et Jetson répondent,
    télécommande en main), relues toutes les 4 s par `GET /api/robot/liaison`. Lien « Piloter le robot sans
    lieu ». Une adresse avec un hash (`#salles`…) ou `?recharger` saute l'accueil ; ⌂ y revient.
 2. **L'espace de travail**, qui ne défile jamais :
@@ -127,7 +132,8 @@ le robot** (le diagnostic) et son menu Avancé a **Terminer la séance** et **Ra
 | `css/{scan,carte3d,camera}.css` | écran Scan, carte 3D, vue Caméra (agents Scan, Carte 3D, Caméra) |
 | `js/app.js` | point d'entrée : `demarrerCoque()` |
 | `js/coque/coque.js` | la coque : accueil ou espace de travail, table des écrans, commandes du ruban, carte 3D partagée, clavier, mémoire du navigateur (`MODES`, `CLES_MEMOIRE`, `demarrerCoque`, `ouvrirEspace`, `retourAccueil`, `modeCourant`, `ouvrirCommande`) |
-| `js/coque/accueil.js` | l'écran d'accueil (`afficherAccueil`) et les vérifications du Réel |
+| `js/coque/accueil.js` | l'écran d'accueil (`afficherAccueil`), les vérifications du Réel, la suppression d'un lieu (clic droit › « Supprimer… ») |
+| `js/coque/menu_contextuel.js` | le menu du clic droit, réutilisable : `brancherMenuContextuel(zone, selecteur, choixPour)` (clic droit, touche Menu, Maj+F10), `ouvrirMenuContextuel(choix, {x, y} ou {ancre})`, `fermerMenuContextuel`, `placerMenu` (jamais hors de la fenêtre) ; flèches, Entrée, Échap, rôles `menu` et `menuitem` |
 | `js/coque/ruban.js` | `ONGLETS_RUBAN`, le registre `COMMANDES` (id stable, modes, onglet, groupe, libellé, icône, aide, écran, commande, avance, case, menu), `construireRuban` |
 | `js/coque/arbre.js`, `vue.js`, `panneau.js`, `barre_etat.js` | arbre du lieu, vue centrale et sa barre flottante, panneau de tâches, barre d'état |
 | `js/coque/arret.js` | le bouton ARRÊT / Débloquer (`monterArret`) |
@@ -201,6 +207,8 @@ Les tests ne cherchent jamais un bouton par son texte : `[data-role=accueil]`, `
 `[data-cadrage]`, `[data-calque]` ; `[data-role=panneau|panneau-titre|panneau-corps|ok|annuler]` ;
 `[data-role=barre-etat|etat-message|etat-coordonnees|etat-liaison]` ; `[data-role=confirmation|confirmer|renoncer]` ;
 `[data-ecran=<id>]` sur l'écran ouvert. Liste complète : section 12.2 du plan.
+Menu du clic droit : `[data-role=menu-contextuel]`, `[data-choix=<id>]` (accueil : `[data-choix=supprimer-lieu]`) ;
+l'élément visé porte la classe `menu-contextuel-cible` tant que le menu est ouvert.
 Vague 6 (13.7 et 13.13) : `[data-role=zone-diagnostic-accueil|zone-diagnostic|zone-seance]`, `[data-role=verifier-robot]`,
 `[data-role=diagnostic-resume]`, `[data-role=diagnostic]` avec `[data-verification=<id>][data-etat]` et `[data-action=<id>]`,
 `[data-role=reverifier]` ; `[data-role=seance]` (`data-etat`), `[data-role=menu-seance]`, `[data-role=rapport-seance]` ;
@@ -243,6 +251,12 @@ Vague 7 (14.7) : `[data-role=panneau-mire]`, `[data-role=ajouter-mire|placer-mir
 
 ## Routes de la coque
 
+- `DELETE /api/lieux/{id}` → `{supprime, nom, corbeille, remettre, detail}` : le dossier du lieu est déplacé dans
+  `$ATELIER_LIEUX/.corbeille/<id>_<AAAA-MM-JJ_HHhMMSS>` (`_2`, `_3`… si le nom est pris), rien n'est effacé ;
+  `remettre` est la commande `mv` qui le remet. 400 identifiant invalide, 404 lieu inconnu, 403 lieu `demo`
+  (il sert aux tests), 409 lieu en service (simulation, répétition, navigation, scan, séance, démo, voix :
+  la phrase dit quoi arrêter), 503 déplacement impossible (`atelier/serveur/routes/lieux.py`,
+  `atelier.lieu.mettre_a_la_corbeille`). `GET /api/etat` donne aussi `corbeille` (le chemin de la corbeille).
 - `POST /api/arret {mode?, raison?}` → `{arrete, mode, verrou, duree_s, parties: {guide, teleop, pilotage,
   verrou: {ok, detail}}, message}`, toujours 200 et en moins de 1 s (`atelier/serveur/routes/arret.py`) ;
   `POST /api/arret/debloquer` ; `GET /api/arret` (aussi dans `/ws/etat`, champ `arret`).
@@ -258,6 +272,7 @@ cd ~/robot-g1
 .venv-projet/bin/python -m pytest -q atelier/tests/test_coque.py            # registre, icônes, contrastes, feuilles, pas de boîte native
 .venv-projet/bin/python -m pytest -q atelier/tests/test_coque_navigateur.py # Firefox sans fenêtre : accueil, mise en page, ARRÊT, thème
 .venv-projet/bin/python -m pytest -q atelier/tests/test_arret.py atelier/tests/test_liaison.py
+.venv-projet/bin/python -m pytest -q atelier/tests/test_lieu_corbeille.py atelier/tests/test_serveur_suppression.py atelier/tests/test_suppression_navigateur.py # supprimer un lieu : corbeille, refus, clic droit dans Firefox
 E2E_DOMAINE=101 tests_e2e/tout.sh 9 31 36                                   # parcours, coque à trois tailles, ARRÊT global
 DISPLAY=:1 .venv-projet/bin/python -m pytest -q atelier/tests/test_carte3d_web.py atelier/tests/test_carte3d_geometrie.py atelier/tests/test_carte3d_navigateur.py
 .venv-projet/bin/python -m pytest -q atelier/tests/test_camera_geometrie.py atelier/tests/test_camera_serveur.py atelier/tests/test_camera_navigateur.py

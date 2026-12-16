@@ -20,6 +20,7 @@ export ATELIER_VOIX_SONS="$TRAVAIL/sons"
 
 copier_demo essai
 sans_pieton_nord essai
+sans_pieton_sud essai      # aucun passant : il serait pris pour le visiteur à accompagner (voir commun.sh)
 "$PY" "$OUTILS_DEMO" preparer --lieu essai --sortie robot || echoue "demo.yaml de la copie"
 generer essai
 serveur

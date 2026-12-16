@@ -158,6 +158,21 @@ L.enregistrer_monde(sys.argv[1], "rdc", monde)
 FIN
 }
 
+# sans_pieton_sud ID : retire pieton_sud du monde de la copie (critère 42). Il fait le tour du couloir sud en
+# 54 s et passe à 2,7 m de l'accueil : s'il y passe au moment où une visite part, le guide le prend pour le
+# visiteur à accompagner (« visiteur choisi (personne n° 7, à 2.5 m) »), puis l'attend : le robot « ne roule pas
+# vers cdi ». Le critère 42 ne l'évitait que par le hasard de son minutage (vu le 15/12/2026, quand la rotation
+# vers la flèche à l'arrivée a décalé chaque cas de quelques secondes). L'accompagnement a ses critères (26, 41).
+sans_pieton_sud() {
+  "$PY" - "$ATELIER_LIEUX/${1:-essai}" <<'FIN' || echoue "impossible de retirer pieton_sud de la copie"
+import sys
+from atelier import lieu as L
+monde = L.charger_monde(sys.argv[1], "rdc")
+monde.pietons = [p for p in monde.pietons if p.id != "pieton_sud"]
+L.enregistrer_monde(sys.argv[1], "rdc", monde)
+FIN
+}
+
 # generer ID : g1-monde generer sur l'étage rdc
 generer() {
   exiger_commande g1-monde

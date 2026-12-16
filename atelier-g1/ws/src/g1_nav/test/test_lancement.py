@@ -45,7 +45,7 @@ def dossier(tmp_path):
 
 
 def actions(module, lieu, etage='rdc', simu='true', moteur='nav2', localisation='', pont='auto',
-            nuage='', vitesse_max='', personnes=None, course=None):
+            nuage='', vitesse_max='', personnes=None, course=None, marche=None):
     contexte = LaunchContext()
     contexte.launch_configurations.update(
         {'lieu': str(lieu), 'etage': etage, 'simu': simu, 'moteur': moteur,
@@ -54,6 +54,8 @@ def actions(module, lieu, etage='rdc', simu='true', moteur='nav2', localisation=
         contexte.launch_configurations['personnes'] = personnes
     if course is not None:          # vague 7 ; absent : comme avant (défaut G1_COURSE ou auto)
         contexte.launch_configurations['course'] = course
+    if marche is not None:          # 16/12/2026 ; absent : défaut G1_MARCHE ou droite
+        contexte.launch_configurations['marche'] = marche
     return module._lancer(contexte)
 
 
@@ -89,7 +91,7 @@ def test_arguments_du_contrat(lancement):
     # sections 4.5 et 10.7 ; nuage et vitesse_max : ajouts (source du nuage du relais, premiers
     # essais à vitesse réduite)
     assert set(arguments) == {'lieu', 'etage', 'simu', 'moteur', 'localisation', 'pont', 'nuage',
-                              'vitesse_max', 'personnes', 'course'}
+                              'vitesse_max', 'personnes', 'course', 'marche'}
     # vague 4 (section 11.4 du plan) : détecteur de personnes au LiDAR, lancé par défaut
     assert texte(arguments['personnes'].default_value) == 'true'
     assert texte(arguments['vitesse_max'].default_value) == ''
@@ -233,6 +235,51 @@ def test_robot_unitree(lancement, dossier):
     assert any('pas de carte_unitree' in m for m in messages)
 
 
+def test_robot_le_nuage_est_le_lidar_brut(lancement, dossier):
+    """
+    Sur le vrai robot, le relais lit le LiDAR brut, monté à l'envers, avec ses filtres.
+
+    Séance 3 (14/12/2026) : /unitree/slam_relocation/points n'a que 300 points par mesure et le
+    robot ne voyait pas une personne devant lui.
+    """
+    for localisation in ('unitree', 'amcl'):
+        relais = parametres(noeuds(actions(lancement, dossier, simu='false',
+                                           localisation=localisation))['odom_vers_tf'])
+        assert texte(relais['nuage']) == '/utlidar/cloud_livox_mid360'
+        assert texte(relais['points_repere']) == 'capteur'
+        pose = [float(v) for v in relais['pose_capteur']]
+        assert pose[:3] == [0.0, 0.0, 0.0] and pose[5] == 0.0
+        assert pose[3] == pytest.approx(3.14159, abs=1e-4)          # à l'envers : roulis 180°
+        assert 0.03 < pose[4] < 0.06                                 # incliné de 2,7°
+        assert float(relais['rayon_corps']) == 0.25                  # la tête du robot
+        assert 0.2 <= float(relais['rayon_corps']) < 0.4             # sous le cercle d'arrêt
+        assert float(relais['portee_nuage']) >= 5.0                  # obstacle_max_range de Nav2
+        assert 0.0 < float(relais['pas_nuage']) <= 0.05              # cases de 5 cm des cartes
+        assert float(relais['pente_sol']) > 0.0
+
+
+def test_robot_nuage_donne_a_la_main(lancement, dossier):
+    """nuage:= garde la main : un autre sujet est lu tel quel (repère deviné), sans filtre."""
+    relais = parametres(noeuds(actions(lancement, dossier, simu='false',
+                                       nuage='/unitree/slam_relocation/points'))['odom_vers_tf'])
+    assert texte(relais['nuage']) == '/unitree/slam_relocation/points'
+    for cle in ('points_repere', 'pose_capteur', 'rayon_corps', 'portee_nuage', 'pente_sol'):
+        assert cle not in relais
+    # le LiDAR brut donné à la main : mêmes réglages que par défaut
+    relais = parametres(noeuds(actions(lancement, dossier, simu='false',
+                                       nuage='/utlidar/cloud_livox_mid360'))['odom_vers_tf'])
+    assert texte(relais['points_repere']) == 'capteur' and 'pose_capteur' in relais
+
+
+def test_repetition_le_nuage_ne_change_pas(lancement, dossier):
+    """En répétition, le faux service donne un nuage complet dans le repère de la carte."""
+    relais = parametres(noeuds(actions(lancement, dossier, simu='true',
+                                       localisation='unitree'))['odom_vers_tf'])
+    assert texte(relais['nuage']) == '/unitree/slam_relocation/points'
+    for cle in ('points_repere', 'pose_capteur', 'rayon_corps'):
+        assert cle not in relais
+
+
 def test_amcl_en_repetition(lancement, dossier):
     n = noeuds(actions(lancement, dossier, simu='true', localisation='amcl'))
     assert {'odom_vers_tf', 'nuage_vers_scan', 'amcl', 'lifecycle_manager_localisation',
@@ -310,12 +357,20 @@ def test_vitesse_sous_0_2_refusee_avec_le_message_du_contrat(lancement):
 
 def test_vitesse_reduite_aussi_pour_nav2(lancement, dossier):
     """Vague 5 (section 12.6) : vitesse_max:=0.25 baisse aussi le contrôleur et le lisseur."""
-    liste = actions(lancement, dossier, localisation='unitree', vitesse_max='0.25')
+    liste = actions(lancement, dossier, localisation='unitree', vitesse_max='0.25',
+                    marche='droite')
     n = noeuds(liste)
     controleur = parametres(n['controller_server'])
     assert {k: controleur[k] for k in ('FollowPath.vx_max', 'FollowPath.vy_max',
                                        'FollowPath.wz_max')} == {
-        'FollowPath.vx_max': 0.25, 'FollowPath.vy_max': 0.125, 'FollowPath.wz_max': 0.375}
+        'FollowPath.vx_max': 0.25, 'FollowPath.vy_max': 0.0, 'FollowPath.wz_max': 0.375}
+    # 16/12/2026 : le pivot sur place de la marche droite baisse comme wz_max
+    assert controleur['FollowPath.rotate_to_heading_angular_vel'] == 0.375
+    # marche par défaut (diagonale) : le pas de côté vaut la moitié de la vitesse d'avance
+    defaut = parametres(noeuds(actions(lancement, dossier, localisation='unitree',
+                                       vitesse_max='0.25'))['controller_server'])
+    assert defaut['FollowPath.vx_max'] == 0.25 and defaut['FollowPath.vy_max'] == 0.125
+    # 16/12/2026 : marche droite, vy_max 0 dans le fichier ; le lisseur garde son plafond
     lisseur = parametres(n['velocity_smoother'])
     assert list(lisseur['max_velocity']) == [0.25, 0.125, 0.375]       # launch_ros : un tuple
     assert list(lisseur['min_velocity']) == [0.0, -0.125, -0.375]
@@ -406,6 +461,45 @@ def detecteur(liste):
             p = dict(cmd[i + 1].split(':=', 1) for i, c in enumerate(cmd) if c == '-p')
             return a, p
     return None, None
+
+
+def noeud_de_g1_nav(liste, nom, module):
+    """Renvoie (action, paramètres) d'un nœud de g1_nav, installé (Node) ou non (python3 -m)."""
+    from launch.actions import ExecuteProcess
+    for a in liste:
+        if isinstance(a, Node):
+            if a._Node__node_name == nom:
+                return a, {k: v if isinstance(v, (bool, int, float)) else texte(v)
+                           for k, v in parametres(a).items()}
+        elif isinstance(a, ExecuteProcess) and a.name and texte(a.name) == nom:
+            cmd = [texte(c) for c in a.cmd]
+            assert module in cmd and f'__node:={nom}' in cmd
+            return a, dict(cmd[i + 1].split(':=', 1) for i, c in enumerate(cmd) if c == '-p')
+    return None, None
+
+
+def test_carte_vivante_avec_nav2(lancement, dossier):
+    """Correction du 15/12/2026 : la carte du lieu corrigée par le LiDAR, pour Nav2 seulement."""
+    for simu in ('true', 'false'):
+        liste = actions(lancement, dossier, simu=simu, moteur='nav2')
+        action, p = noeud_de_g1_nav(liste, 'carte_vivante', 'g1_nav.carte_vivante')
+        assert action is not None, f'carte_vivante manque (simu:={simu})'
+        assert str(p['lieu']) == str(dossier) and p['etage'] == 'rdc'
+        assert str(p['use_sim_time']).lower() == simu
+        # lancée avant Nav2 : la carte de coût globale attend /carte_vivante pour démarrer
+        ordre = [a for a in liste if a is action or (isinstance(a, Node)
+                                                     and a._Node__node_name == 'planner_server')]
+        assert ordre[0] is action
+        # relancée si elle s'arrête (relecture du 15/12) : sans elle, le calcul du chemin
+        # garderait la dernière carte corrigée, ou attendrait la carte pour toujours
+        assert action._ExecuteLocal__respawn is True
+        assert 0.0 < action._ExecuteLocal__respawn_delay <= 5.0
+        # elle seule : le détecteur de personnes, lancé de la même façon, ne l'est pas
+        autre, _ = noeud_de_g1_nav(liste, 'detecteur_personnes', 'g1_nav.personnes')
+        assert autre is not None and autre._ExecuteLocal__respawn is False
+    for moteur in ('unitree', 'factice'):
+        liste = actions(lancement, dossier, simu='true', moteur=moteur)
+        assert noeud_de_g1_nav(liste, 'carte_vivante', 'g1_nav.carte_vivante') == (None, None)
 
 
 def test_detecteur_de_personnes(lancement, dossier):
@@ -500,3 +594,138 @@ def test_course_copies_du_contrat(lancement):
     from atelier.lieu import pilotage
     assert lancement.MODES_MARCHE_NORMALE == pilotage.MODES_MARCHE
     assert (lancement.MODE_COURSE,) == pilotage.MODES_COURSE
+
+
+# --- Marche droite ou diagonale (correction du 16/12/2026) -----------------------------------
+
+DIAGONALE = {'FollowPath.plugin': 'nav2_mppi_controller::MPPIController',
+             'progress_checker.plugin': 'nav2_controller::SimpleProgressChecker',
+             'FollowPath.TwirlingCritic.cost_weight': 10.0,
+             'FollowPath.PathAngleCritic.cost_weight': 2.0,
+             'FollowPath.PathAngleCritic.max_angle_to_furthest': 1.0,
+             'FollowPath.PathAlignCritic.offset_from_furthest': 20,
+             'FollowPath.GoalAngleCritic.threshold_to_consider': 0.5}
+
+
+def test_marche_diagonale_par_defaut(lancement, dossier, monkeypatch):
+    """
+    Sans marche:= ni G1_MARCHE : la marche d'avant le 16/12 (MARCHE_PAR_DEFAUT).
+
+    La marche droite réussit tous les critères lancés le 16/12 sauf le 24 (pire cas des
+    passants : le robot avançait encore au contact) : elle se demande, elle ne s'impose pas.
+    """
+    monkeypatch.delenv('G1_MARCHE', raising=False)
+    assert lancement.MARCHE_PAR_DEFAUT == 'diagonale'
+    for options in ({}, {'marche': 'diagonale'}, {'marche': ''}):
+        liste = actions(lancement, dossier, **options)
+        controleur = parametres(noeuds(liste)['controller_server'])
+        assert controleur['FollowPath.vy_max'] == pytest.approx(0.25), options
+        assert texte(controleur['FollowPath.plugin']) == 'nav2_mppi_controller::MPPIController'
+        assert texte(controleur['progress_checker.plugin']) == (
+            'nav2_controller::SimpleProgressChecker')
+        # le guide du 15/12 : un pivot sur place n'y compte pas comme un progrès
+        assert parametres(noeuds(liste)['guide'])['pivot_progres'] is False
+        assert any(isinstance(a, LogInfo) and 'marche diagonale' in texte(a.msg) for a in liste)
+
+
+def test_marche_droite_sur_demande(lancement, dossier, monkeypatch):
+    """marche:=droite : les fichiers de réglages font foi, rien n'est ajouté au contrôleur."""
+    monkeypatch.delenv('G1_MARCHE', raising=False)
+    for options in ({'marche': 'droite'}, {'marche': ' Droite '}):
+        liste = actions(lancement, dossier, **options)
+        controleur = parametres(noeuds(liste)['controller_server'])
+        assert not [k for k in controleur if k.startswith('FollowPath.')], options
+        # le vérificateur de progrès du fichier, où la rotation compte
+        assert 'progress_checker.plugin' not in controleur
+        assert parametres(noeuds(liste)['guide'])['pivot_progres'] is True
+        assert any(isinstance(a, LogInfo) and 'marche droite' in texte(a.msg) for a in liste)
+
+
+def test_marche_diagonale_rend_le_controleur_d_avant(lancement, dossier, monkeypatch):
+    """marche:=diagonale : pas de côté, frein à la rotation et critères d'avant le 16/12."""
+    monkeypatch.delenv('G1_MARCHE', raising=False)
+    liste = actions(lancement, dossier, marche='diagonale')                 # simulation : vx 0,5
+    controleur = parametres(noeuds(liste)['controller_server'])
+    # MPPI seul, sans le pivot sur place (launch_ros range les chaînes en substitutions)
+    for cle in ('FollowPath.plugin', 'progress_checker.plugin'):
+        controleur[cle] = texte(controleur[cle])
+    assert {k: v for k, v in controleur.items()
+            if k.startswith(('FollowPath.', 'progress_checker.'))} == dict(
+        DIAGONALE, **{'FollowPath.vy_max': 0.25})
+    assert isinstance(controleur['FollowPath.PathAlignCritic.offset_from_furthest'], int)
+    assert any(isinstance(a, LogInfo) and 'marche diagonale' in texte(a.msg) for a in liste)
+    # vrai robot (vx 0,4) : vy 0,2 ; avec vitesse_max:=0.2 : vy 0,1, la moitié de vx comme avant
+    controleur = parametres(noeuds(actions(lancement, dossier, localisation='unitree',
+                                           marche='diagonale'))['controller_server'])
+    assert controleur['FollowPath.vy_max'] == pytest.approx(0.2)
+    assert 'FollowPath.vx_max' not in controleur
+    controleur = parametres(noeuds(actions(lancement, dossier, localisation='unitree',
+                                           marche='diagonale',
+                                           vitesse_max='0.2'))['controller_server'])
+    assert {k: controleur[k] for k in ('FollowPath.vx_max', 'FollowPath.vy_max',
+                                       'FollowPath.wz_max')} == {
+        'FollowPath.vx_max': 0.2, 'FollowPath.vy_max': 0.1, 'FollowPath.wz_max': 0.3}
+    for cle in ('FollowPath.plugin', 'progress_checker.plugin'):
+        controleur[cle] = texte(controleur[cle])
+    assert {k: controleur[k] for k in DIAGONALE} == DIAGONALE
+
+
+def test_marche_diagonale_remet_les_valeurs_d_avant_le_16_12(lancement):
+    """Les réglages remplacés existent dans les fichiers, aux valeurs de la marche droite."""
+    for nom, vy in (('nav2_g1_reel.yaml', 0.2), ('nav2_g1_simu.yaml', 0.25)):
+        chemin = PAQUET / 'config' / nom
+        controleur = yaml.safe_load(chemin.read_text(encoding='utf-8'))[
+            'controller_server']['ros__parameters']
+        suivi = controleur['FollowPath']
+        assert suivi['vy_max'] == 0.0 and suivi['TwirlingCritic']['cost_weight'] == 0.0
+        for cle in DIAGONALE:
+            valeur = controleur
+            for nom_cle in cle.split('.'):      # FollowPath.plugin, progress_checker.plugin...
+                assert nom_cle in valeur, cle
+                valeur = valeur[nom_cle]
+            assert valeur != DIAGONALE[cle], cle
+        en_plus = lancement.reglages_marche('diagonale', str(chemin))['controller_server']
+        assert en_plus == dict(DIAGONALE, **{'FollowPath.vy_max': vy})
+        assert lancement.reglages_marche('droite', str(chemin)) == {}
+
+
+def test_marche_par_la_variable_g1_marche(lancement, dossier, monkeypatch):
+    """G1_MARCHE=droite (g1-jetson --marche, ou avant g1-atelier) : défaut de marche:=."""
+    monkeypatch.setenv('G1_MARCHE', 'droite')
+    liste = actions(lancement, dossier)
+    assert 'FollowPath.vy_max' not in parametres(noeuds(liste)['controller_server'])
+    assert any(isinstance(a, LogInfo) and 'marche droite' in texte(a.msg) for a in liste)
+    # l'argument l'emporte sur la variable
+    controleur = parametres(
+        noeuds(actions(lancement, dossier, marche='diagonale'))['controller_server'])
+    assert controleur['FollowPath.vy_max'] == pytest.approx(0.25)
+    monkeypatch.setenv('G1_MARCHE', 'diagonale')
+    assert parametres(noeuds(actions(lancement, dossier))['controller_server'])[
+        'FollowPath.vy_max'] == pytest.approx(0.25)
+    # variable vide : la marche par défaut
+    monkeypatch.setenv('G1_MARCHE', '')
+    assert parametres(noeuds(actions(lancement, dossier))['controller_server'])[
+        'FollowPath.vy_max'] == pytest.approx(0.25)
+
+
+@pytest.mark.parametrize('valeur', ['crabe', 'tout droit', '1'])
+def test_marche_inconnue_refusee(lancement, dossier, valeur):
+    with pytest.raises(lancement.ErreurNavigation, match='droite .*diagonale'):
+        actions(lancement, dossier, marche=valeur)
+
+
+def test_marche_sans_nav2_rien_ne_change(lancement, dossier):
+    """moteur:=unitree : pas de contrôleur de Nav2, marche:= ne sert à rien et ne gêne rien."""
+    n = noeuds(actions(lancement, dossier, simu='false', moteur='unitree', marche='diagonale'))
+    assert 'controller_server' not in n and 'guide' in n
+
+
+def test_fusionner_parametres(lancement):
+    assert lancement.fusionner_parametres({}, None) == {}
+    a = {'controller_server': {'FollowPath.vx_max': 0.2, 'FollowPath.vy_max': 0.0},
+         'velocity_smoother': {'max_velocity': [0.2, 0.1, 0.3]}}
+    b = {'controller_server': {'FollowPath.vy_max': 0.1}}
+    assert lancement.fusionner_parametres(a, b) == {
+        'controller_server': {'FollowPath.vx_max': 0.2, 'FollowPath.vy_max': 0.1},
+        'velocity_smoother': {'max_velocity': [0.2, 0.1, 0.3]}}
+    assert a['controller_server']['FollowPath.vy_max'] == 0.0      # entrées inchangées

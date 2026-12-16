@@ -22,6 +22,7 @@ $ATELIER_LIEUX/demo, voir atelier.chemin_lieu) ou un objet Lieu déjà chargé.
     chemin_lent(lieu, etage)      cartes/<etage>_lent.yaml
     chemin_pcd(lieu, etage)       cartes/<etage>.pcd
     lister_lieux(dossier=None) -> [Path]   les lieux de $ATELIER_LIEUX (ceux qui ont un lieu.yaml)
+    dossier_corbeille(dossier=None) -> Path   la corbeille des lieux supprimés : $ATELIER_LIEUX/.corbeille
 
 Modèles (dataclasses, modeles.py)
 ---------------------------------
@@ -75,6 +76,8 @@ sont atomiques (fichier temporaire puis renommage) ; rien n'est écrit si la val
     creer_lieu(lieu, nom, etage="rdc", nom_etage="Rez-de-chaussée", largeur=20.0, profondeur=15.0)
         -> Lieu   lieu neuf : accueil en (1, 1), salle et nœud accueil, monde entouré de 4 murs
     copier_lieu(source, destination) -> Path      ex. copie de lieux/demo pour un test
+    mettre_a_la_corbeille(lieu, quand=None) -> Path   supprime un lieu sans rien effacer : son dossier est
+        déplacé dans .corbeille/<id>_<AAAA-MM-JJ_HHhMMSS> du dossier des lieux ; renvoie ce chemin
     charger_fiche(lieu) / enregistrer_fiche(lieu, dossier=None)          lieu.yaml seul
     charger_salles(lieu) -> [Salle]     / enregistrer_salles(lieu, salles)
     charger_itineraires(lieu) -> Itineraires / enregistrer_itineraires(lieu, itineraires)
@@ -232,10 +235,11 @@ from .fichiers import (ErreurLieu, charger_carte, charger_fiche, charger_fichier
                        charger_itineraires, charger_lieu, charger_monde, charger_salles, charger_zones,
                        chemin_carte, chemin_interdit, chemin_lent, chemin_maillage, chemin_monde, chemin_pcd,
                        chemin_sdf,
-                       copier_lieu, creer_lieu, dossier_lieu, ecrire_atomique, ecrire_pgm, ecrire_yaml,
+                       copier_lieu, creer_lieu, dossier_corbeille, dossier_lieu, ecrire_atomique, ecrire_pgm,
+                       ecrire_yaml,
                        enregistrer_carte, enregistrer_fiche, enregistrer_fichier, enregistrer_info_carte,
                        enregistrer_itineraires, enregistrer_lieu, enregistrer_monde, enregistrer_salles,
-                       enregistrer_zones, lire_pgm, lister_lieux, taille_pgm)
+                       enregistrer_zones, lire_pgm, lister_lieux, mettre_a_la_corbeille, taille_pgm)
 from .geometrie import PASSAGE_MAX, PASSAGE_MIN, est_passage, murs_alignes, trou_entre
 from .modeles import (CATEGORIES_HORS_CARTE, CATEGORIES_OBJETS, MODELES_MOBILIER, SOURCES_ELEMENT, CarteExtrudee,
                       Couloir, Emprise, Etage, InfoCarte, Itineraires, Lieu, Monde, Mur, Noeud, Objet, Pieton, Pose,
@@ -287,6 +291,7 @@ __all__ = ["bornes_carte", "cap_vers_quaternion", "centres_pixels", "dans_image"
            "enregistrer_fiche", "enregistrer_fichier", "enregistrer_info_carte",
            "enregistrer_itineraires", "enregistrer_lieu", "enregistrer_monde", "enregistrer_salles",
            "enregistrer_zones", "lire_pgm", "lister_lieux", "taille_pgm", "MODELES_MOBILIER",
+           "dossier_corbeille", "mettre_a_la_corbeille",
            "Couloir", "Emprise", "Etage", "InfoCarte", "Itineraires", "Lieu", "Monde", "Mur", "Noeud",
            "Objet", "Pieton", "Pose", "PoseEtage", "Salle", "Zone", "Zones", "DOSSIER_SCHEMAS",
            "TYPES_FICHIERS", "valider_donnees", "COULOIR_MAX", "RAYON_ROBOT", "Rapport",

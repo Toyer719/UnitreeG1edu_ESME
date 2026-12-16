@@ -6,6 +6,7 @@ Nuages de points et repères 3D du relais odom_vers_tf (section 10.5 du plan), a
   matrice(x, y, z, roulis, tangage, lacet)   transformation homogène 4 × 4
   matrice_sol(pose, z)                   pose au sol (x, y, cap) → 4 × 4, à la hauteur z
   appliquer(m, points)                   points (N, 3) passés par la transformation m
+  filtrer_capteur(points, hauteur, ...)  nuage brut du LiDAR → nuage donné à la navigation
 
 Les champs autres que x, y et z (intensité, anneau...) sont lus sans être décodés : ils peuvent
 être de n'importe quel type, ce que read_points_numpy de Humble refuse (nuage de Gazebo).
@@ -105,3 +106,46 @@ def appliquer(m, points):
     """Points (N, 3) passés par la transformation m (4 × 4)."""
     points = np.asarray(points, dtype=float).reshape(-1, 3)
     return points @ m[:3, :3].T + m[:3, 3]
+
+
+def filtrer_capteur(points, hauteur_capteur, rayon_corps=0.0, portee=0.0, pas=0.0,
+                    pente_sol=0.0, seuil_sol=0.15):
+    """
+    Nuage brut du LiDAR → nuage pour la navigation (cartes de coût, Collision Monitor).
+
+    Le nuage est déjà tourné dans le repère lidar : z vers le haut, origine au capteur, à
+    hauteur_capteur du sol.
+
+      rayon_corps  les points à moins de cette distance de l'axe vertical du capteur sont
+                   retirés : c'est la tête du robot lui-même (mesuré le 14/12/2026 : tous à
+                   moins de 0,20 m) ;
+      portee       les points plus loin, à l'horizontale, sont retirés ;
+      pente_sol    un point plus bas que seuil_sol + pente_sol × distance est ramené au niveau
+                   du sol : il ne marque plus d'obstacle (le sol paraît « en hauteur » quand la
+                   tête penche pendant la marche : 5 cm par mètre pour 3°), mais il sert encore
+                   à effacer ce qui a disparu ;
+      pas          un seul point par cube de ce côté (allège les cartes de coût).
+
+    Une valeur nulle désactive le filtre correspondant. Les points à plus de 0,5 m sous le sol ou
+    à plus de 2,5 m au-dessus (reflets, plafond) sont toujours retirés.
+    """
+    points = np.asarray(points, dtype=float).reshape(-1, 3)
+    if not len(points):
+        return points
+    distance = np.hypot(points[:, 0], points[:, 1])
+    hauteur = points[:, 2] + hauteur_capteur
+    garde = (hauteur > -0.5) & (hauteur < 2.5)
+    if rayon_corps > 0:
+        garde &= distance >= rayon_corps
+    if portee > 0:
+        garde &= distance <= portee
+    points, distance, hauteur = points[garde], distance[garde], hauteur[garde]
+    if pente_sol > 0 and len(points):
+        au_sol = hauteur < seuil_sol + pente_sol * distance
+        points = points.copy()
+        points[au_sol, 2] = -hauteur_capteur
+    if pas > 0 and len(points):
+        cubes = np.floor(points / pas).astype(np.int64)
+        _, premiers = np.unique(cubes, axis=0, return_index=True)
+        points = points[np.sort(premiers)]
+    return points

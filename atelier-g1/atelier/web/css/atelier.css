@@ -276,6 +276,8 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 4px; 
 }
 .ligne-lieu:hover { background: var(--survol); }
 .ligne-lieu[aria-selected="true"] { border-color: var(--accent-actif); background: var(--accent-doux); }
+/* le lieu visé par le menu contextuel ouvert */
+.ligne-lieu.menu-contextuel-cible:not([aria-selected="true"]) { border-color: var(--bord-fort); background: var(--survol); }
 .ligne-lieu .icone { color: var(--texte-doux); }
 .ligne-lieu-textes { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .ligne-lieu-nom { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -319,7 +321,8 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 4px; 
   position: sticky; bottom: 0; z-index: 2; margin: 0 -24px -32px; padding: 12px 24px 14px;
   background: var(--fond); border-top: 1px solid var(--bord);
 }
-.accueil-message { flex: 1; margin: 0; text-align: right; color: var(--texte-doux); font-size: 0.93rem; }
+/* min-width et overflow-wrap : un long chemin de dossier (lieu supprimé) passe à la ligne au lieu de pousser « Ouvrir » */
+.accueil-message { flex: 1; min-width: 0; margin: 0; text-align: right; color: var(--texte-doux); font-size: 0.93rem; overflow-wrap: anywhere; }
 .accueil-message[data-genre="erreur"] { color: var(--danger-texte); font-weight: 600; }
 .accueil-message[data-genre="succes"] { color: var(--succes); }
 /* « Ouvrir » : l'action principale de l'accueil, un bouton plein plus grand que les autres */
@@ -488,6 +491,16 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 4px; 
 .menu-ruban-choix .icone { color: var(--texte-doux); }
 .menu-ruban-choix .commande-libelle { font-size: 0.95rem; max-width: none; text-align: left; }
 .menu-ruban-vide { padding: 8px 10px; color: var(--texte-doux); font-size: 0.92rem; }
+/* menu contextuel (clic droit, touche Menu, Maj+F10 : js/coque/menu_contextuel.js) : l'habillage des menus du ruban.
+   Un seul choix en évidence, celui qui a le focus (la souris le lui donne en passant). */
+.menu-contextuel { min-width: 180px; }
+.menu-contextuel:focus { outline: none; }
+.menu-contextuel .menu-ruban-choix:hover:not(:disabled):not(:focus) { background: transparent; }
+.menu-contextuel .menu-ruban-choix:focus { background: var(--accent-doux); outline: none; }
+.menu-contextuel-libelle { flex: 1; font-size: 0.95rem; }
+.menu-contextuel-separateur { height: 1px; margin: 3px 0; background: var(--bord); }
+/* un choix qui supprime : écrit en rouge (le rouge des textes, lisible sur les fonds) */
+.menu-contextuel .menu-contextuel-danger, .menu-contextuel .menu-contextuel-danger .icone { color: var(--danger-texte); }
 
 /* ------------------------------------------------ centre : arbre, vue, panneau */
 .centre {
@@ -706,7 +719,7 @@ li[aria-expanded="true"] > .arbre-ligne > .arbre-fleche::before { transform: rot
 }
 .confirmation-titre { margin: 0 -16px 12px; padding: 8px 16px; font-size: 1rem; background: var(--surface-2); border-bottom: 1px solid var(--bord); }
 .confirmation-danger .confirmation-titre { color: var(--danger-texte); }
-.confirmation-texte p { margin: 0 0 8px; white-space: pre-line; }
+.confirmation-texte p { margin: 0 0 8px; white-space: pre-line; overflow-wrap: break-word; }
 .confirmation-texte ul { margin: 0 0 10px; padding-left: 20px; }
 .confirmation-texte li { margin: 3px 0; }
 .confirmation-champ { width: 100%; margin: 6px 0 4px; }

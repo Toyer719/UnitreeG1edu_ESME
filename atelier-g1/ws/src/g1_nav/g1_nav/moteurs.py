@@ -23,6 +23,17 @@ import time
 SEUIL_PROGRES_M = 0.10
 FENETRE_PROGRES_S = 1.0
 
+# Correction du 16/12/2026 : pivoter vers son chemin, c'est aussi avancer. Le robot ne marche plus
+# de côté : au départ, après un détour ou dans un angle, il tourne d'abord sur place. Le vrai G1
+# tourne à 12° par seconde (mesuré le 14/12) : un demi-tour dure 15 s, pendant lesquelles la
+# distance restante ne baisse pas. Le robot « pivote » si son cap a tourné d'au moins
+# PIVOT_MIN_RAD, presque toujours dans le même sens, pendant les FENETRE_PIVOT_S dernières
+# secondes. Un robot qui balance de gauche à droite ne pivote pas.
+PIVOT_MIN_RAD = 0.08
+FENETRE_PIVOT_S = 1.0
+# Part de la rotation faite dans le même sens pour que ce soit un pivot (1 : toute)
+PART_MEME_SENS = 0.8
+
 # Les cinq clés de etat(), toujours présentes
 CLES_ETAT = ('en_cours', 'arrive', 'echec', 'reste_m', 'progresse')
 
@@ -129,6 +140,55 @@ class SuiviProgres:
             if instant <= limite:
                 reference = reste
         return reference - self._mesures[-1][1] >= self.seuil_m
+
+
+class SuiviPivot:
+    """
+    Dit si le robot pivote sur place (son cap tourne dans le même sens), sans ROS.
+
+    noter(instant, cap) à chaque pas du guide (cap en radians, None si la position est
+    inconnue) ; pivote(instant) : voir PIVOT_MIN_RAD ; total() : rotation nette depuis le
+    dernier effacer(), en radians (valeur absolue). Le guide appelle effacer() à chaque départ
+    et chaque fois que le robot a avancé.
+    """
+
+    def __init__(self, seuil_rad=PIVOT_MIN_RAD, fenetre_s=FENETRE_PIVOT_S):
+        self.seuil_rad = seuil_rad
+        self.fenetre_s = fenetre_s
+        self._mesures = []      # (instant, cap déroulé), de la plus ancienne à la plus récente
+        self._dernier = None    # dernier cap reçu
+        self._deroule = 0.0     # cap cumulé, sans le saut de +π à -π
+        self._origine = 0.0     # cap déroulé au dernier effacer()
+
+    def effacer(self):
+        """La rotation nette repart de zéro (nouveau départ, ou le robot a avancé)."""
+        self._origine = self._deroule
+
+    def noter(self, instant, cap):
+        """Enregistre le cap mesuré à cet instant. None : position inconnue, tout est oublié."""
+        if cap is None:
+            self._mesures, self._dernier = [], None
+            return
+        if self._dernier is not None:
+            self._deroule += math.remainder(float(cap) - self._dernier, 2.0 * math.pi)
+        self._dernier = float(cap)
+        self._mesures.append((instant, self._deroule))
+        # Une mesure plus vieille que deux fenêtres ne dit plus rien du mouvement en cours
+        while self._mesures and self._mesures[0][0] < instant - 2.0 * self.fenetre_s:
+            self._mesures.pop(0)
+
+    def pivote(self, instant):
+        """Vrai si le cap a tourné d'au moins seuil_rad, dans le même sens, sur la fenêtre."""
+        recentes = [(t, c) for t, c in self._mesures if t >= instant - self.fenetre_s - 1e-9]
+        if len(recentes) < 3 or recentes[-1][0] - recentes[0][0] < 0.5 * self.fenetre_s:
+            return False
+        net = abs(recentes[-1][1] - recentes[0][1])
+        parcouru = sum(abs(b[1] - a[1]) for a, b in zip(recentes, recentes[1:]))
+        return net >= self.seuil_rad and net >= PART_MEME_SENS * parcouru
+
+    def total(self):
+        """Rotation nette depuis le dernier effacer(), en radians (valeur absolue)."""
+        return abs(self._deroule - self._origine)
 
 
 class MoteurFactice(Moteur):

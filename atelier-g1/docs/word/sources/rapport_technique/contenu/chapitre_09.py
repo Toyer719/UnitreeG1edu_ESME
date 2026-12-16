@@ -81,8 +81,8 @@ BLOCS = [
     ("p", "Deux relectures du code ont ensuite cherché les cas voisins (pont tué puis relancé, joystick resté "
           "tenu, chorégraphie en cours, retour automatique prévu) : onze défauts ont été corrigés, chacun avec "
           "un test qui échoue sans la correction. Après correction, le robot simulé parcourt 0,0 cm dans les "
-          "15 s qui suivent chaque déblocage. Le 10/11, sur le vrai robot, la coupure a été vérifiée : pont "
-          "arrêté, le robot s'arrête seul."),
+          "15 s qui suivent chaque déblocage. Sur le vrai robot, on a mesuré le 10/11 qu'il s'arrête 1,5 à 2 s "
+          "après le dernier ordre ; l'essai du pont tué en pleine marche reste à faire."),
     ("encadre", "Les règles d'une séance avec le robot",
      ["- Deux personnes : l'une tient la télécommande, l'autre est au PC.",
       "- « Vérifier le robot » au début : câble, services du robot, mode, batterie, caméras.",

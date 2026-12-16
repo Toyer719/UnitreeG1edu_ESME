@@ -1,0 +1,26 @@
+// La carte vivante (15/12/2026) : la carte du lieu donnée au calcul du chemin, sans ses obstacles
+// là où le robot se tient et autour des points placés. La règle « le sol vu » (LiDAR) existe,
+// mais elle est désactivée par défaut : trait en pointillés.
+digraph carte_vivante {
+  graph [fontname="DejaVu Sans", fontsize=10, rankdir=LR, nodesep=0.25, ranksep=0.38];
+  node  [fontname="DejaVu Sans", fontsize=9.5, shape=box, style="rounded,filled", fillcolor="#E3ECF7", color="#2F5597", margin="0.09,0.06"];
+  edge  [fontname="DejaVu Sans", fontsize=8.5, color="#4A4A4A", arrowsize=0.7];
+  serveur [label="map_server\nla carte du lieu\n(le scan)"];
+  position [label="la position du robot\n(repérage, relais)", fillcolor="#FDEBD9", color="#C55A11"];
+  points [label="/points\nle LiDAR en direct\n(relais)", fillcolor="#FDEBD9", color="#C55A11"];
+  subgraph cluster_chemin {
+    label="Le calcul du chemin : la carte, sans ses obstacles là où le robot se tient"; color="#548235"; style="rounded"; fontcolor="#385723";
+    vivante [label="carte_vivante\n(notre code)\nles trois règles", fillcolor="#E2F0D9", color="#548235"];
+    globale [label="carte de coût\nglobale\n(couche statique)"];
+    plan [label="planificateur\nSmac 2D :\nle chemin"];
+  }
+  subgraph cluster_securite {
+    label="Ce qui protège le robot : le LiDAR seul"; color="#C0392B"; style="rounded"; fontcolor="#C0392B";
+    locale [label="carte de coût locale\n→ contrôleur MPPI :\ndévier"];
+    cm [label="Collision Monitor :\nralentir, s'arrêter", fillcolor="#FBE3E1", color="#C0392B"];
+  }
+  serveur -> vivante [label="/map"]; vivante -> globale [label="/carte_vivante"]; globale -> plan;
+  position -> vivante [label="  règle 1"];
+  points -> vivante [label="  le sol vu : règle 2,\n  désactivée par défaut", style=dashed, color="#7F7F7F", fontcolor="#7F7F7F"];
+  points -> locale; points -> cm;
+}

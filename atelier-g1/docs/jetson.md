@@ -1,7 +1,9 @@
 # Installer la navigation sur le Jetson du G1
 
 Ce guide sert le jour où le robot est là. Il installe sur le Jetson du G1 le **conteneur
-`g1-jetson`** : ROS 2 Humble, Nav2, le guide, le relais de position (`odom_vers_tf`), le pont
+`g1-jetson`** : ROS 2 Humble, Nav2, le guide, le relais de position (`odom_vers_tf`), la carte
+vivante (`carte_vivante`, depuis le 15/12/2026 : la carte du lieu donnée au calcul du chemin, sans
+ses obstacles là où le robot se tient et autour des points placés), le pont
 vers la marche (`pont_g1`), et depuis la vague 5 la **caméra de poitrine** See3CAM (nœud
 `camera_usb`, section « La caméra de poitrine » plus bas) ; depuis la vague 7, la **caméra de la tête**
 (la RealSense du robot, pour le recalage sur les mires : section « La caméra de la tête »). Le PC garde
@@ -17,7 +19,7 @@ PC (Atelier, au câble eno2, 192.168.123.99)          Jetson du G1 (192.168.123.
   g1-jetson construire   → image g1-jetson:arm64
   g1-jetson envoyer      ─────── ssh + scp ────────►  docker load
   g1-jetson demarrer     ─────── ssh ──────────────►  conteneur g1-jetson (réseau de l'hôte, domaine 0)
-                                                        Nav2, guide, odom_vers_tf, pont_g1
+                                                        Nav2, guide, odom_vers_tf, carte_vivante, pont_g1
   Atelier, mode Robot    ◄────── DDS (câble) ───────►  /guide/*, /pont/*, /reperage/*
   g1-visiteurs (YOLO)    ◄────── DDS (câble) ────────  /camera_poitrine/image/compressed (See3CAM, camera_usb)
 ```
@@ -145,7 +147,7 @@ g1-jetson : domaine 0, interfaces eth0, lieu demo (étage rdc), lancement naviga
 Vérifier depuis le PC, dans le terminal où `robot.sh` a été chargé (domaine 0) :
 
 ```bash
-ros2 node list --no-daemon | grep -E 'pont_g1|odom_vers_tf|guide|bt_navigator'
+ros2 node list --no-daemon | grep -E 'pont_g1|odom_vers_tf|carte_vivante|guide|bt_navigator'
 ros2 topic echo --once /pont/etat          # attente_reperage tant que le robot n'est pas repéré
 ros2 topic echo --once /reperage/etat      # non_repere
 ```
@@ -162,6 +164,13 @@ Options de `demarrer` :
   l'affiche (« vitesse max 0.2 m/s »). **0,2 au moins** : le robot ne fait aucun pas sous
   0,2 m/s (mesuré le 27/10) ; `g1-jetson` et le conteneur refusent moins (« le robot ne marche
   pas sous 0,2 m/s ») ;
+- `--marche droite` (ou la variable `G1_MARCHE=droite`, que l'Atelier transmet aussi : la poser
+  avant de lancer `g1-atelier`) : la marche droite du 16/12/2026 : le robot pivote sur place vers
+  son chemin, puis avance face à lui, sans pas de côté. Sans cette option, le robot garde la
+  marche d'avant, en diagonale (`--marche diagonale`). La marche droite n'est pas activée
+  d'office : en simulation, face à des passants qui ne réagissent pas, le robot avançait encore
+  au moment du contact (critère 24). Le journal de la navigation affiche la marche choisie
+  (`g1-jetson journal --lignes 3000 | grep "g1_nav : marche"`) ;
 - `--localisation amcl` : le secours (notre carte et le LiDAR) à la place de la relocalisation
   d'Unitree ;
 - `--wifi wlan0 --pair 192.168.1.50` : l'Atelier par le Wi-Fi (multicast coupé sur le Wi-Fi,
@@ -178,6 +187,20 @@ g1-jetson arreter            # arrêt propre : le pont envoie un arrêt au robot
 L'arrêt prend 5 secondes environ, et 20 secondes au plus. Le conteneur ne redémarre jamais tout
 seul : après un redémarrage du robot, relancez `g1-jetson demarrer`. On ne relance pas une
 navigation sans un humain.
+
+**Le Jetson suit-il le rythme du contrôleur ?** (réglage allégé du 15/12/2026) Après quelques
+trajets, avant d'arrêter le conteneur :
+
+```bash
+g1-jetson journal --lignes 1000000 2>&1 | grep -c "missed its desired rate"
+```
+
+Chaque ligne comptée est un calcul du contrôleur MPPI qui a duré plus que les 50 ms prévus (20
+calculs par seconde). Le 14/12, avec 2 000 trajectoires par calcul, il y en a eu 2 974 sur la
+séance, soit 400 à 490 par minute de marche : un calcul durait 50 à 60 ms.
+Depuis le 15/12 au soir, `batch_size` vaut 1 000 dans `nav2_g1_reel.yaml` : le compte devrait être
+bien plus bas, mais cela n'a pas encore été mesuré sur le Jetson. S'il reste aussi haut, le
+calcul n'est pas la cause : regarder alors la charge du Jetson (`ssh` puis `top`).
 
 ### 6 bis. Le pilotage par le Wi-Fi (Réel › Piloter, vague 4)
 
@@ -370,7 +393,8 @@ essayer la caméra sans la navigation (il ne lance rien si la navigation tourne 
 Variables du conteneur (section 10.2 du plan) : `ROS_DOMAIN_ID` (0), `G1_INTERFACES`
 (`auto`, `defaut` ou des noms), `G1_WIFI`, `G1_PAIRS`, `G1_LANCEMENT` (`navigation`, `veille`
 ou `commande`), `G1_LIEU`, `G1_ETAGE`, `G1_LOCALISATION` (`unitree` ou `amcl`), `G1_SIMU`,
-`G1_VITESSE_MAX` (premiers essais, m/s, de 0,2 à 0,4), `G1_CYCLONEDDS_URI`, `G1_CAMERA`
+`G1_VITESSE_MAX` (premiers essais, m/s, de 0,2 à 0,4), `G1_MARCHE` (`diagonale` par défaut, ou
+`droite` : lue par le lancement de la navigation), `G1_CYCLONEDDS_URI`, `G1_CAMERA`
 (`/dev/g1_camera` quand la caméra est passée ; vague 5), `G1_CAMERA_TETE` (`/dev/g1_camera_tete` quand la
 RealSense est passée ; vague 7), `G1_CAMERA_TETE_SOURCE` et `G1_CAMERA_TETE_FICHIER` (essais sans caméra).
 Détails techniques :

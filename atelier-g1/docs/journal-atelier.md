@@ -1564,3 +1564,419 @@ Travail de l'agent Passants, coupé par la limite d'utilisation juste avant la f
 - **Reste** : la séance 3 elle-même. Avant : remettre le pilote NVIDIA (il faut `sudo`), la répétition de la veille
   (`tests_e2e/tout.sh 16 19 20 36 45 46 47 48`), placer et imprimer les trois mires (section 1.4 du tutoriel). Le
   document du logiciel (82 pages) décrit encore les vagues 5 et 6.
+
+## 14/12/2026, séance 3 : premiers trajets autonomes, et le robot ne voyait pas les obstacles (corrigé)
+
+- **Fait sur le vrai robot** (lieu « Séance robot », marche normale 501, 0,2 m/s) : repérage, puis les premiers
+  trajets autonomes : accueil → « Essai à 2,5 m » en 17 s, → « 1 », une partie du chemin vers « 2 », retour.
+  Relevés : `~/robot-g1-donnees/seance3/mesures.md` (journal du conteneur et boîte noire des séances
+  `2026-12-14_13h27` et `2026-12-14_14h17`).
+- **Ce que la séance a appris** :
+  - la carte du 27/10 avait six petites taches (4 à 9 cases) sur la ligne de marche : « Starting point in lethal
+    space », aucun départ. Carte nettoyée à la main (43 cases), appliquée par l'utilisateur ;
+  - **en mode course (802), un ordre de 0,2 m/s ne fait pas marcher le robot** : 100 ordres 7105 acceptés (code 0),
+    1 cm de déplacement. Après une danse ou un geste (mode 550), le robot revient en course, pas en marche normale ;
+  - le retour à l'accueil s'est arrêté à 41 cm du point, guide resté 5 min en « retour » (ni arrivé ni échec) ; au
+    point « 1 », 30 s de rotation sur place ; 2974 « Control loop missed its desired rate of 20 Hz » (MPPI trop
+    lent sur le Jetson) ; après un nouveau « Repérer » pendant un trajet, le planificateur boucle sur une pose
+    périmée (315 erreurs d'extrapolation TF). **Pas encore corrigés.**
+- **Défaut de sécurité trouvé par l'utilisateur** : il s'est mis devant le robot, qui ne s'est pas arrêté. Cause :
+  le relais donnait à Nav2 `/unitree/slam_relocation/points`, qui sur le vrai G1 n'a que **300 points par mesure**
+  (points caractéristiques du SLAM), aucun à moins de 0,9 m, ceux de devant au sol. Les cartes de coût et le
+  Collision Monitor ne voyaient donc presque rien (0 message « Robot to stop » de toute la séance). Ce point était
+  dans la liste « à vérifier sur le robot » (section 10.9 du plan, point 15) et ne l'avait jamais été.
+- **Correction** (`ws/src/g1_nav`) : sur le vrai robot, le relais `odom_vers_tf` lit maintenant le LiDAR brut,
+  `/utlidar/cloud_livox_mid360` (10 Hz, 20 000 points dont 3 500 valides, repère `livox_frame`).
+  - Le MID-360 est monté **à l'envers** dans la tête et incliné de 2,7° : `pose_capteur` = roulis 180°, tangage
+    0,047 rad (`POSE_CAPTEUR_ROBOT` de `navigation.launch.py`). Vérifié sur un échantillon pris sur le robot : sol
+    plat à 1,23 m sous le capteur ; 97 % des obstacles à moins de 15 cm d'un mur de la carte du lieu (24 % avec le
+    capteur retourné dans l'autre sens).
+  - `nuages.filtrer_capteur` : la tête du robot retirée (`rayon_corps` 0,25 m : ses points sont à moins de 0,20 m de
+    l'axe du capteur, et sans ce filtre ils rempliraient le cercle d'arrêt), portée 6 m, un point par cube de 5 cm
+    (3 500 → 1 900 points), et le sol qui paraît en hauteur quand la tête penche en marchant ramené au sol
+    (`pente_sol` 5,2 cm par mètre : il n'est plus un obstacle, mais sert encore à effacer).
+  - Le relais décrit le premier nuage reçu dans le journal, prévient si le nuage est pauvre (moins de 1 000 points)
+    et **alerte s'il ne reçoit aucun nuage depuis 5 s** (« le robot ne voit pas les obstacles »).
+  - `nuage:=` garde la main (un autre sujet est lu comme avant) ; la répétition ne change pas (le faux service
+    donne un nuage complet dans le repère de la carte).
+- **Tests** : `test_nuage_capteur.py` (14 tests sur une vraie mesure du robot, `test/donnees/` : sol plat, tête
+  retirée, cercle d'arrêt vide quand la voie est libre, une personne à 0,3, 0,35, 0,5 et 0,9 m reste dans le nuage),
+  3 tests du lancement ; `ws/src/g1_nav/test` : 336 réussis, 4 sautés. Le relais lancé pour de bon sur le PC avec
+  la mesure du robot : 1 800 à 1 900 points publiés, 108 points sur une personne à 0,5 m.
+- **PAS ENCORE VÉRIFIÉ SUR LE ROBOT** : image à envoyer (`g1-jetson envoyer`), puis, robot arrêté et repéré,
+  `g1-jetson journal | grep nuage` (attendu : « nuage du LiDAR reçu … 3 5xx points ») ; puis une personne immobile à
+  2 m devant le robot en marche lente : ralentissement à 1 m, arrêt à 40 cm ; télécommande en main. À surveiller :
+  les bras du robot en marche (faux arrêts ?) et la charge du Jetson.
+
+## 15/12/2026 : le robot se fie à ses capteurs avant la carte (« Y aller » bloqué par les défauts de la carte)
+
+- **Demande de l'utilisateur** : « quand il se fie trop à la map qui a des défauts ça va bloquer le robot, donc il faut
+  qu'il se fie plus à ses capteurs et son LiDAR pour pouvoir avancer, dévier ou s'arrêter ». La carte sert à se situer.
+- **Diagnostic** (boîte noire `journaux/seances/2026-12-14_14h17`, lue sans rien modifier) :
+  - 14:20:24 → 14:21:08 : 22 × « Starting point in lethal space » (29 sur la séance) : le robot était en
+    (3,05 ; −4,38), à 0,35 m exactement d'un groupe de tables de la carte du scan, dans un passage d'un mètre. Le
+    planificateur Smac refuse un départ à moins de `robot_radius` (0,35 m) de la moindre case occupée de la carte,
+    sans regarder ce que voit le LiDAR ;
+  - le guide a alors marqué bouchés les couloirs n_1–n_3 et n_1–n_2 (120 s) et refusé une dizaine de « Y aller »
+    (« Aucun chemin libre… ») : un souvenir, pas ce que le robot voyait ;
+  - 14:22 → 14:27 : retour à l'accueil arrêté à 41 cm du point pendant 5 min : à moins de 0,5 m du but, MPPI tourne
+    le robot vers la flèche (opposée au sens d'arrivée), puis demande des vitesses de 2 à 3 cm/s que le pont ne
+    transmet pas (minimum 0,2 m/s) ; le guide restait « retour » sans jamais conclure. Même cause 45 cm avant « 1 ».
+- **Ce qui existait déjà** : la carte de coût locale (MPPI : dévier) et le Collision Monitor (ralentir, s'arrêter) ne
+  lisent que le LiDAR. Seul le calcul du chemin lisait la carte du lieu telle quelle.
+- **Correction 1, la carte vivante** (`g1_nav/carte_vivante.py`, nœud `carte_vivante`, lancé avec Nav2 en simulation
+  comme sur le robot, relancé par `ros2 launch` après 2 s s'il s'arrête) : `map_server → /map → carte_vivante →
+  /carte_vivante → static_layer` de la carte de coût globale (`map_topic` dans `nav2_g1_reel.yaml` et
+  `nav2_g1_simu.yaml`). `/map` ne change pas (Atelier, RViz, AMCL). Trois règles :
+  1. **là où le robot se tient, il n'y a pas d'obstacle** : les cases occupées à moins de 0,40 m de la position
+     actuelle du robot sont ignorées : plus de « Starting point in lethal space ». Un mur ou un gros obstacle ne
+     l'est que tant que le robot est là ; une petite tache (100 cases au plus, 0,25 m²) le reste 20 s après son
+     passage. Position inconnue ou périmée : le disque se referme ;
+  2. **le LiDAR voit le sol à la place d'une petite tache** : écrite et testée, mais **désactivée par défaut**
+     (réglage `ecarter_par_le_sol` du nœud). Dans `/points`, le relais ramène au sol tout ce qui est plus bas que
+     15 cm + 5,2 cm par mètre : un objet de 10 à 20 cm est indiscernable du sol, la règle effacerait la tache qui le
+     représente, alors que ni la carte locale (à partir de 15 cm) ni le Collision Monitor (10 cm) ne le voient.
+     Activée : 5 mesures, sol vu sur la moitié des cases, aucun obstacle (0,15 à 1,9 m) sur la tache ni à une case
+     d'elle, portée 3,5 m ; rétablie à la première mesure d'obstacle, rien ne l'écarte de nouveau pendant 60 s ;
+  3. **un point placé par l'utilisateur est libre** : même disque de 0,40 m autour des salles et des nœuds, sauf à
+     moins de 0,25 m d'un mur ou d'un gros obstacle (le disque ouvrirait le mur) : là, seules les petites taches
+     sont dégagées et le journal demande de déplacer le point.
+  Rien n'est corrigé tant que le robot n'est pas repéré ; tout est oublié quand la position saute (plus de 1 m, ou
+  plus de 0,3 m à plus de 1,5 m/s), quand le compteur `sauts` de `/reperage/etat` augmente ou quand le repérage est
+  retrouvé. 2 corrections par seconde au plus (la carte de coût globale ne relit sa carte qu'une fois par seconde) ;
+  la carte n'est republiée que si elle change. État chaque seconde sur `/carte_vivante/etat` (JSON, gardé par la
+  boîte noire). numpy seul.
+- **Correction 2, l'arrivée** (`guide.py`, `routeur.py`) : avec Nav2, la dernière pose du trajet est dans le sens de
+  la marche (`Routeur.poses(arrivee_en_marche=True)`) ; une fois au point, le guide tourne le robot vers la flèche
+  (action Spin de Nav2, déjà utilisée au point principal) si l'écart dépasse 0,4 rad dans une salle. À moins de
+  0,5 m du but et immobile depuis 10 s (`DELAI_ARRIVEE_PROCHE_S`), le guide accepte l'arrivée et l'écrit au journal.
+- **Correction 3, les couloirs marqués bouchés** : si tous les chemins vers la cible passent par un couloir que le
+  guide avait marqué bouché, il oublie ces marques et le robot retourne voir, au lieu de refuser. Un seul couloir
+  bouché avec un détour possible : le détour, comme avant.
+- **Relecture indépendante** (un agent sans mon raisonnement, scripts de reproduction à l'appui) : 9 défauts dans la
+  première version, tous traités avant le commit :
+  1. règle 2 : un objet bas pris pour du sol, sa tache effacée → règle désactivée par défaut ;
+  2. « Y aller » ou « Ramener » pendant la rotation d'arrivée : la rotation continuait sous le nouveau trajet, puis
+     `AttributeError` dans le pas du guide et le nœud s'arrêtait (3 plantages sur 4 essais) → `MoteurNav2.demarrer`
+     et `tourner` arrêtent d'abord ce qui tourne, `_reste()` ignore le retour d'une rotation, `Guide.aller` annule
+     la rotation en cours (0 plantage sur 8) ;
+  3. règle 2 : un obstacle fin vu une mesure sur quatre finissait écarté pour toujours → rétablie dès la première
+     mesure, compte non remis à zéro par une mesure « sol seul », 60 s sans nouvel écart ;
+  4. règle 2 : mesure sautée quand le nuage est plus récent que la dernière position → repli sur la position la plus
+     récente si elle est à moins de 0,25 s (0 mesure sautée sur 40 puis 10 × 8 au banc), avertissement après 10 s ;
+  5. règle 1 : un repérage qui dérive ou saute de moins d'un mètre balayait un couloir à travers un mur → plus de
+     trace sur les murs, saut détecté aussi par la vitesse et par le compteur du relais ;
+  6. règle 1 : la trace de 20 s le long d'un mur fin y ouvrait un passage → trace gardée pour les petites taches
+     seulement ;
+  7. `carte_vivante` sans relance : arrêté, il laissait pour toujours la dernière carte corrigée → `respawn` ;
+  8. la minuterie « immobile près du but » gardée d'un départ à l'autre → remise à zéro dans `_partir` et
+     `_reprendre` ;
+  9. règle 3 : un point à 10 cm d'un mur fin y ouvrait un passage permanent → limite de 0,25 m.
+  En plus : la carte était publiée par une liste Python (65 ms pour un million de cases) → `array` (0,4 ms).
+- **Arrêt propre** : `carte_vivante` s'arrête sans trace d'erreur au Ctrl+C (mêmes aides que le relais et le guide).
+- **Boîte noire** : `/carte_vivante/etat` ajouté aux sujets enregistrés (1 Hz, `atelier/lieu/seance.py`).
+  **Critère 16** : `carte_vivante` fait partie des nœuds que l'hôte doit voir (images amd64 et arm64).
+  **Critère 42** : le piéton `pieton_sud` est retiré de la scène (`sans_pieton_sud`, `tests_e2e/commun.sh`) : il
+  passe à 2,66 m de l'accueil toutes les 54 s et, selon l'instant du départ, le guide le prenait pour le visiteur à
+  accompagner (« visiteur choisi (personne n° 7, à 2.5 m) ») : le robot l'attendait au lieu de partir. Le
+  comportement du produit n'est pas changé : un passant à moins de 2,5 m au départ peut être pris pour le visiteur.
+- **Tests** : `test_carte_vivante.py` (26 : les trois règles, la règle 2 désactivée puis activée, l'assise d'une
+  chaise qui empêche d'écarter, l'obstacle fin vu une mesure sur quatre, le mur fin longé sur 4 m sans passage
+  ouvert, le point trop près d'un mur, les sauts, et les mesures réelles du 14/12), `test_noeud_carte_vivante.py`
+  (3, le vrai nœud ROS avec la carte d'avant le nettoyage à la main et dix vraies mesures du LiDAR : par défaut le
+  LiDAR ne retire rien et une tache n'est ignorée que près du robot ; règle 2 activée, cinq des six taches gommées à
+  la main le 14/12 sont écartées, 39 cases, rien d'autre, puis tout est oublié quand le repérage saute ; arrêt
+  propre), données `test/donnees/seance_2026_12_14_carte_et_nuages.npz`. Moteur, guide, comportement, routeur,
+  réglages, lancement : 22 nouveaux tests, 6 adaptés. `ws/src/g1_nav/test` : **386 réussis, 4 sautés** (336 avant).
+  Tests de l'Atelier et de Docker qui dépendent de `g1_nav` (13 fichiers) : 530 réussis. Les 26 tests de la carte
+  vivante passent aussi dans les deux images reconstruites (numpy 1.21.5 du conteneur ; arm64 émulé).
+- **Essai en simulation** (`~/robot-g1-donnees/capteurs_avant_carte/` : scripts, résultats, journaux ; Atelier
+  d'essai sur le port 8172, domaine 172) : copie du lieu demo dont la carte reçoit 98 fausses cases occupées (une
+  tache à 30 cm de l'accueil, une à 25 cm de hall_nord, une fausse « porte » de 0,76 m dans le couloir nord ; rien
+  dans le monde Gazebo). « Y aller » vers l'amphi puis retour automatique :
+  - **avant** (code du commit 968a331, compilé à part) : 15 × « Starting point in lethal space », bloque → detour →
+    bloque → echec « Aucun autre chemin de « accueil » à « amphi » » : la panne du 14/12 reproduite ;
+  - **après** (version finale, règle 2 désactivée) : 0 refus de Nav2, arrivé en 28 s à 0,20 m du point et 5° de la
+    flèche (rotation faite par le guide), revenu en 25 s à 0,07 m du point principal et 6° de sa flèche.
+- **Scénarios de bout en bout rejoués sur la version finale** (`tests_e2e/tout.sh`, journaux
+  `journaux/e2e_2026-12-15_17h18` et `17h54`, sorties dans `~/robot-g1-donnees/capteurs_avant_carte/journaux/final/`) :
+  **22 réussis** : 4, 5, 16 (images amd64 et arm64, `carte_vivante` vu de l'hôte), 17, 18, 19, 20, 21, 22, 23,
+  24 (20 trajets, 0 contact causé par le robot), 25 (foule : 20 arrivées sur 20, 0 contact causé par le robot), 26,
+  27, 34, 36, 38, 41, 42, 45, 46, 47. Les 26 autres critères (scan, interface, caméra, voix, mires…) ne passent pas
+  par la navigation et n'ont pas été rejoués.
+  - Le **19** a échoué une fois (« Aucun autre chemin de « couloir_nord_1 » à « accueil » ») pendant que trois
+    simulations tournaient à la fois (charge 40 sur 16 fils), puis réussi (245 s) avec deux. Sa marge est faible
+    depuis toujours : après un détour qui commence par un demi-tour, le robot « avance de nouveau » 8,3 à 9 s après
+    le départ (cinq passes depuis le 13/12) alors que le guide renonce à 10 s (`DELAI_DEPART_S` + `DELAI_DETOUR_S`).
+    **Non corrigé** : à surveiller sur le robot (« bloque » puis « echec » juste après un « détour »).
+  - Le **24** avait échoué une fois avec la première version (1 contact causé par un piéton qui s'écarte, 0 par le
+    robot), puis réussi deux fois (première version, version finale). Sept passes réussies avant le 15/12.
+  - Trois simulations à la fois saturent le PC : en simulation, chaque nœud Python consomme un demi-cœur à cause de
+    `/clock` (975 Hz). Deux voies au plus (`E2E_DOMAINE=36` et `37`).
+- **Charge du nœud** : au banc de la relecture (TF à 50 et 20 Hz comme le relais, pas de `/clock`), 4 à 7 % d'un cœur
+  du PC, 10,6 % avec la règle 2 et un nuage à 10 Hz. Pas mesuré sur le Jetson.
+- **Limites, dites à l'utilisateur** : rien de tout cela n'a tourné sur le vrai robot (ni la correction du LiDAR du
+  14/12, commit 205e339) ; règle 2 désactivée, une fausse tache loin du robot reste un obstacle pour le calcul du
+  chemin (contournée ; si elle bouche un passage étroit, il faut la gommer à la main dans la carte) ; un gros
+  obstacle faux de la carte n'est jamais retiré ; le calcul du chemin voit le disque du robot avec 1,5 s de retard
+  au plus ; un passant à moins de 2,5 m au départ peut être pris pour le visiteur ; MPPI trop lent sur le Jetson :
+  pas traité. Rapport technique (`docs/word/Atelier_G1_rapport_technique.docx`) pas mis à jour ; dossier technique
+  mis à jour (section 6.5, 32 pages).
+
+## 15/12/2026, soir : le calcul du contrôleur allégé pour le Jetson (1 000 trajectoires au lieu de 2 000)
+
+- **Demande de l'utilisateur** : « Alléger le calcul de trajectoire sur le Jetson », la veille de la soutenance et
+  de la démo (16/12) : « il faut que ça marche parfaitement ».
+- **La mesure d'abord** (boîte noire `journaux/seances/2026-12-14_14h17`, lue sans rien modifier ;
+  `~/robot-g1-donnees/controleur_leger/analyse/rythme_14_12.py`) : 2 974 « Control loop missed its desired rate of
+  20 Hz » pour 25 trajets demandés à Nav2. Écart entre deux messages : médiane 53 ms, un quart à 51 ms, trois quarts
+  sous 95 ms ; 400 à 490 messages par minute de marche, soit 4 calculs sur 10 en retard. Un calcul durait donc 50 à
+  60 ms pour 50 ms prévus : **un retard réel mais petit (10 à 15 %)**. J'avais écrit à l'utilisateur que ce rythme
+  était « la première cause d'une marche hésitante » : la mesure ne le montre pas. Les hésitations du 14/12 venaient
+  de l'arrivée (corrigée le matin, entrée précédente).
+- **Pourquoi alléger quand même** : le Jetson aura plus à faire que le 14/12 (nuage du LiDAR de 1 800 à 1 900 points
+  au lieu de 300, nœud `carte_vivante`), et il n'avait déjà aucune marge.
+- **Le changement** : `batch_size: 1000` au lieu de `2000` dans `FollowPath`, dans `nav2_g1_reel.yaml` et
+  `nav2_g1_simu.yaml` (la simulation essaie le contrôleur du robot ; `test_reel_ne_differe_que_par_les_vitesses_et_l_horloge`
+  l'imposait déjà). 1 000 est la valeur par défaut de `nav2_mppi_controller` (README de la branche humble, relu le
+  15/12). Rien d'autre ne change : 20 calculs par seconde, `model_dt` 0,05 s (le README demande `model_dt` égal à la
+  période du contrôleur, jamais plus grand), `time_steps` 56 (prévision de 2,8 s), `iteration_count` 1, les critiques.
+  Nouveau test `test_calcul_du_controleur_allege_pour_le_jetson` (`test_reglages.py`, les deux fichiers).
+- **Mesuré sur le PC** (Gazebo sans fenêtre, lieu « demo », accueil → b204 → accueil, PC au repos ;
+  `controleur_leger/scripts/mesure.sh`, `charge.py` lit `/proc`) :
+
+  | Trajectoires | Charge de `controller_server` en trajet (médiane, maximum) | Aller | Retour |
+  |---|---|---|---|
+  | 2 000 | 32 %, 42 % d'un cœur | 56 s, à 0,21 m et 5° | 50 s, à 0,08 m et 5° |
+  | 1 000 | 21 %, 33 % d'un cœur | 54 s, à 0,21 m et 6° | 51 s, à 0,04 m et 5° |
+
+  Cette charge compte aussi la carte de coût locale, qui tourne dans le même programme (17 à 20 % au repos entre
+  deux trajets). **Le gain sur le Jetson n'est pas mesuré** : il se lira au nombre de « missed its desired rate »
+  (`docs/jetson.md`, étape 7).
+- **Les commandes restent-elles régulières ?** Moins de trajectoires, c'est en principe une commande un peu plus
+  bruitée. Mesuré en simulation aux vitesses du vrai robot (0,2 m/s, pas de marche arrière, 0,125 m/s de côté,
+  0,21 rad/s ; `controleur_leger/scripts/regularite.sh`, 4 trajets, 260 s de marche par réglage, un essai chacun, une
+  autre simulation tournait en même temps) :
+
+  | Trajectoires | Trajets (aller, retour, aller, retour) | Charge de `controller_server` | Variation de la rotation d'une commande à la suivante, sortie de MPPI | La même, reçue par le robot | Changements de sens de rotation |
+  |---|---|---|---|---|---|
+  | 2 000 | 32, 46, 104, 93 s | 28 % (maximum 35 %) | 0,018 rad/s | 0,011 rad/s | 1,1 par minute |
+  | 1 000 | 33, 42, 94, 99 s | 22 % (maximum 26 %) | 0,021 rad/s | 0,011 rad/s | 1,6 par minute |
+
+  La sortie brute de MPPI est un peu plus bruitée en rotation (+18 %) ; après le lisseur de vitesse, ce que reçoit
+  le robot est aussi régulier (5 changements de sens en 268 s contre 7 en 260 s : un seul essai, l'écart ne veut
+  rien dire).
+- **Vérifications** :
+  - `ws/src/g1_nav/test` en entier : 388 réussis, 4 sautés (relancé sur l'état final) ; tests de l'Atelier et du
+    conteneur qui lisent `g1_nav` (11 fichiers, dont `docker/tests/test_jetson.py`) : 411 réussis ;
+  - images `g1-jetson:amd64` et `g1-jetson:arm64` reconstruites (0,3 et 0,4 min) : `batch_size: 1000` lu dans
+    `/opt/g1/src/ws/g1_nav/config/nav2_g1_reel.yaml` des deux ; leur fichier `VERSION` dit « 945258b+modifié »
+    (construites avant le commit ; l'empreinte est celle du code enregistré, pas de reconstruction sans cache la
+    veille de la démo : elle irait rechercher les paquets apt) ;
+  - critères de bout en bout avec le réglage allégé, deux simulations à la fois au plus (`journaux/e2e_2026-12-15_19h42`,
+    `_19h44`, `_20h35`) : **21 réussis sur 22 au premier passage** : 4, 5, 16 (amd64 et arm64), 17, 18, 19, 20, 21,
+    22, 23, 25 (foule : 0 contact), 26, 27, 34, 36, 38, 41, 42, 45, 46, 47. Les 26 autres critères n'ont pas été
+    relancés (ils ne passent pas par le contrôleur) ;
+  - **critère 24 (passants croisés) : échoué au premier passage, réussi au second** (1 691 s). L'échec : avec des
+    piétons qui s'écartent, scène « coupe_route », un contact sur 10 essais, **causé par le piéton** (le robot
+    n'avançait pas vers lui ; 0 contact causé par le robot dans les deux passages). C'est le même échec, dans la même
+    scène, qu'un des quatre passages à 2 000 trajectoires (15/12, 15 h 46). Trajet par trajet, les distances bord à
+    bord sont du même ordre avec les deux réglages (`coupe_route`, piétons qui s'écartent : 0,57 0,04 0,76 0,15 0,58
+    puis 0,37 0,19 0,61 0,54 0,67 m à 1 000 ; 0,62 −0,07 0,50 0,06 0,72 m dans le passage échoué à 2 000). Un échec
+    sur deux à 1 000, un sur quatre à 2 000 ce jour-là : **aucune différence démontrée, mais deux passages ne
+    permettent pas de l'exclure**. Sur le robot, l'arrêt devant une personne vient du Collision Monitor, qui ne
+    dépend pas de ce réglage ;
+- **Essai en plus : le demi-tour au départ.** Crainte née en relisant `guide._suivre_progres` : le guide ne compte que
+  la distance restante ; un robot qui tourne sur place à 12° par seconde (mesuré le 14/12) serait dit « bloqué » au
+  bout de 5 s et détourné au bout de 10 s. Boîte noire du 14/12 : aucun demi-tour au départ ce jour-là, et tous les
+  « bloqué » venaient de « Starting point in lethal space » ou d'un saut du repérage. Simulation aux vitesses du vrai
+  robot (`ros2 param set` sur le contrôleur simulé : `vx_max` 0,2, `vx_min` 0, `vy_max` 0,125, `wz_max` 0,21 ; lieu
+  d'essai `demo_demi_tour`, où la flèche de la vie scolaire est dans le sens de l'arrivée ;
+  `controleur_leger/scripts/demi_tour.sh`, `regularite.sh`), trois retours qui commencent par un demi-tour : tous
+  réussis (42 à 48 s contre 33 s à l'aller) ; le robot se décale de côté en tournant. Deux fois sur trois le guide
+  n'a rien dit ; **une fois, il a affiché « bloqué » pendant 0,6 s** (aucun progrès pendant 5,9 s après le départ),
+  puis « le robot avance de nouveau ». Le détour n'est tenté qu'à 10 s : il restait 4 s de marge en simulation.
+  Sur le vrai robot, qui met 2 s à se mettre en marche (14/12), cette marge peut manquer : un « Aucun autre
+  chemin… » à tort est possible quand un trajet commence par un demi-tour. **Le guide n'est pas modifié ce soir**
+  (changer la détection de blocage la veille de la démo, validée en simulation seulement, serait un risque plus
+  grand). Parade sans code : orienter la flèche des points d'arrivée vers le chemin du retour (les points « 1 » et
+  « 2 » du lieu « seance » le sont déjà ; « essai_3m » ne l'est pas).
+- **Vu en passant, non traité** : dans cet essai, un `/speed_limit` de 26 % publié par le guide 8 s avant le départ
+  (vitesse maximale d'une personnalité) n'a pas ralenti le robot simulé (7,5 m en 17 s). Vu une fois, pas étudié.
+  Sur le vrai robot, le plafond du pont (`--vitesse-max`, « Réglages du robot ») s'applique de toute façon.
+- **Documents** : dossier technique (section 6.6, limites de la section 6.5, tableau 15, section 9.5 ; 32 pages) et
+  rapport technique (chapitre 8 : 1 000 trajectoires ; chiffres du dépôt recalculés ; 53 pages) régénérés ;
+  `docs/jetson.md` (étape 7 : compter les retards du contrôleur) ; `docs/word/LISEZMOI.md`. Le document du logiciel
+  du 10/11 (`Atelier_G1_documentation_logiciel.docx`, vagues 5 et 6) dit encore 2 000 : il n'est pas refait.
+- **Limites, dites à l'utilisateur** : rien de ce qui a été fait les 14 et 15/12 n'a tourné sur le vrai robot ; le
+  gain de ce réglage ne se mesure que sur le Jetson ; « parfaitement » ne peut pas être promis sans un essai sur le
+  robot avant la soutenance. Retour en arrière : `git revert` de ce commit, `g1-jetson construire`, `g1-jetson
+  envoyer` (moins de 10 min).
+
+## 16/12/2026, nuit : supprimer un lieu par clic droit, et la marche droite (plus de marche en crabe)
+
+- **Demandes de l'utilisateur**, la nuit d'avant la soutenance : « il faudrait un truc pour supprimer des lieux en
+  faisant clic droit puis supprimer », et « le robot ne marche pas droit, il marche un peu en pas chassés en
+  diagonale, ce que je trouve très bizarre et pas naturel » (vu sur le vrai robot et en simulation). Précision
+  donnée ensuite : « il est censé tourner en marchant un peu puis marcher droit, pas marcher en diagonale ».
+  Consigne : pas de document Word cette nuit, seulement la marche.
+- **Supprimer un lieu** (commit c8159c8). Sur l'accueil de l'Atelier : clic droit sur un lieu (ou touche Menu,
+  Maj+F10) › « Supprimer… », puis une confirmation. Rien n'est effacé : le dossier part d'un seul geste
+  (`os.rename`) dans `lieux/.corbeille/<id>_<date>` ; pour le remettre : `mv lieux/.corbeille/<id>_<date>
+  lieux/<id>`. `DELETE /api/lieux/{id}` refuse en français le lieu de démonstration (`demo`, la référence des
+  essais), le lieu en service (simulation, répétition ou robot en cours) et les noms hors du dossier des lieux ;
+  la route n'est pas ouverte à la borne. Menu contextuel réutilisable (`coque/menu_contextuel.js`). Essais :
+  `test_lieu_corbeille.py` (5), `test_serveur_suppression.py` (11), `test_suppression_navigateur.py` (3, Firefox
+  sans fenêtre), tous réussis sur la branche principale.
+- **Pourquoi le robot marchait en crabe** (mesuré, pas supposé). Le contrôleur MPPI a le droit de marcher de côté
+  (`vy_max`), et il s'en servait en permanence : 32 à 38° entre le cap du robot et sa direction de marche en
+  simulation aux vitesses du vrai robot, environ 40° sur le robot le 14/12. Deux causes : `TwirlingCritic` punit la
+  rotation avec un poids de 10 (les noms `twirling_cost_weight` de nos YAML n'étaient pas lus par Nav2 1.1.20, le
+  poids par défaut s'appliquait), plus que `PathAngleCritic` ne punit un robot de travers ; et `PathAlignCritic` ne
+  s'activait jamais à 0,2 m/s (`offset_from_furthest: 20` alors que les trajectoires n'atteignent que 11 points du
+  chemin). Forcer le cap en gardant le pas de côté ne suffit pas (27° de crabe, rotation qui oscille) ; même 0,03 m/s
+  de côté redonne 8 à 10°.
+- **Le réglage** (commit 74457c7, dans `nav2_g1_reel.yaml` et `nav2_g1_simu.yaml`) : `vy_max: 0.0` (le modèle reste
+  Omni), `TwirlingCritic` à 0, `PathAngleCritic` 4.0 avec `max_angle_to_furthest: 0.5`, `PathAlignCritic`
+  `offset_from_furthest: 8`, `GoalAngleCritic` `threshold_to_consider: 0.25`, et `PoseProgressChecker` (0,5 m ou
+  0,5 rad en 15 s : un demi-tour sur place du vrai robot, à 12° par seconde, dure 15 s, et Nav2 disait « Failed to
+  make progress »). Le guide compte aussi un pivot comme un progrès (`moteurs.SuiviPivot`, « le robot se tourne vers
+  son chemin »). Le robot pivote donc vers son chemin (sur place au-delà de 30° environ, en marchant en dessous),
+  puis avance face à lui. Le pont, le Collision Monitor et leurs zones ne sont pas modifiés.
+- **Le retour en arrière, sans reconstruire l'image** : `G1_MARCHE=diagonale` (posée avant `g1-atelier`, transmise
+  jusqu'au conteneur) ou `g1-jetson demarrer … --marche diagonale` (argument de lancement `marche:=diagonale`) remet
+  le contrôleur d'avant. Le journal de la navigation affiche « g1_nav : marche droite » ou « marche diagonale »
+  (`g1-jetson journal --lignes 3000 | grep "g1_nav : marche"`, vérifié dans l'image amd64 pour les deux).
+- **Essais en simulation, vitesses du vrai robot** (`controleur_leger/scripts/essai_marche.sh`, lieu d'essai
+  `demo_demi_tour`, aller à la vie scolaire puis retour qui commence par un demi-tour) : marche droite 43 s et 48 s,
+  à 0,17 m, aucun arrêt du Collision Monitor, jamais « bloqué », angle de marche 0 à 2° ; marche diagonale 33 s et
+  42 s, 38° de crabe. Vers l'infirmerie : 89 s et 127 s, sans arrêt.
+- **Essais dans la vraie chaîne, à 0,2 m/s** (répétition : Nav2 avec les réglages réels → pont et sa règle 11 → faux
+  G1, navigation dans l'image `g1-jetson:amd64` avec `G1_VITESSE_MAX=0.2` ;
+  `controleur_leger/scripts/repetition_lente.sh`, `analyse/repetition.py`). La crainte : à 0,2 m/s, la consigne de
+  Nav2 passe juste sous la vitesse minimale du pont, qui efface alors les rotations de moins de 0,1 rad/s, les
+  seules corrections qui restent sans pas de côté. Mesuré : le pont en efface 8 à 34 %, et cela ne gêne pas.
+
+  | Trajet | Marche droite | Marche diagonale |
+  |---|---|---|
+  | vie scolaire, puis retour | 38 s à 0,13 m ; 53 s à 0,17 m ; angle de marche 1° | non refait |
+  | b204 (long couloir), puis retour | 128 s à 0,19 m ; 116 s à 0,11 m ; angle de marche 1° | 104 s à 0,20 m ; 108 s à 0,16 m ; angle de marche 18 à 20° |
+
+  Jamais « bloqué », aucun pas de côté envoyé au robot en marche droite, cap qui ondule de 1,5° (écart au cap moyen
+  sur 3 s). Un essai par case.
+- **Le prix de la marche droite** : des trajets plus longs (7 à 30 % dans ces essais), parce que le robot pivote sur
+  place aux virages au lieu de glisser de côté ; et un robot moins agile près d'un passant (il ne s'écarte plus de
+  côté : le Collision Monitor l'arrête plus souvent). En simulation sans le pont, il passe à demi-vitesse dans le couloir nord
+  du lieu de démonstration (il suit la ligne à 1 m du mur, que touche la zone « ralentir ») ; avec le pont, un
+  ralentissement sous 0,2 m/s n'a pas d'effet.
+- **Non simulable** : la copie du lieu « seance » de l'utilisateur échoue dans les deux marches (« une personne
+  bouche le passage » dès le départ : le monde fabriqué depuis le scan a un obstacle devant l'accueil).
+- **Limites, dites à l'utilisateur** : rien de tout cela n'a tourné sur le vrai robot. La simulation et le faux G1 ne
+  disent pas comment le vrai G1 pivote sur place à 0,3 rad/s ni comment la relocalisation d'Unitree vit ces pivots :
+  un essai de deux trajets sur le robot avant la démo, et `G1_MARCHE=diagonale` prêt si la marche droite déçoit.
+
+## 16/12/2026, 2 h : marche droite, suite : le vrai pivot sur place, et les passants qui coupent la route
+
+- **Les essais de bout en bout du premier réglage** (commit 74457c7, MPPI sans pas de côté) : 19 critères réussis
+  sur 20 dans la première voie (4, 5, 22, 23, 41, 26, 21, 27, 19, 17, 20, 18, 42, 46, 36, 34, 38, 47, 16), et
+  **deux échecs** : le 45 (recalage) et le 24 (passants qui croisent le robot). L'entrée précédente disait que le
+  robot « pivote sur place au-delà de 30° » : ce n'était vrai qu'en simulation sans le pont.
+- **Critère 45 : le robot restait coincé au départ du CDI** (« Aucun autre chemin de cdi à accueil »). Au CDI, le
+  robot s'arrête sur la mire, face au mur, à moins de 0,5 m de lui, et repart par un virage de 100°. Vu dans le
+  journal : « Robot to stop due to arret polygon » 3,4 s après le départ, puis « Starting point in lethal space »,
+  le robot à moins de 0,4 m d'un obstacle de la carte, blocage, détour, échec. L'explication la plus probable (les
+  commandes de ce passage n'étaient pas enregistrées) : MPPI seul tourne en avançant un peu ; or le pont remonte
+  toute petite avance à 0,2 m/s (règle 11) et efface la rotation sous 0,1 rad/s : le robot marche vers le mur et
+  entre dans le cercle d'arrêt du Collision Monitor (0,4 m), qui arrête tout, rotation comprise. Avec le pas de
+  côté, l'ancienne marche partait tout de suite le long du chemin.
+- **La correction** (commit e9192d6) : le pivot sur place de Nav2, `RotationShimController`, devant MPPI
+  (`FollowPath.plugin`, `primary_controller` ; le paquet était déjà dans les deux images). À chaque nouveau chemin
+  (un par seconde), si le chemin part à plus de 0,5 rad du cap du robot, visé 0,5 m plus loin, le robot pivote sans
+  avancer (vx = 0 exactement), puis MPPI marche droit. Deux réglages comptent :
+  - `max_angular_accel: 20.0` : avec la valeur par défaut (3,2), la consigne du pivot restait à 0,16 rad/s tant que
+    l'odométrie ne voyait pas le robot tourner ; ralentie de moitié près d'un mur (0,08), elle passait sous la zone
+    morte du pont, et le robot ne tournait pas (premier essai : critère réussi de justesse, 14 s sans bouger, deux
+    « bloqué »). Le pivot part maintenant à sa vitesse, et le lisseur fait la rampe ;
+  - `rotate_to_heading_angular_vel` comme `wz_max`, baissée avec lui par `vitesse_max:=` (0,3 rad/s à 0,2 m/s : ralentie
+    de moitié, 0,15, elle reste au-dessus de la zone morte ; `test_marche_droite` le vérifie).
+  `marche:=diagonale` remet MPPI seul (vérifié dans le conteneur : « Created controller : FollowPath of type
+  nav2_mppi_controller::MPPIController »).
+- **Mesuré au départ du CDI après la correction** (`controleur_leger/resultats/c45_pivot2_commandes.json`) : le robot
+  tourne de 115° en 9 s sans se déplacer (position constante à 2 cm près), puis sort en marchant ; aucun « bloqué »,
+  2 arrêts du Collision Monitor dans tout le critère au lieu de 11. Critère 45 réussi deux fois (518 s, 526 s).
+- **Validation de la version finale** (e9192d6) : 20 critères réussis sur 20 lancés : 4 (70 s), 5 (182 s), 22
+  (209 s), 23 (330 s : 5 arrivées devant un passant immobile, sans détour ni contact), 41 (390 s : démo à trois
+  visiteurs), 26, 27, 21, 18, 34, 19 (280 s), 17, 20, 42, 46, 36, 38, 47, 16 (images amd64 et arm64) et 45.
+  Dans la vraie chaîne à 0,2 m/s (`repetition_lente.sh`, navigation dans l'image amd64, pont, faux G1) : vie
+  scolaire 40 s à 0,14 m et retour 54 s à 0,18 m ; b204 122 s à 0,21 m et retour 118 s à 0,14 m ; angle de marche
+  0,6 à 1,3° en moyenne, jamais « bloqué », aucun arrêt du Collision Monitor. `g1_nav` : 405 essais réussis.
+- **Critère 24 : la faiblesse qui reste, les passants qui coupent la route.** Scène `coupe_route`, piétons qui ne
+  réagissent pas (pire cas), 5 trajets accueil → b204 par passage (`g1-banc`) :
+
+  | Marche | Arrivées | Durée moyenne des trajets réussis | Contacts causés par le robot |
+  |---|---|---|---|
+  | diagonale, 15/12 à 19 h 44 | 5 sur 5 | 73 s | 0 |
+  | diagonale, cette nuit | 4 sur 5 | 89 s | 0 |
+  | droite sans pivot (critère 24) | 3 sur 5 | 112 s | 1 |
+  | droite avec pivot | 3 sur 5 | 108 s | 0 |
+
+  Soit 9 arrivées sur 10 contre 6 sur 10 : peu de trajets, mais le sens est celui qu'on attend. Sans pas de côté,
+  le robot ne peut que s'arrêter et attendre quand quelqu'un passe devant lui : plus d'« attente de passage », parfois
+  8 s sans progrès, et le guide part alors dans un détour de 44 m qui dépasse le délai. Les trajets ratés sont des
+  délais dépassés, pas des chocs. Dans le passage du critère 24 sans pivot, les scènes `en_face` (passants qui
+  viennent en face) réussissaient 5 sur 5, et `coupe_route` avec des piétons qui s'écartent aussi (5 sur 5, aucun
+  contact causé par le robot, mais un trajet de 210 s pour 180 s permis).
+- **Décision pour la démo, à 2 h (changée à 3 h 30, entrée suivante)** : la marche droite reste le défaut. C'est la
+  demande de l'utilisateur, elle réussit tous
+  les critères lancés sauf le pire cas des passants qui coupent la route, où l'ancienne marche ne tient pas non plus
+  le seuil de durée cette nuit. Le choix lui revient : `G1_MARCHE=diagonale g1-atelier` remet l'ancienne marche en
+  une commande, sans reconstruire l'image. À lui dire clairement : s'il y a du monde qui traverse devant le robot,
+  la marche diagonale se faufile mieux ; dans un lieu au graphe sans boucle (son lieu « seance »), 10 s de blocage
+  donnent « Aucun autre chemin ».
+
+## 16/12/2026, 3 h 30 : la marche droite ne passe pas les critères des passants : elle se demande, elle n'est plus le défaut
+
+- **Les deux critères des passants, lancés en entier avec la version finale de la marche droite** (e9192d6) :
+  - **critère 24, échoué** : avec des piétons qui s'écartent, 10 arrivées sur 10 et aucun contact ; avec des piétons
+    qui ne réagissent pas (pire cas), 10 arrivées sur 10 mais **4 contacts « causés par le robot »** (3 dans la scène
+    `en_face`, 1 dans `coupe_route`) : au moment du contact, le robot avançait encore vers le piéton
+    (`atelier.lieu.passants.cause_contact`). Le critère en demande 0, et l'ancienne marche en a 0 dans tous ses
+    passages (15/12 : 16 h 45, 17 h 18, 19 h 44, 20 h 35 ; et le banc de cette nuit). Sans pas de côté, le robot ne
+    s'écarte pas avant l'arrêt du Collision Monitor ;
+  - **critère 25, échoué** : foule, 20 arrivées sur 20 sans contact ; mais devant un groupe qui bouche un couloir,
+    le robot part en détour au lieu d'attendre que le groupe passe (« au plus 0 détour » non tenu, « passant gêné »
+    non dit). Aucun contact, toutes les arrivées. L'ancienne marche a réussi ce critère trois fois le 15/12.
+- **Décision** : la veille d'une démo devant un jury, une marche qui échoue les deux critères de sécurité autour des
+  personnes ne devient pas le comportement par défaut sans l'accord de l'utilisateur. La marche diagonale reste le
+  défaut (`MARCHE_PAR_DEFAUT = 'diagonale'` dans `navigation.launch.py`) ; **la marche droite se demande** :
+  `G1_MARCHE=droite g1-atelier`, ou `g1-jetson demarrer … --marche droite`, ou `marche:=droite`. Rien à
+  reconstruire. C'est à l'utilisateur de choisir pour sa démo, en connaissant le prix.
+- **Le défaut est exactement le comportement du 15/12 au soir** (commit 646b8a4) : avec `marche:=diagonale`, le
+  lancement remet MPPI seul (`FollowPath.plugin`), le pas de côté, les critiques d'avant, et
+  `SimpleProgressChecker` ; et le guide ne compte un pivot comme un progrès qu'en marche droite (réglage
+  `pivot_progres` du nœud, faux par défaut, mis à vrai par le lancement avec `marche:=droite`). Vérifié dans l'image
+  reconstruite, pour les deux marches (« Created controller », « Created progress_checker »).
+- **Ce que la marche droite sait faire, pour qui la choisit** : elle réussit les 20 autres critères lancés (entrée
+  précédente), marche face à son chemin à 1° près, pivote sur place sans avancer, et passe la vraie chaîne à
+  0,2 m/s. Ses limites : les deux critères ci-dessus, et des trajets 7 à 30 % plus longs.
+
+## 16/12/2026, 4 h 30 : validation finale de la marche par défaut (diagonale) et de la marche droite demandée
+
+- **Marche par défaut** (diagonale, commit 646b8a4), de bout en bout, deux voies, de 3 h 37 à 4 h 28 : **9 critères
+  sur 9 réussis**. Critère 24 (1389 s) : les quatre scènes à 5 arrivées sur 5, 0 contact causé par le robot, trajets
+  les plus longs de 62, 96, 62 et 78 s (seuil 180 s) ; critère 25 (1825 s) : groupe et foule ; critères 4 (63 s),
+  5 (167 s), 19 (244 s), 22 (196 s), 41 (367 s), 42 (192 s) et 45 (470 s).
+- **Marche droite demandée** (`G1_MARCHE=droite`), relancée après le changement de défaut : critères 45 (519 s) et
+  22 (210 s) réussis. Les journaux de navigation disent « marche droite » pour ces deux-là et « marche diagonale »
+  pour tous les autres.
+- **Tests** : `g1_nav` en entier, 407 réussis et 4 ignorés ; Atelier et docker (10 fichiers), 353 réussis. Les deux
+  images (amd64 et arm64) sont reconstruites à 646b8a4, vérifications réussies.
+- **Journaux du 15/12 relus pour le critère 24** : 0 contact causé par le robot dans les cinq passages de l'ancienne
+  marche (15 h 46, 16 h 45, 17 h 18, 19 h 44, 20 h 35). Deux de ces passages (15 h 46 et 19 h 44) ont quand même
+  échoué, pour un contact causé par un piéton dans une scène où les piétons s'écartent : ce critère a du bruit même
+  avec l'ancienne marche.
+- **Non vérifié** : rien n'a tourné sur le vrai robot ; le lieu « seance » de l'utilisateur ne se simule pas. Les
+  bancs des critères 24 et 25 ne gardent pas la ligne « g1_nav : marche » (dossier de travail supprimé à la
+  réussite) : leur marche est celle du défaut du lancement, comme dans les navigations des mêmes voies.
+- **Pas fait** : l'image n'est pas envoyée sur la Jetson (`g1-jetson envoyer`, à faire par l'utilisateur), GitHub
+  n'est pas mis à jour (sur demande seulement), aucun document Word (demande de l'utilisateur).

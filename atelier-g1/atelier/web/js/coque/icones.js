@@ -26,6 +26,7 @@ export const DESSINS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   coche: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   croix: '<path d="M6 6l12 12M18 6 6 18"/>',
+  corbeille: '<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="m6.5 7 .9 13h9.2l.9-13"/><path d="M10 11v5.5M14 11v5.5"/>',
   alerte: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/>',
   messages: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',

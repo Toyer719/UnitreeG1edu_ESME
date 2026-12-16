@@ -4,7 +4,7 @@ Navigation du guide sur la carte d'un étage d'un lieu (contrats : sections 4.5 
   ros2 launch g1_nav navigation.launch.py lieu:=DOSSIER etage:=ID simu:=true|false
       moteur:=nav2|unitree|factice [localisation:=simu|unitree|amcl|externe]
       [pont:=auto|true|false] [nuage:=SUJET] [vitesse_max:=M_PAR_S] [personnes:=true|false]
-      [course:=auto|true|false]
+      [course:=auto|true|false] [marche:=droite|diagonale]
 
 Ce que lance ce fichier :
   - map_server sur <lieu>/cartes/<etage>.yaml (repère map) ;
@@ -19,6 +19,17 @@ Ce que lance ce fichier :
   - moteur:=nav2 : Nav2 (Smac 2D, MPPI Omni, Collision Monitor), avec config/nav2_g1_simu.yaml
     (localisation simu) ou nav2_g1_reel.yaml (toutes les autres, même en répétition : vitesses du
     robot), et le filtre Keepout sur <lieu>/cartes/<etage>_interdit.yaml ;
+    et le nœud carte_vivante (correction du 15/12/2026) : /map → /carte_vivante, la carte donnée
+    au calcul du chemin, sans les obstacles que le robot contredit (là où il se tient, autour
+    des points placés ; là où le LiDAR voit le sol : réglage ecarter_par_le_sol, désactivé par
+    défaut) ; relancé par ros2 launch s'il s'arrête ;
+    marche:= (16/12/2026 ; défaut : la variable G1_MARCHE si elle existe, sinon
+    MARCHE_PAR_DEFAUT, diagonale) : droite, les réglages des fichiers : le robot pivote sur
+    place vers son chemin (RotationShimController devant MPPI), puis avance face à lui, sans pas
+    de côté ; diagonale : la marche d'avant le 16/12, MPPI seul avec le pas de côté
+    (MARCHE_DIAGONALE : le robot avance en diagonale, à 30 ou 40° de son chemin). La marche
+    droite est prête, mais pas activée d'office : au critère 24, face à des passants qui ne
+    réagissent pas, le robot avançait encore au contact (4 fois en 10 trajets, 0 en diagonale) ;
     moteur:=unitree : pas de Nav2, le guide passe par la commande 1102 du robot ;
   - le pont g1_bridge (pont:=auto : avec Nav2, sauf en localisation simu) : /cmd_vel → ordres de
     marche 7105 du robot, avec ses sécurités (section 10.3) ; vitesse_max:=0.2 (m/s, premiers
@@ -63,10 +74,37 @@ LOCALISATIONS = ('simu', 'unitree', 'amcl', 'externe')
 # LiDAR du robot dans base_link (x, y, z), comme le robot proxy de g1_sim. Sur le vrai G1 : à
 # vérifier (montage du MID-360, section 10.9 du plan)
 POSE_LIDAR = (-0.004, 0.0, 1.245)
-# Nuage pour amcl, selon le cas (le nuage d'Unitree est dans le repère de sa carte, sans
-# relocalisation il ne se place pas) : répétition, le LiDAR du robot proxy ; robot, à déterminer
+# Nuage donné au relais, donc à Nav2 (/points : cartes de coût, Collision Monitor, personnes).
+# Répétition : le nuage du faux service de cartographie, dans le repère de la carte d'Unitree.
+NUAGE_REPETITION = '/unitree/slam_relocation/points'
+# Vrai robot (mesuré le 14/12/2026, séance 3) : le LiDAR brut, 10 Hz, 20 000 points dont 3 500
+# valides, repère livox_frame. /unitree/slam_relocation/points n'y a que 300 points
+# caractéristiques par mesure, aucun à moins de 0,9 m : avec lui le robot ne voyait pas une
+# personne devant lui, et la surveillance des obstacles ne se déclenchait jamais.
+NUAGE_ROBOT = '/utlidar/cloud_livox_mid360'
+# Le MID-360 est monté à l'envers dans la tête (roulis 180°) et incliné de 2,7° : avec cette
+# pose, le sol de l'échantillon est plat à 1,23 m sous le capteur et 97 % des obstacles tombent
+# à moins de 15 cm d'un mur de la carte du lieu.
+POSE_CAPTEUR_ROBOT = [0.0, 0.0, 0.0, math.pi, 0.047, 0.0]
+# Filtres du relais (nuages.filtrer_capteur) : la tête du robot (ses points sont à moins de
+# 0,20 m de l'axe du capteur), la portée, un point par cube de 5 cm, et le sol qui paraît en
+# hauteur quand la tête penche en marchant (3° : 5,2 cm par mètre).
+FILTRE_NUAGE_ROBOT = {'rayon_corps': 0.25, 'portee_nuage': 6.0, 'pas_nuage': 0.05,
+                      'pente_sol': 0.052}
+# Nuage pour amcl : répétition, le LiDAR du robot proxy ; robot, le LiDAR brut
 NUAGE_AMCL_REPETITION = '/g1_jumeau/points'
-NUAGE_AMCL_ROBOT = '/unitree/slam_relocation/points'
+NUAGE_AMCL_ROBOT = NUAGE_ROBOT
+
+
+def reglages_nuage(simu, nuage, repetition):
+    """Paramètres du relais pour la source du nuage : sujet, repère et filtres."""
+    source = nuage or (repetition if simu else NUAGE_ROBOT)
+    if source == NUAGE_ROBOT and not simu:
+        return dict(nuage=source, points_repere='capteur', pose_capteur=POSE_CAPTEUR_ROBOT,
+                    **FILTRE_NUAGE_ROBOT)
+    return dict(nuage=source)
+
+
 # Vague 5 (section 12.6 du plan) : tolérance de cap du guide au point principal, avec le pont.
 # Le pont ne fait pas tourner le robot sous 0,3 rad/s (vitesse_min_rot) : une rotation (Spin de
 # Nav2 à 10 Hz, puis velocity_smoother à 20 Hz, puis le pont) finit à 0,3 rad/s au moins et
@@ -85,6 +123,28 @@ NUAGE_AMCL_ROBOT = '/unitree/slam_relocation/points'
 TOLERANCE_ORIENTATION_PONT_RAD = 0.40
 # Vague 7 (section 14.6 du plan) : course:= (et la variable G1_COURSE, que g1-guide navigation
 # --course oui|non pose) ; oui et non sont acceptés comme true et false
+# Marche (correction du 16/12/2026). « droite » : les fichiers de réglages (vy_max 0, le robot
+# pivote vers son chemin puis avance face à lui). « diagonale » : les réglages du contrôleur
+# d'avant le 16/12 (pas de côté jusqu'à la moitié de la vitesse d'avance, rotation freinée par le
+# TwirlingCritic, cap libre jusqu'à 57° du chemin).
+# Défaut : diagonale, la marche connue. La marche droite se demande (G1_MARCHE=droite,
+# marche:=droite, g1-jetson --marche droite) : elle réussit tous les critères lancés le 16/12
+# sauf le 24 (pire cas des passants : le robot avançait encore au contact, 4 fois en 10 trajets ;
+# 0 en diagonale). C'est à l'utilisateur de la choisir pour son lieu.
+MARCHES = ('droite', 'diagonale')
+MARCHE_PAR_DEFAUT = 'diagonale'
+MARCHE_DIAGONALE = {
+    # MPPI seul, sans le pivot sur place (RotationShimController) de la marche droite
+    'FollowPath.plugin': 'nav2_mppi_controller::MPPIController',
+    # le vérificateur de progrès d'avant : seul le déplacement compte (0,5 m en 15 s)
+    'progress_checker.plugin': 'nav2_controller::SimpleProgressChecker',
+    'FollowPath.TwirlingCritic.cost_weight': 10.0,
+    'FollowPath.PathAngleCritic.cost_weight': 2.0,
+    'FollowPath.PathAngleCritic.max_angle_to_furthest': 1.0,
+    'FollowPath.PathAlignCritic.offset_from_furthest': 20,
+    'FollowPath.GoalAngleCritic.threshold_to_consider': 0.5,
+}
+MARCHE_DIAGONALE_VY_SUR_VX = 0.5     # vy_max = la moitié de vx_max (0,2 pour 0,4 ; 0,25 pour 0,5)
 COURSES = ('auto', 'true', 'false')
 ALIAS_COURSE = {'oui': 'true', 'non': 'false', '1': 'true', '0': 'false'}
 # Copies de atelier.lieu.pilotage, si atelier manque (le conteneur l'a toujours)
@@ -234,7 +294,7 @@ def noeuds_localisation(localisation, simu, dossier, etage, partage_g1_nav, nuag
               'repere_unitree': repere, 'use_sim_time': simu}
     if localisation == 'unitree':
         carte = carte_pour_reperage(dossier, repetition=simu)
-        relais.update(carte=carte or '', nuage=nuage or '/unitree/slam_relocation/points')
+        relais.update(carte=carte or '', **reglages_nuage(simu, nuage, NUAGE_REPETITION))
         if not carte:
             actions.append(LogInfo(msg='g1_nav : ce lieu n\'a pas de carte_unitree (scan du '
                                        'robot) : « Repérer le robot » échouera. Faites d\'abord '
@@ -244,12 +304,8 @@ def noeuds_localisation(localisation, simu, dossier, etage, partage_g1_nav, nuag
                                    f'{carte or "aucune"}, repère d\'Unitree ({repere[0]:g} ; '
                                    f'{repere[1]:g} ; {repere[2]:g})'))
     else:
-        source = nuage or (NUAGE_AMCL_REPETITION if simu else NUAGE_AMCL_ROBOT)
-        relais.update(nuage=source, points_repere='capteur' if simu or nuage else 'auto')
-        if not simu and not nuage:
-            actions.append(LogInfo(msg='g1_nav : amcl sur le vrai robot : la source du nuage est '
-                                       'à déterminer (section 10.9 du plan) ; donnez-la avec '
-                                       'nuage:='))
+        relais.update(points_repere='capteur')
+        relais.update(**reglages_nuage(simu, nuage, NUAGE_AMCL_REPETITION))
     actions.append(Node(package='g1_nav', executable='odom_vers_tf', name='odom_vers_tf',
                         output='screen', parameters=[relais]))
     if not simu:
@@ -317,12 +373,17 @@ def _valeur_parametre(valeur):
     return str(valeur)
 
 
-def noeud_g1_nav(executable, module, nom, parametres):
+# Délai avant de relancer un nœud qui s'est arrêté (noeud_g1_nav, relance=True)
+DELAI_RELANCE_S = 2.0
+
+
+def noeud_g1_nav(executable, module, nom, parametres, relance=False):
     """
     Nœud de g1_nav (vague 4 : detecteur_personnes, faux_visiteur).
 
     Si l'exécutable n'est pas encore installé (g1_nav compilé avant son ajout : ws/install d'avant
-    la vague 4), il est lancé par python3 -m, avec les mêmes paramètres.
+    la vague 4), il est lancé par python3 -m, avec les mêmes paramètres. relance : s'il s'arrête
+    tout seul, ros2 launch le relance après DELAI_RELANCE_S (jamais pendant l'arrêt du lancement).
     """
     from ament_index_python.packages import get_package_prefix, PackageNotFoundError
     try:
@@ -331,11 +392,47 @@ def noeud_g1_nav(executable, module, nom, parametres):
         installe = False
     if installe:
         return Node(package='g1_nav', executable=executable, name=nom, output='screen',
-                    parameters=[parametres])
+                    parameters=[parametres], respawn=relance, respawn_delay=DELAI_RELANCE_S)
     commande = [sys.executable, '-m', module, '--ros-args', '-r', f'__node:={nom}']
     for cle, valeur in parametres.items():
         commande += ['-p', f'{cle}:={_valeur_parametre(valeur)}']
-    return ExecuteProcess(cmd=commande, name=nom, output='screen')
+    return ExecuteProcess(cmd=commande, name=nom, output='screen', respawn=relance,
+                          respawn_delay=DELAI_RELANCE_S)
+
+
+def choisir_marche(texte):
+    """marche:= (ou G1_MARCHE) vérifiée : droite ou diagonale (vide : MARCHE_PAR_DEFAUT)."""
+    marche = str(texte or '').strip().lower() or MARCHE_PAR_DEFAUT
+    if marche not in MARCHES:
+        raise ErreurNavigation(f'marche:={texte} inconnue : droite (le robot avance face à son '
+                               'chemin) ou diagonale (la marche d\'avant le 16/12, avec le pas '
+                               'de côté)')
+    return marche
+
+
+def reglages_marche(marche, reglages, vitesses=None):
+    """
+    Paramètres en plus du controller_server pour la marche demandée, par nœud.
+
+    droite : {} (les fichiers de réglages). diagonale (défaut) : MARCHE_DIAGONALE, et vy_max à la
+    moitié du vx_max en vigueur (celui de vitesses_nav2 quand vitesse_max:= l'a baissé, sinon
+    celui du fichier) : exactement le contrôleur d'avant le 16/12/2026.
+    """
+    if marche != 'diagonale':
+        return {}
+    vx_max = vitesse_max_nav2(reglages, vitesses)
+    return {'controller_server': dict(
+        MARCHE_DIAGONALE,
+        **{'FollowPath.vy_max': round(vx_max * MARCHE_DIAGONALE_VY_SUR_VX, 3) + 0.0})}
+
+
+def fusionner_parametres(*groupes):
+    """{nœud: paramètres} réunis ; à clé égale, le dernier groupe l'emporte."""
+    reunis = {}
+    for groupe in groupes:
+        for noeud, parametres in (groupe or {}).items():
+            reunis.setdefault(noeud, {}).update(parametres)
+    return reunis
 
 
 def vitesse_max_nav2(reglages, vitesses=None):
@@ -359,8 +456,9 @@ def vitesses_nav2(reglages, plafonds):
     """
     vitesse_max:= (vague 5) : vitesses maximales de Nav2 baissées comme les plafonds du pont.
 
-    Renvoie {nœud: paramètres} pour le controller_server (FollowPath.vx_max, vy_max, wz_max) et le
-    velocity_smoother (max_velocity, min_velocity), ou {} sans vitesse_max. Le rapport est
+    Renvoie {nœud: paramètres} pour le controller_server (FollowPath.vx_max, vy_max, wz_max, et la
+    vitesse du pivot sur place rotate_to_heading_angular_vel) et le velocity_smoother
+    (max_velocity, min_velocity), ou {} sans vitesse_max. Le rapport est
     vitesse_max / vx_max du fichier (au plus 1) : vx_max de Nav2 vaut alors vitesse_max, et vy,
     wz baissent d'autant. Le modèle de MPPI reste juste. Attention : avec le pont, une consigne
     ralentie sous sa vitesse minimale (0,2 m/s) est remontée à 0,2 : les zones « ralentir » du
@@ -379,9 +477,11 @@ def vitesses_nav2(reglages, plafonds):
     def baisser(valeur):
         return round(float(valeur) * part, 3) + 0.0       # + 0.0 : jamais de -0.0
 
+    # rotate_to_heading_angular_vel : le pivot sur place de la marche droite, baissé comme wz_max
+    axes = ('vx_max', 'vy_max', 'wz_max', 'rotate_to_heading_angular_vel')
     return {
         'controller_server': {f'FollowPath.{axe}': baisser(suivi[axe])
-                              for axe in ('vx_max', 'vy_max', 'wz_max')},
+                              for axe in axes if axe in suivi},
         'velocity_smoother': {'max_velocity': [baisser(v) for v in lisseur['max_velocity']],
                               'min_velocity': [baisser(v) for v in lisseur['min_velocity']]},
     }
@@ -513,6 +613,8 @@ def _lancer(context):
     personnes = LaunchConfiguration('personnes', default='true').perform(context) != 'false'
     course = LaunchConfiguration('course', default=os.environ.get('G1_COURSE') or 'auto') \
         .perform(context)
+    marche = choisir_marche(LaunchConfiguration(
+        'marche', default=os.environ.get('G1_MARCHE') or MARCHE_PAR_DEFAUT).perform(context))
 
     partage_g1_nav = Path(get_package_share_directory('g1_nav'))
     nom_reglages = 'nav2_g1_simu.yaml' if localisation == 'simu' else 'nav2_g1_reel.yaml'
@@ -575,9 +677,23 @@ def _lancer(context):
         actions.append(LogInfo(msg='g1_nav : vitesse_max ignorée : pas de pont dans ce lancement'))
 
     if moteur == 'nav2':
+        # Correction du 15/12/2026 : la carte du lieu corrigée par ce que le robot voit, pour le
+        # calcul du chemin (static_layer de la carte de coût globale : map_topic /carte_vivante).
+        # Relancée si elle s'arrête : sans elle, le calcul du chemin garderait pour toujours la
+        # dernière carte corrigée (un disque ouvert là où le robot n'est plus).
+        actions.append(noeud_g1_nav('carte_vivante', 'g1_nav.carte_vivante', 'carte_vivante',
+                                    {'lieu': str(dossier), 'etage': etage, 'use_sim_time': simu},
+                                    relance=True))
+        # 16/12/2026 : marche diagonale (défaut), ou droite sur demande (les fichiers de réglages)
+        actions.append(LogInfo(msg=(
+            'g1_nav : marche droite (G1_MARCHE=droite ou marche:=droite) : le robot pivote sur '
+            'place vers son chemin, puis avance face à lui' if marche == 'droite' else
+            'g1_nav : marche diagonale : la marche d\'avant le 16/12, avec le pas de côté '
+            '(la marche droite : G1_MARCHE=droite)')))
         actions += noeuds_nav2(reglages, simu,
                                str(fichier_config(partage_g1_nav, 'naviguer_par_poses.xml')),
-                               vitesses)
+                               fusionner_parametres(
+                                   vitesses, reglages_marche(marche, reglages, vitesses)))
 
     # Vague 4 (section 11.4) : le détecteur de personnes au LiDAR, pour le guide
     # Correction du 01/11/2026 (section 12.15) : avec le pont, le guide suit son verrou et son état
@@ -586,6 +702,9 @@ def _lancer(context):
                         'use_sim_time': simu, 'suivre_pont': bool(pont)}
     if moteur == 'nav2':     # le ralenti pour le visiteur se calcule sur la vitesse réelle
         parametres_guide['vitesse_max_nav2'] = vitesse_max_nav2(reglages, vitesses)
+        # marche droite : le robot pivote sur place avant d'avancer, le guide compte ce pivot
+        # comme un progrès ; marche diagonale : le guide du 15/12, sans cette règle
+        parametres_guide['pivot_progres'] = marche == 'droite'
     if pont:                 # vague 5 : rotation finale et ralenti à travers le pont
         parametres_guide.update(reglages_guide_pont(parametres_guide.get('vitesse_max_nav2', 0.0)))
         if moteur == 'nav2':
@@ -643,8 +762,9 @@ def generate_launch_description():
                         'sauf en localisation simu.'),
         DeclareLaunchArgument(
             'nuage', default_value='',
-            description='Sujet du nuage donné au relais (vide : /unitree/slam_relocation/points ; '
-                        'amcl en répétition : /g1_jumeau/points).'),
+            description='Sujet du nuage donné au relais (vide : sur le robot, le LiDAR brut '
+                        '/utlidar/cloud_livox_mid360 ; en répétition, '
+                        '/unitree/slam_relocation/points, ou /g1_jumeau/points avec amcl).'),
         DeclareLaunchArgument(
             'personnes', default_value='true', choices=['true', 'false'],
             description='Détecteur de personnes au LiDAR (/personnes/lidar), pour que le guide '
@@ -655,6 +775,12 @@ def generate_launch_description():
                         'ou la variable G1_COURSE) : le réglage robot.course du lieu (oui par '
                         'défaut) ; true : marche normale et course ; false : marche normale '
                         'seulement. Le mode se choisit à la télécommande.'),
+        DeclareLaunchArgument(
+            'marche',
+            default_value=EnvironmentVariable('G1_MARCHE', default_value=MARCHE_PAR_DEFAUT),
+            description='diagonale (défaut, ou la variable G1_MARCHE) : la marche d\'avant le '
+                        '16/12/2026, avec le pas de côté. droite : le robot pivote sur place '
+                        'vers son chemin puis avance face à lui.'),
         DeclareLaunchArgument(
             'vitesse_max', default_value='',
             description='Vitesse maximale en m/s pour les premiers essais (ex. 0.2) : les '
