@@ -1,0 +1,1431 @@
+{
+  "schema_version": 1,
+  "institution": "ESME Sudria",
+  "collected_at": "2026-11-06",
+  "method": "Fiches synthétiques reformulées pour l’orientation JPO, pages officielles vérifiées individuellement ; pas de copie intégrale. Les exemples sont des projets présentés, pas des réalisations promises à chaque étudiant.",
+  "documents": [
+    {
+      "id": "ecole",
+      "title": "Présentation de l’ESME Sudria",
+      "url": "https://www.esme.fr/",
+      "checked_at": "2026-10-27",
+      "text": "L’ESME Sudria est une école privée d’ingénieurs généralistes. Elle propose un cursus ingénieur après le bac, des bachelors et des MSc. Ses implantations sont Paris, Bordeaux, Lille et Lyon ; Paris comprend les sites Centre et Ivry. La formation permet d’explorer plusieurs domaines technologiques avant de construire sa spécialisation.",
+      "keywords": [
+        "presentation",
+        "ecole",
+        "choisir",
+        "decouvrir",
+        "orientation",
+        "generaliste",
+        "campus"
+      ]
+    },
+    {
+      "id": "histoire",
+      "title": "Fondation et histoire",
+      "url": "https://www.esme.fr/celebrations-120-ans/",
+      "checked_at": "2026-10-27",
+      "text": "Joachim Sudria a fondé l’école en 1905. L’anniversaire des 120 ans correspond à 2025, pas à une ancienneté à répéter sans date. Repères publiés : reconnaissance par l’État en 1922 ; création de l’AIESME en 1921 ; ouverture du site d’Ivry en 1991 ; apprentissage en 2002 ; implantation à Lille et Lyon en 2011, à Bordeaux en 2017 ; statut de société à mission en 2021 ; inauguration du campus Paris-Fleurus en 2022.",
+      "keywords": [
+        "histoire",
+        "creation",
+        "fondateur",
+        "joachim",
+        "sudria",
+        "origine",
+        "anciennete",
+        "date",
+        "age",
+        "anniversaire"
+      ],
+      "intent": "history"
+    },
+    {
+      "id": "diplome",
+      "title": "Statut et reconnaissance du diplôme",
+      "url": "https://www.esme.fr/ecole-ingenieur/reconnaissance-academique-labels/",
+      "checked_at": "2026-10-27",
+      "text": "L’école se présente comme privée et reconnue par l’État. Elle indique que la CTI a renouvelé son accréditation en 2025 pour cinq ans. Le diplôme d’ingénieur doit être distingué des bachelors et des titres préparés en MSc : leurs reconnaissances ne sont pas interchangeables. La page mentionne aussi ISO 9001:2015. Pour une habilitation précise par formation, site ou rentrée, demander le détail aux admissions plutôt que généraliser à tous les diplômes.",
+      "keywords": [
+        "diplome",
+        "reconnaissance",
+        "cti",
+        "accredite",
+        "habilitation",
+        "etat",
+        "prive",
+        "certification",
+        "label"
+      ],
+      "intent": "diploma"
+    },
+    {
+      "id": "ingenieur",
+      "title": "Organisation du cursus ingénieur",
+      "url": "https://www.esme.fr/formation-ingenieur/cursus-ingenieur/",
+      "checked_at": "2026-10-27",
+      "text": "Le cursus ingénieur comprend cinq années après le bac : deux années de prépa intégrée pour les bases scientifiques, puis trois de cycle ingénieur. Le parcours combine projets, stages, international et spécialisation. La formation reste généraliste tout en permettant d’approfondir un domaine en quatrième et cinquième années. La quatrième année du cursus correspond à la deuxième année du cycle ingénieur. Un parcours en anglais existe.",
+      "keywords": [
+        "ingenieur",
+        "cursus",
+        "duree",
+        "ans",
+        "prepa",
+        "cycle",
+        "organisation",
+        "programme",
+        "bac",
+        "specialisation"
+      ],
+      "programs": [
+        "ingenieur",
+        "prepa"
+      ]
+    },
+    {
+      "id": "prepa",
+      "title": "Prépa intégrée : matières et accompagnement",
+      "url": "https://www.esme.fr/formation-ingenieur/cycle-prepa/",
+      "checked_at": "2026-11-06",
+      "text": "La prépa intégrée dure deux ans et existe à Paris, Bordeaux, Lille et Lyon, en français ou en section anglophone. Elle comprend mathématiques, physique, électrotechnique, programmation Python, algorithmique, langues et communication, avec projets et stages. Six parcours de découverte aident à explorer les domaines avant la spécialisation. Le dispositif Booster occupe les quatre premières semaines : positionnement, adaptation et consolidation selon les spécialités suivies au lycée. Des enseignements de méthodologie et du soutien sont annoncés.",
+      "keywords": [
+        "prepa",
+        "preparation",
+        "matieres",
+        "cours",
+        "python",
+        "maths",
+        "physique",
+        "soutien",
+        "booster",
+        "difficulte",
+        "anglais"
+      ],
+      "programs": [
+        "ingenieur",
+        "prepa"
+      ]
+    },
+    {
+      "id": "cycle-ingenieur",
+      "title": "Cycle ingénieur : professionnalisation",
+      "url": "https://www.esme.fr/formation-ingenieur/cycle-ingenieur/",
+      "checked_at": "2026-10-27",
+      "text": "Le cycle ingénieur dure trois ans et réunit un socle commun, des projets, un séjour d’études à l’étranger, une spécialisation et des stages. Des mineures permettent d’explorer aussi l’éloquence, le management, l’entrepreneuriat, la programmation ou la robotique. La page présente notamment un stage technique de quinze semaines en quatrième année. Les majeures permettent ensuite de construire un profil professionnel dans six domaines.",
+      "keywords": [
+        "cycle",
+        "ingenieur",
+        "mineures",
+        "stage",
+        "technique",
+        "quatrieme",
+        "annee",
+        "entreprise",
+        "professionnalisation"
+      ],
+      "programs": [
+        "ingenieur",
+        "prepa"
+      ]
+    },
+    {
+      "id": "apprentissage",
+      "title": "Diplôme d’ingénieur en apprentissage",
+      "url": "https://www.esme.fr/formation-apprentissage/cycle-ingenieur/",
+      "checked_at": "2026-10-27",
+      "text": "La formation ingénieur par apprentissage dure trois ans. La page propose : management de la transition énergétique à Paris et Lille ; systèmes embarqués et transports intelligents à Paris ; ingénierie et pilotage des systèmes d’information à Paris. Elle mentionne un niveau bac+2 ou bac+3 scientifique ou technique, moins de 30 ans à la signature et un contrat de trois ans avant la rentrée. Le site annonce une scolarité financée, une rémunération, un double tutorat et 12 semaines à l’étranger. Faire confirmer les exceptions et conditions individuelles par les admissions.",
+      "keywords": [
+        "alternance",
+        "apprentissage",
+        "ingenieur",
+        "entreprise",
+        "salaire",
+        "gratuit",
+        "age",
+        "contrat",
+        "paris",
+        "lille"
+      ],
+      "programs": [
+        "ingenieur",
+        "prepa"
+      ],
+      "intent": "apprenticeship"
+    },
+    {
+      "id": "admission-bac",
+      "title": "Admission ingénieur après le bac",
+      "url": "https://www.esme.fr/formation-ingenieur/ecole-ingenieur-post-bac/",
+      "checked_at": "2026-10-27",
+      "text": "Après une terminale générale, l’accès au cursus ingénieur passe par le Concours Advance sur Parcoursup. La page demande au moins une spécialité scientifique parmi mathématiques, NSI, physique-chimie, sciences de l’ingénieur ou SVT. Ne pas affirmer que la spécialité mathématiques est toujours obligatoire : la page présente aussi le cas sans cette spécialité et recommande alors les mathématiques complémentaires. La sélection comprend dossier, écrits et oral ; les Grands Classés sont dispensés d’écrits, pas de l’oral. Les échéances dépendent du calendrier de candidature de la rentrée concernée.",
+      "keywords": [
+        "admission",
+        "bac",
+        "terminale",
+        "parcoursup",
+        "advance",
+        "concours",
+        "specialites",
+        "maths",
+        "nsi",
+        "svt",
+        "candidature",
+        "inscription"
+      ],
+      "programs": [
+        "ingenieur",
+        "prepa"
+      ],
+      "intent": "admission"
+    },
+    {
+      "id": "admission-parallele",
+      "title": "Réorientation après bac, bac+1 ou bac+2",
+      "url": "https://www.esme.fr/formation-ingenieur/admission-parallele-ecole-ingenieur/",
+      "checked_at": "2026-10-27",
+      "text": "Advance Parallèle est la plateforme citée pour les admissions hors procédure post-bac classique. Selon le dossier : un bac général scientifique sans année supérieure validée peut conduire à la première année de prépa ; une première année scientifique validée peut permettre la deuxième année de prépa ; deux années scientifiques ou technologiques validées, comme BUT 2 ou L2, peuvent permettre l’entrée en première année de cycle ingénieur. Ce sont des voies de candidature, pas une admission automatique ni une garantie d’équivalence.",
+      "keywords": [
+        "admission",
+        "parallele",
+        "reorientation",
+        "bac+1",
+        "bac+2",
+        "but",
+        "licence",
+        "l1",
+        "l2",
+        "changement",
+        "dossier"
+      ],
+      "programs": [
+        "ingenieur",
+        "prepa"
+      ],
+      "intent": "admission"
+    },
+    {
+      "id": "admission-cpge",
+      "title": "Admission après une prépa scientifique",
+      "url": "https://www.esme.fr/formation-ingenieur/ecole-ingenieur-apres-cpge/",
+      "checked_at": "2026-10-27",
+      "text": "Après deux années de CPGE scientifique, la page présente le concours CPGE EPITA–IPSA–ESME pour entrer en première année du cycle ingénieur. Elle annonce trois écrits et deux oraux. Les disciplines et coefficients dépendent des modalités du concours ; consulter la session visée avant de fournir un calendrier ou une combinaison d’épreuves précise.",
+      "keywords": [
+        "admission",
+        "cpge",
+        "prepa",
+        "externe",
+        "concours",
+        "mp",
+        "mpi",
+        "pc",
+        "psi",
+        "pt",
+        "tsi",
+        "scientifique"
+      ],
+      "programs": [
+        "ingenieur",
+        "prepa"
+      ],
+      "intent": "admission"
+    },
+    {
+      "id": "admission-bac3",
+      "title": "Admission avec BUT, licence ou master",
+      "url": "https://www.esme.fr/formation-ingenieur/admission-cycle-ingenieur/",
+      "checked_at": "2026-10-27",
+      "text": "La page cite, pour candidater en première année du cycle ingénieur : BUT GEII, mesures physiques ou réseaux et télécommunications, prépa ATS, L3 scientifique ou technologique, CPUGE scientifique. Pour la deuxième année, elle mentionne des masters scientifiques dans les domaines électronique, énergie, automatisme, informatique, signal, image ou réseaux, ainsi qu’un MSc M2. Les candidatures passent par Advance Parallèle. Le niveau d’entrée et l’admissibilité dépendent du dossier : le robot ne peut pas accepter un candidat à la place du jury.",
+      "keywords": [
+        "admission",
+        "but",
+        "bac+3",
+        "bac+4",
+        "licence",
+        "master",
+        "ats",
+        "geii",
+        "mesures",
+        "physiques",
+        "l3",
+        "m1",
+        "m2",
+        "dossier"
+      ],
+      "programs": [
+        "ingenieur",
+        "prepa"
+      ],
+      "intent": "admission"
+    },
+    {
+      "id": "tarifs-ingenieur",
+      "title": "Tarifs ingénieur 2026–2027",
+      "url": "https://www.esme.fr/formation-ingenieur/tarifs-financement/",
+      "checked_at": "2026-10-27",
+      "text": "Tarifs du cursus ingénieur pour l’année scolaire 2026–2027 : 10 240 € pour chacune des deux années de prépa (INGÉ SUP et INGÉ SPE) ; 12 290 € pour chacune des trois années du cycle ingénieur (INGÉ 1, 2 et 3). La première année accélérée de rentrée décalée est affichée à 7 650 €. Le paiement peut être réparti en quatre ou neuf prélèvements selon les modalités de l’école. Ces montants sont annuels, concernent le cursus ingénieur et cette année scolaire.",
+      "keywords": [
+        "tarifs",
+        "prix",
+        "frais",
+        "cout",
+        "scolarite",
+        "combien",
+        "payer",
+        "ingenieur",
+        "prepa",
+        "sup",
+        "spe",
+        "2026",
+        "2027"
+      ],
+      "valid_for": "2026-2027",
+      "programs": [
+        "ingenieur",
+        "prepa"
+      ],
+      "intent": "fees"
+    },
+    {
+      "id": "financement-ingenieur",
+      "title": "Bourses et financement ingénieur",
+      "url": "https://www.esme.fr/formation-ingenieur/tarifs-financement/",
+      "checked_at": "2026-10-27",
+      "text": "Aides mentionnées : bourses publiques, Fondation ESME, prêts et apprentissage. La Fondation soutient les quatre premières années selon revenus et mérite, pour un quart à la moitié des frais annoncés. L’échéance publiée du 5 octobre 2026 est déjà passée au 27 octobre : ne pas annoncer des candidatures encore ouvertes. Demander au campus les dispositifs restants et l’éligibilité individuelle.",
+      "keywords": [
+        "bourse",
+        "financement",
+        "crous",
+        "fondation",
+        "aide",
+        "pret",
+        "revenus",
+        "merite"
+      ],
+      "programs": [
+        "ingenieur",
+        "prepa"
+      ],
+      "intent": "fees"
+    },
+    {
+      "id": "bachelors",
+      "title": "Bachelors : offre et diplômes",
+      "url": "https://www.esme.fr/formation-bachelors/cursus-bachelor/",
+      "checked_at": "2026-10-27",
+      "text": "La page décrit des études de trois ans après le bac, un semestre à l’étranger en deuxième année et une possibilité d’alternance en troisième année. À Paris : Cybersécurité et Objets connectés et Smart Tech & Objets connectés, présentés avec grade de licence et accréditation CTI ; IA Tech & Créa, présenté comme bachelor en ingénierie ; Chef de projet en énergie, titre RNCP niveau 6. À Lyon : Énergies du futur, titre RNCP niveau 6. À Bordeaux : Systèmes aéronautiques et spatiaux, titre RNCP niveau 6. Ne pas dire que tous les bachelors ont le même statut de diplôme.",
+      "keywords": [
+        "bachelor",
+        "bac+3",
+        "duree",
+        "formations",
+        "diplomes",
+        "licence",
+        "rncp",
+        "cybersecurite",
+        "smart",
+        "tech",
+        "energies",
+        "ia",
+        "crea",
+        "aeronautique"
+      ],
+      "programs": [
+        "bachelor"
+      ],
+      "intent": "bachelor"
+    },
+    {
+      "id": "tarifs-bachelor",
+      "title": "Bachelor : tarif publié ancien",
+      "url": "https://www.esme.fr/formation-bachelors/prix-tarifs-financement/",
+      "checked_at": "2026-10-27",
+      "text": "La page affiche 7 845 € par année de bachelor pour 2025–2026, en précisant un paiement en une fois ; elle propose aussi quatre ou neuf prélèvements. C’est un tarif historique, pas un montant 2026–2027 confirmé. Pour un coût actuel ou une prochaine rentrée, renvoyer aux admissions. Elle mentionne bourses internes, aides selon situation et alternance possible en troisième année ; l’accès à chaque aide doit être vérifié pour le cursus et le campus.",
+      "keywords": [
+        "bachelor",
+        "tarifs",
+        "prix",
+        "cout",
+        "frais",
+        "scolarite",
+        "combien",
+        "2025",
+        "2026",
+        "2027"
+      ],
+      "valid_for": "2025-2026 uniquement, historique",
+      "programs": [
+        "bachelor"
+      ],
+      "intent": "fees"
+    },
+    {
+      "id": "bachelor-admission-limites",
+      "title": "Bachelor : admission et pages divergentes",
+      "url": "https://www.esme.fr/formation-bachelors/admissions/",
+      "checked_at": "2026-10-27",
+      "text": "La page d’admission évoque notamment le bac général avec une spécialité scientifique et le bac STI2D, des sélections sur dossier et entretien et, selon les formations, une entrée après bac+2. Elle contient encore une restriction de candidatures hors UE pour septembre 2025 et des intitulés différents de la page générale actuelle. Ne pas appliquer cette restriction à une autre rentrée ni garantir un campus ou une procédure à partir de cette page seule. Demander le bachelor, le campus et l’année avant d’orienter le candidat.",
+      "keywords": [
+        "bachelor",
+        "admission",
+        "sti2d",
+        "bac+2",
+        "candidature",
+        "etranger",
+        "hors",
+        "ue",
+        "procedure",
+        "parcoursup"
+      ],
+      "programs": [
+        "bachelor"
+      ],
+      "intent": "admission"
+    },
+    {
+      "id": "msc",
+      "title": "MSc : programmes, durée et campus",
+      "url": "https://www.esme.fr/formation-master/cursus-master-of-science/",
+      "checked_at": "2026-10-27",
+      "text": "Le site présente trois MSc en deux ans, en alternance, avec un titre RNCP niveau 7 annoncé : Manager Cybersécurité & Data à Paris-Ivry ; Stratégie & Business des Énergies du futur à Paris-Ivry et Lyon ; Manager Industrie Aéronautique à Bordeaux, avec l’ISG. Pour les deux premiers, il indique une semaine école et trois semaines entreprise ; pour l’aéronautique, un jour école et quatre jours entreprise plus sept semaines à temps plein école. Les profils d’entrée cités comprennent BUT, licence professionnelle et L3 scientifique. Un titre RNCP niveau 7 n’est pas à présenter automatiquement comme un diplôme d’ingénieur ou un master universitaire.",
+      "keywords": [
+        "msc",
+        "master",
+        "science",
+        "bac+5",
+        "rncp",
+        "alternance",
+        "cybersecurite",
+        "data",
+        "energie",
+        "aeronautique",
+        "rythme",
+        "admission"
+      ],
+      "programs": [
+        "msc"
+      ],
+      "intent": "msc"
+    },
+    {
+      "id": "financement-msc",
+      "title": "MSc en apprentissage : financement",
+      "url": "https://www.esme.fr/formation-master/prix-tarifs-financement/",
+      "checked_at": "2026-10-27",
+      "text": "La page présente les MSc comme suivis en apprentissage : les frais de scolarité sont pris en charge par l’entreprise via son OPCO et l’apprenti bénéficie d’une rémunération. Elle précise que la CVEC reste à régler, sous réserve des règles individuelles d’exonération à vérifier. Ne pas inventer un salaire net ou un tarif de CVEC : la rémunération dépend de l’âge, de l’année et du contrat, et les montants évoluent. Le service relations entreprises accompagne la recherche d’un employeur sans promettre un contrat à chaque candidat.",
+      "keywords": [
+        "msc",
+        "prix",
+        "frais",
+        "cout",
+        "financement",
+        "cvec",
+        "opc",
+        "o",
+        "entreprise",
+        "remuneration",
+        "salaire",
+        "apprentissage"
+      ],
+      "programs": [
+        "msc"
+      ],
+      "intent": "fees"
+    },
+    {
+      "id": "international",
+      "title": "Séjours internationaux et cursus en anglais",
+      "url": "https://www.esme.fr/ecole/international/",
+      "checked_at": "2026-10-27",
+      "text": "Le site annonce 101 universités partenaires sur cinq continents et un semestre à l’étranger dans le cycle ingénieur et les bachelors. Le parcours ingénieur en anglais peut commencer dès la prépa. Trois majeures anglophones sont citées sur cette page : Cybersecurity, Power Conversion & Renewable Energy et Smart & Secure IoT for Innovation and Defense Systems. Les accords, places et affectations dépendent du parcours ; ne pas promettre une université ou un pays précis à chaque étudiant. Les intitulés peuvent différer du catalogue des majeures et doivent être confirmés.",
+      "keywords": [
+        "international",
+        "etranger",
+        "erasmus",
+        "pays",
+        "semestre",
+        "anglais",
+        "partenaires",
+        "universites",
+        "voyage",
+        "mobilite"
+      ],
+      "intent": "international"
+    },
+    {
+      "id": "doubles-diplomes",
+      "title": "Doubles diplômes et poursuite d’études",
+      "url": "https://www.esme.fr/formation-ingenieur/doubles-diplomes/",
+      "checked_at": "2026-10-27",
+      "text": "Des doubles diplômes permettent de compléter le diplôme d’ingénieur par une autre compétence, en France ou à l’étranger. La page en annonce 25, dont des possibilités en recherche et spécialisation. Elle cite 15 diplômes dans dix universités étrangères, tandis que la page internationale évoque onze possibilités à l’étranger : ne pas fusionner ces décomptes ni promettre une place. Les partenaires, prérequis et procédures doivent être confirmés auprès de l’école pour l’année et le projet de l’étudiant.",
+      "keywords": [
+        "double",
+        "diplome",
+        "doubles",
+        "diplomes",
+        "master",
+        "recherche",
+        "partenaire",
+        "universite",
+        "international",
+        "poursuite"
+      ],
+      "intent": "international"
+    },
+    {
+      "id": "vie-associative",
+      "title": "Associations, BDE et vie étudiante",
+      "url": "https://www.esme.fr/ecole-ingenieur/vie-associative/",
+      "checked_at": "2026-10-27",
+      "text": "La page annonce environ 60 associations et des Bureaux des Élèves sur les campus. Elle décrit forums associatifs, intégration intercampus, galas, spectacles et compétitions. L’engagement associatif permet de développer projets collectifs, responsabilités et rencontres au-delà des cours. Le nombre et l’activité des associations changent : les noms et événements exacts d’un campus doivent être demandés à son BDE ou aux équipes sur place.",
+      "keywords": [
+        "associations",
+        "bde",
+        "vie",
+        "etudiante",
+        "etudiants",
+        "integration",
+        "gala",
+        "soirees",
+        "clubs",
+        "sport",
+        "campus"
+      ],
+      "intent": "life"
+    },
+    {
+      "id": "logement",
+      "title": "Logement et accompagnement quotidien",
+      "url": "https://www.esme.fr/ecole-ingenieur/mode-emploi/",
+      "checked_at": "2026-10-27",
+      "text": "L’ESME mentionne des résidences ou plateformes partenaires pour aider à trouver un logement ; cela ne garantit pas l’attribution d’une chambre. Chaque campus dispose d’un accompagnement administratif. La page renvoie vers la CAF pour les aides au logement et vers Visale pour la garantie ; l’éligibilité individuelle doit être vérifiée auprès des organismes. Elle indique aussi des espaces de restauration avec micro-ondes. Ne pas annoncer un loyer, une chambre disponible ou un montant d’aide sans vérification.",
+      "keywords": [
+        "logement",
+        "residence",
+        "chambre",
+        "loyer",
+        "caf",
+        "apl",
+        "als",
+        "visale",
+        "restauration",
+        "repas",
+        "microondes",
+        "accompagnement"
+      ],
+      "intent": "housing"
+    },
+    {
+      "id": "handicap-sport",
+      "title": "Handicap, aménagements et sport",
+      "url": "https://www.esme.fr/ecole-ingenieur/mode-emploi/",
+      "checked_at": "2026-10-27",
+      "text": "La page décrit une référente handicap et un accompagnement des aménagements. Elle mentionne des équipements accessibles et la possibilité d’un tiers-temps sur justificatif médical, à étudier avec l’équipe, sans garantie automatique du robot. Le Bureau des Sports propose des activités et compétitions ; un accompagnement des sportifs de haut niveau peut permettre des adaptations d’emploi du temps. Les conditions pratiques sont à demander au campus.",
+      "keywords": [
+        "handicap",
+        "accessibilite",
+        "pmr",
+        "dys",
+        "tiers",
+        "temps",
+        "amenagement",
+        "sport",
+        "bds",
+        "haut",
+        "niveau"
+      ],
+      "intent": "accessibility"
+    },
+    {
+      "id": "fablab",
+      "title": "E-Smart Lab et fabrication numérique",
+      "url": "https://www.esme.fr/ecole-ingenieur/laboratoire-fabrication-numerique/",
+      "checked_at": "2026-11-06",
+      "text": "Les E-Smart Lab permettent aux étudiants de fabriquer et tester leurs idées : programmation, électronique, capteurs, automatique et prototypage. Les ateliers sont animés par l’école et la Maker Team étudiante, et sont accessibles aux débutants. Le matériel présenté comprend des imprimantes 3D, une découpe laser et des plateformes Arduino ou Raspberry Pi. On peut donc relier un cours à un objet qui fonctionne et apprendre avec d’autres étudiants. Les équipements et conditions d’accès se vérifient selon le campus.",
+      "keywords": [
+        "bricoler",
+        "construire",
+        "fabriquer",
+        "prototype",
+        "atelier",
+        "fablab",
+        "maker",
+        "smart",
+        "pratique",
+        "debutant",
+        "arduino",
+        "raspberry",
+        "imprimante",
+        "3d"
+      ]
+    },
+    {
+      "id": "pedagogie",
+      "title": "Pédagogie par projets",
+      "url": "https://www.esme.fr/pedagogie-projet/",
+      "checked_at": "2026-11-06",
+      "text": "À l’ESME, les cours scientifiques se prolongent par des travaux pratiques et des projets : concevoir une solution, fabriquer ou programmer un prototype, le tester puis l’améliorer en équipe. Les enseignants, chercheurs et intervenants accompagnent les équipes du sujet à la démonstration. Les Master Projects réunissent en fin de cursus les compétences techniques, la créativité et la présentation devant un jury de professionnels, alumni et enseignants. C’est un intérêt concret de la formation pour quelqu’un qui aime comprendre en faisant.",
+      "keywords": [
+        "cours",
+        "qualite",
+        "bien",
+        "bon",
+        "avis",
+        "pourquoi",
+        "choisir",
+        "motivation",
+        "pedagogie",
+        "pratique",
+        "theorie",
+        "projet",
+        "equipe",
+        "enseignants",
+        "accompagnement",
+        "master",
+        "concret"
+      ]
+    },
+    {
+      "id": "entrepreneuriat",
+      "title": "Créer une entreprise : Sudri’Cub",
+      "url": "https://www.esme.fr/entreprises/entrepreneuriat/",
+      "checked_at": "2026-10-27",
+      "text": "Sudri’Cub est l’incubateur de startups présenté par l’ESME. Il accompagne des projets à composante technologique, notamment numérique, données, objets connectés ou IA, avec le réseau de l’école. La page indique un partenariat avec le Pôle Entrepreneuriat Innovation de Paris-Saclay, membre du réseau Pépite, depuis juillet 2021. Les étudiants peuvent se renseigner pour un accompagnement entrepreneurial. Ne pas promettre une incubation, une subvention ou une admission automatique.",
+      "keywords": [
+        "entrepreneuriat",
+        "startup",
+        "entreprise",
+        "incubateur",
+        "sudricub",
+        "pepite",
+        "innovation",
+        "creer"
+      ]
+    },
+    {
+      "id": "metiers",
+      "title": "Débouchés et réseau alumni",
+      "url": "https://www.esme.fr/ecole/anciens-eleves/",
+      "checked_at": "2026-10-27",
+      "text": "Les parcours de l’ESME ouvrent vers la R&D, la robotique, l’intelligence artificielle, la data science, les réseaux d’énergie, la gestion de projet et l’entrepreneuriat. Les secteurs comprennent notamment transports, numérique, énergie, finance et santé. Les alumni permettent de découvrir des trajectoires professionnelles concrètes ; les projets et stages aident à préciser le métier visé.",
+      "keywords": [
+        "metier",
+        "debouche",
+        "carriere",
+        "travail",
+        "emploi",
+        "ingenieur",
+        "apres",
+        "diplome",
+        "alumni"
+      ]
+    },
+    {
+      "id": "salaire-historique",
+      "title": "Salaire : statistique ancienne à dater",
+      "url": "https://www.esme.fr/ecole/anciens-eleves/",
+      "checked_at": "2026-10-27",
+      "text": "La page affiche un salaire moyen de 45 784 € un an après la sortie, mais la note précise que ses données concernent les promotions 2020 et 2021. Ce n’est pas un salaire actuel 2026 vérifié, ni un salaire garanti, ni un montant net explicitement établi. Pour une statistique récente et comparable, demander la dernière enquête d’insertion à l’école.",
+      "keywords": [
+        "salaire",
+        "moyen",
+        "combien",
+        "gagne",
+        "ingenieur",
+        "argent",
+        "brut",
+        "net",
+        "emploi",
+        "2026",
+        "enquete"
+      ],
+      "valid_for": "promotions 2020 et 2021, historique",
+      "intent": "salary"
+    },
+    {
+      "id": "campus-paris",
+      "title": "Étudier à Paris et Ivry",
+      "url": "https://www.esme.fr/ecole-ingenieur/paris/",
+      "checked_at": "2026-10-27",
+      "text": "L’implantation parisienne comprend Paris-Centre et Paris-Ivry. La page situe à Paris-Centre la prépa intégrée francophone ou anglophone et la première année de bachelor ; à Ivry, le cycle ingénieur, l’apprentissage, les deuxième et troisième années de bachelor et les MSc. Elle annonce environ 1 500 étudiants sur les deux sites, des laboratoires et des espaces de projets. L’affectation exacte d’un étudiant doit être confirmée selon sa formation et sa rentrée.",
+      "keywords": [
+        "paris",
+        "ivry",
+        "campus",
+        "lieu",
+        "cours",
+        "prepa",
+        "ingenieur",
+        "bachelor",
+        "msc",
+        "laboratoire"
+      ],
+      "campus": "paris",
+      "intent": "campus"
+    },
+    {
+      "id": "campus-bordeaux",
+      "title": "Étudier à Bordeaux",
+      "url": "https://www.esme.fr/ecole-ingenieur/bordeaux/",
+      "checked_at": "2026-10-27",
+      "text": "Le campus se situe dans le quartier des Chartrons, dans un bâtiment annoncé à 6 000 m². La page présente environ 250 étudiants et trois familles de formations : ingénieur généraliste, bachelor Systèmes aéronautiques et spatiaux, MSc Manager Industrie Aéronautique. Des laboratoires et espaces de projets accompagnent la formation. Les effectifs sont indicatifs ; vérifier auprès des admissions les programmes effectivement ouverts pour la rentrée recherchée.",
+      "keywords": [
+        "bordeaux",
+        "campus",
+        "chartrons",
+        "formations",
+        "aeronautique",
+        "laboratoire",
+        "ville"
+      ],
+      "campus": "bordeaux",
+      "intent": "campus"
+    },
+    {
+      "id": "campus-lille",
+      "title": "Étudier à Lille : points à confirmer",
+      "url": "https://www.esme.fr/ecole-ingenieur/lille/",
+      "checked_at": "2026-10-27",
+      "text": "Le campus lillois se trouve dans le quartier Vauban et présente des laboratoires, un espace de fabrication numérique et du coworking. La page annonce environ 300 élèves. Elle comporte des indications divergentes sur la surface et certains intitulés de bachelor par rapport aux pages centrales : ne pas garantir ces détails. La formation ingénieur et l’apprentissage en transition énergétique sont également présentés par les pages dédiées ; confirmer l’offre exacte à Lille auprès des admissions.",
+      "keywords": [
+        "lille",
+        "campus",
+        "vauban",
+        "formations",
+        "laboratoire",
+        "surface",
+        "apprentissage"
+      ],
+      "campus": "lille",
+      "intent": "campus"
+    },
+    {
+      "id": "campus-lyon",
+      "title": "Étudier à Lyon",
+      "url": "https://www.esme.fr/ecole-ingenieur/lyon/",
+      "checked_at": "2026-10-27",
+      "text": "La page lyonnaise présente un campus partagé avec d’autres écoles d’ingénieurs du groupe, des laboratoires et environ 450 étudiants ESME. Les formations annoncées relèvent de l’ingénieur francophone ou anglophone, du bachelor et du MSc. Elle décrit un ensemble de 18 000 m² ; il ne faut pas attribuer toute cette surface à l’ESME seule. Pour la rentrée et le parcours choisi, vérifier l’offre effective avec le campus.",
+      "keywords": [
+        "lyon",
+        "campus",
+        "formations",
+        "laboratoire",
+        "ville",
+        "anglais"
+      ],
+      "campus": "lyon",
+      "intent": "campus"
+    },
+    {
+      "id": "contact-paris",
+      "title": "Adresse et téléphone Paris-Centre",
+      "url": "https://www.esme.fr/ecole/contact/",
+      "checked_at": "2026-10-27",
+      "text": "Paris-Centre : 34 rue de Fleurus, 75006 Paris. Téléphone publié : 01 56 20 62 05.",
+      "keywords": [
+        "adresse",
+        "telephone",
+        "paris"
+      ],
+      "campus": "paris",
+      "intent": "contact"
+    },
+    {
+      "id": "contact-ivry",
+      "title": "Adresse et téléphone Paris-Ivry",
+      "url": "https://www.esme.fr/ecole/contact/",
+      "checked_at": "2026-10-27",
+      "text": "Paris-Ivry : 38 rue Molière, 94200 Ivry-sur-Seine. Téléphone publié : 01 56 20 62 00.",
+      "keywords": [
+        "adresse",
+        "telephone",
+        "paris"
+      ],
+      "campus": "paris",
+      "intent": "contact"
+    },
+    {
+      "id": "contact-bordeaux",
+      "title": "Adresse et téléphone Bordeaux",
+      "url": "https://www.esme.fr/ecole/contact/",
+      "checked_at": "2026-10-27",
+      "text": "Bordeaux : 178 cours du Médoc, 33300 Bordeaux. Téléphone publié : 05 64 13 05 91.",
+      "keywords": [
+        "adresse",
+        "telephone",
+        "bordeaux"
+      ],
+      "campus": "bordeaux",
+      "intent": "contact"
+    },
+    {
+      "id": "contact-lille",
+      "title": "Adresse et téléphone Lille",
+      "url": "https://www.esme.fr/ecole/contact/",
+      "checked_at": "2026-10-27",
+      "text": "Lille : 14 rue Colson. Téléphone : 03 20 15 84 44. Faire confirmer le code postal.",
+      "keywords": [
+        "adresse",
+        "telephone",
+        "lille"
+      ],
+      "campus": "lille",
+      "intent": "contact"
+    },
+    {
+      "id": "contact-lyon",
+      "title": "Adresse et téléphone Lyon",
+      "url": "https://www.esme.fr/ecole/contact/",
+      "checked_at": "2026-10-27",
+      "text": "Lyon : 16 rue Jean-Marie Leclair, 69009 Lyon. Téléphone publié : 04 84 34 02 90.",
+      "keywords": [
+        "adresse",
+        "telephone",
+        "lyon"
+      ],
+      "campus": "lyon",
+      "intent": "contact"
+    },
+    {
+      "id": "jpo",
+      "title": "Journées portes ouvertes et visites",
+      "url": "https://www.esme.fr/agenda/",
+      "checked_at": "2026-10-27",
+      "text": "L’agenda officiel centralise les événements de l’école. Pour une JPO, une immersion ou une visite, demander le campus et consulter cet agenda ou le service admissions. La collecte du 27 octobre 2026 ne permet pas de constituer une liste complète et fiable de prochaines dates : ne pas en inventer et ne pas réutiliser les dates des bandeaux de pages, parfois déjà passées. Il n’existe pas dans cette base d’horaires du jour, de plan des stands ou de salle attribuée au robot.",
+      "keywords": [
+        "jpo",
+        "portes",
+        "ouvertes",
+        "journee",
+        "date",
+        "prochaine",
+        "evenement",
+        "agenda",
+        "horaire",
+        "visite",
+        "immersion",
+        "inscription",
+        "salon"
+      ],
+      "intent": "events"
+    },
+    {
+      "id": "rdv",
+      "title": "Contacter les admissions et visiter un campus",
+      "url": "https://www.esme.fr/ecole/contact/",
+      "checked_at": "2026-10-27",
+      "text": "Les admissions proposent des rendez-vous vidéo ou visites, à choisir selon le campus et la formation. Les disponibilités ne sont pas enregistrées ici.",
+      "keywords": [
+        "rdv",
+        "rendezvous",
+        "visite",
+        "admissions"
+      ],
+      "intent": "contact"
+    },
+    {
+      "id": "majeure-mecatronique",
+      "title": "Majeure Mécatronique",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-mecatronique-robotique/",
+      "checked_at": "2026-11-06",
+      "text": "Associer mécanique, électronique et programmation pour faire agir une machine : c’est le cœur de la mécatronique. À l’ESME, on étudie notamment les robots manipulateurs, la motorisation, la vision industrielle, la commande numérique et les systèmes temps réel. On apprend à concevoir et piloter un robot ou une chaîne automatisée, avec des applications en industrie, santé, transports ou énergie. Les jumeaux numériques permettent aussi de simuler avant de tester. Exemple présenté par l’école : ChessRobot, une cellule robotisée qui analyse l’échiquier et déplace les pièces, réalisée avec Schneider Electric.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "robot",
+        "robots",
+        "bricoler",
+        "mecanique",
+        "commande",
+        "moteur",
+        "automatisation",
+        "industriel"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "robotique",
+        "mecatronique"
+      ]
+    },
+    {
+      "id": "majeure-ia",
+      "title": "Majeure Intelligence artificielle",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-intelligence-artificielle/",
+      "checked_at": "2026-11-06",
+      "text": "La majeure Intelligence artificielle apprend à construire des modèles, les entraîner, les déployer et évaluer leurs résultats. Le programme aborde machine learning, deep learning, apprentissage par renforcement, traitement du langage, analyse de données, vision et cloud. Python et PyTorch figurent parmi les outils présentés. L’intérêt est de comprendre ce qui se passe derrière un assistant ou un système de reconnaissance, avec une attention aux biais et aux données personnelles. Exemple étudiant publié : Bindly, une application qui apprend les goûts d’un lecteur pour lui recommander des livres.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "intelligence",
+        "artificielle",
+        "ia",
+        "python",
+        "code",
+        "coder",
+        "algorithme",
+        "machine",
+        "learning",
+        "llm",
+        "donnee",
+        "informatique"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "ia"
+      ]
+    },
+    {
+      "id": "majeure-cyber",
+      "title": "Majeure Cybersecurity",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-cybersecurite/",
+      "checked_at": "2026-11-06",
+      "text": "La majeure Cybersecurity est enseignée en anglais. Elle combine protection des réseaux et applications, cryptographie, tests d’intrusion, analyse des risques et investigation après incident. On apprend à comprendre une attaque pour mieux défendre un système, puis à expliquer les choix de sécurité. Cela relie pratique technique et stratégie : sécuriser un service web, identifier une faille ou analyser des traces numériques. Les projets publiés incluent Aud’IT, une plateforme d’audit de cybersécurité. Les débouchés visés comprennent la sécurité informatique, l’audit et la gestion des incidents.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "cybersecurite",
+        "cyber",
+        "hacking",
+        "hacker",
+        "securite",
+        "pirate",
+        "pentest",
+        "reseau",
+        "cryptographie"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "cyber"
+      ]
+    },
+    {
+      "id": "majeure-si",
+      "title": "Majeure Ingénierie et pilotage des systèmes d’information",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-architecte-systeme-information/",
+      "checked_at": "2026-11-06",
+      "text": "Cette majeure en apprentissage relie informatique, organisation et pilotage de projets. Les étudiants apprennent à structurer des systèmes d’information, intégrer des solutions numériques et coordonner des équipes techniques. Au programme figurent gestion de projets SI, données et statistiques, cloud, stratégie digitale et relation client. C’est une piste pour aimer la technique tout en souhaitant comprendre les besoins d’une entreprise et faire avancer une équipe. Les métiers présentés comprennent architecte de systèmes d’information et pilotage de projets numériques.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "systeme",
+        "information",
+        "si",
+        "cloud",
+        "entreprise",
+        "management",
+        "strategie",
+        "alternance",
+        "apprentissage"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "si"
+      ]
+    },
+    {
+      "id": "majeure-conversion",
+      "title": "Majeure Conversion d’énergie",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-energie-environnement/",
+      "checked_at": "2026-11-06",
+      "text": "La majeure Conversion d’énergie porte sur les systèmes qui transforment et acheminent l’énergie électrique. Les enseignements couvrent convertisseurs de puissance, moteurs, installations et dimensionnement des chaînes d’énergie. Le même savoir-faire peut servir à un train, une installation renouvelable ou un satellite. Les projets et visites industrielles permettent de relier calculs et contraintes de terrain. L’école présente notamment des projets encadrés par Airbus Defence and Space sur l’alimentation électrique d’un satellite. Ce parcours peut plaire à quelqu’un qui aime la physique et veut rendre les systèmes plus efficaces.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "energie",
+        "electricite",
+        "electrique",
+        "puissance",
+        "moteur",
+        "convertisseur",
+        "nucleaire",
+        "spatial"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "energy",
+        "conversion"
+      ]
+    },
+    {
+      "id": "majeure-smartgrids",
+      "title": "Majeure Énergies renouvelables & Smart Grids",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-energies-renouvelables/",
+      "checked_at": "2026-11-06",
+      "text": "Cette majeure relie production renouvelable, stockage et réseaux électriques intelligents. Les étudiants abordent solaire, éolien, systèmes embarqués, capteurs et gestion des flux d’énergie. L’enjeu concret : alimenter les usages malgré un soleil ou un vent variables, en combinant production, batteries et pilotage. Le programme prépare à concevoir des mini-réseaux et à optimiser des installations. Exemple publié : Mini Grid, un système étudiant associant solaire, éolien et stockage pour distribuer l’électricité de façon stable. Les applications vont des bâtiments aux territoires et installations industrielles.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "energie",
+        "renouvelable",
+        "ecologie",
+        "environnement",
+        "climat",
+        "solaire",
+        "eolien",
+        "smart",
+        "grid",
+        "reseau",
+        "stockage"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "energy",
+        "renewable"
+      ]
+    },
+    {
+      "id": "majeure-transition",
+      "title": "Majeure Management de la transition énergétique",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-transition-energetique/",
+      "checked_at": "2026-11-06",
+      "text": "Proposée en apprentissage sur trois ans, cette majeure associe conception énergétique et conduite de projets. On y aborde production, distribution, énergies renouvelables, installations électriques et pilotage de moteurs. La dimension managériale apprend aussi à coordonner les acteurs et faire avancer un déploiement. Les applications couvrent bâtiments, transports et infrastructures. Un exemple présenté est Data Water, un compteur connecté pour suivre les usages domestiques de l’eau. C’est une piste pour agir sur la transition écologique en gardant un lien direct avec le terrain et l’entreprise.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "transition",
+        "energetique",
+        "energie",
+        "batiment",
+        "environnement",
+        "chantier",
+        "management",
+        "alternance",
+        "apprentissage"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "energy",
+        "transition"
+      ]
+    },
+    {
+      "id": "majeure-power",
+      "title": "Majeure Power Conversion & Renewable Energy",
+      "url": "https://www.esme.fr/formation-ingenieur/energies-renouvelables/",
+      "checked_at": "2026-11-06",
+      "text": "Cette majeure est enseignée en anglais et couvre la production renouvelable, les convertisseurs, le stockage et les réseaux intelligents. Les outils présentés comprennent Matlab/Simulink, LTSpice et Python pour simuler et prévoir le comportement des systèmes. Les étudiants apprennent à intégrer des batteries et à stabiliser un réseau alimenté par des sources variables. L’école présente des réalisations solaires avec l’association Idées Madagascar. Ce parcours peut intéresser quelqu’un qui veut relier énergie, modélisation et pratique professionnelle en anglais.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "power",
+        "conversion",
+        "renewable",
+        "anglais",
+        "international",
+        "energie",
+        "batterie",
+        "stockage",
+        "simulink"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "energy",
+        "power"
+      ]
+    },
+    {
+      "id": "majeure-embarques",
+      "title": "Majeure Systèmes embarqués en apprentissage",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-systemes-embarques/",
+      "checked_at": "2026-11-06",
+      "text": "Un système embarqué est l’ordinateur spécialisé intégré à un appareil. Dans cette majeure en apprentissage, on associe électronique, programmation et communications sans fil pour construire des équipements fiables. Les cours citent systèmes d’exploitation embarqués, FPGA, CAO, microsystèmes et informatique temps réel. On apprend à créer cartes électroniques et firmwares et à rédiger un cahier des charges. Exemple publié : Aroot, un arrosage connecté qui adapte l’apport d’eau à la météo. Les compétences s’appliquent notamment aux transports et à la mobilité connectée.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "embarque",
+        "electronique",
+        "microcontroleur",
+        "firmware",
+        "fpga",
+        "temps",
+        "reel",
+        "alternance",
+        "apprentissage",
+        "transport"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "embedded"
+      ]
+    },
+    {
+      "id": "majeure-avionique",
+      "title": "Majeure Systèmes embarqués – Avionique & Défense",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-systemes-embarques-avionique/",
+      "checked_at": "2026-11-06",
+      "text": "Cette majeure met électronique et informatique au service des systèmes aéronautiques et de défense. Au programme : cartes embarquées, firmwares, communications sans fil, systèmes temps réel et compatibilité électromagnétique. On apprend à intégrer matériel et logiciel, puis vérifier le fonctionnement de prototypes dans des environnements exigeants. Pour se représenter le domaine : un module qui mesure l’inclinaison d’un drone et ajuste ses moteurs pour le stabiliser. Ce projet est cité par l’école, tout comme SOS Jacket, un gilet connecté transmettant position et constantes vitales pour aider les secours.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "aeronautique",
+        "avion",
+        "avionique",
+        "drone",
+        "defense",
+        "espace",
+        "embarque",
+        "gps",
+        "capteur"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "aero"
+      ]
+    },
+    {
+      "id": "majeure-mobilite",
+      "title": "Majeure Motorisation électrique & véhicules intelligents",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-transport/",
+      "checked_at": "2026-11-06",
+      "text": "Cette majeure rapproche énergie électrique et intelligence embarquée. Les étudiants étudient moteurs, électronique de puissance, gestion d’énergie, communications automobiles, aides à la conduite et fusion de capteurs. On passe de la chaîne électrique à la perception et à la planification de trajectoires. Les applications concernent aussi le ferroviaire, le maritime et l’aéronautique. Exemple étudiant présenté en 2025 : RaceVolution, une voiture miniature utilisant un lidar pour adapter sa trajectoire et sa vitesse. L’intérêt du parcours est de relier physique, programmation et mobilité concrète.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "voiture",
+        "automobile",
+        "transport",
+        "vehicule",
+        "autonome",
+        "motorisation",
+        "electrique",
+        "lidar",
+        "adas",
+        "mobilite"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "mobility"
+      ]
+    },
+    {
+      "id": "majeure-designer",
+      "title": "Majeure Ingénieur designer",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-designer/",
+      "checked_at": "2026-11-06",
+      "text": "La majeure Ingénieur designer apprend à créer un produit qui fonctionne et répond à un vrai usage. Elle combine design thinking, mécanique, matériaux et compréhension de la fabrication industrielle. Les outils cités comprennent Rhino3D, SolidWorks et Fusion360. On observe un besoin, propose une solution, modélise un prototype puis l’améliore avec des essais. Exemple publié : CYKITOWER, un abri à vélos urbain pensé pour être sécurisé, compact et modulable. Ce parcours peut plaire à quelqu’un qui veut conjuguer créativité, technique et attention aux utilisateurs.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "design",
+        "designer",
+        "creatif",
+        "creativite",
+        "dessin",
+        "produit",
+        "3d",
+        "prototype",
+        "utilisateur",
+        "innovation"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "design"
+      ]
+    },
+    {
+      "id": "majeure-digital",
+      "title": "Majeure Ingénieur de la transformation digitale",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-transformation-digitale/",
+      "checked_at": "2026-11-06",
+      "text": "Cette majeure apprend à faire évoluer les outils numériques d’une organisation en reliant infrastructure et besoins des utilisateurs. On y aborde cloud, réseaux, virtualisation, traitement des données, sécurité et management du changement. Les projets servent à concevoir une architecture, la déployer et expliquer les décisions techniques aux équipes. L’école présente un partenariat avec Sopra Steria et des réalisations comme CTF Cloud, une plateforme d’entraînement à la cybersécurité. C’est une piste pour garder une vision technique large tout en aimant piloter des transformations concrètes.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "digital",
+        "numerique",
+        "transformation",
+        "cloud",
+        "virtualisation",
+        "reseau",
+        "management",
+        "innovation"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "digital"
+      ]
+    },
+    {
+      "id": "majeure-iot",
+      "title": "Majeure Advanced Technologies for Defense and Innovation",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-iot/",
+      "checked_at": "2026-11-06",
+      "text": "Enseignée en anglais, cette majeure porte sur des systèmes connectés sûrs, du capteur jusqu’au traitement des données. Les enseignements citent programmation embarquée, antennes et propagation radio, réseaux IoT, géolocalisation, cryptographie et IA appliquée aux objets. Les usages concernent industrie et défense. Un exemple publié combine capteurs de mouvement, caméras thermiques et transmission chiffrée pour détecter une intrusion. Ce parcours convient à l’envie de comprendre comment un objet mesure, communique et réagit, en tenant compte des contraintes de sécurité.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "iot",
+        "objet",
+        "connecte",
+        "capteur",
+        "radio",
+        "antenne",
+        "lora",
+        "satellite",
+        "defense",
+        "anglais"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "iot"
+      ]
+    },
+    {
+      "id": "majeure-biomecanique",
+      "title": "Majeure Biomécanique & robotique médicale",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-biomecanique-robotique-medicale/",
+      "checked_at": "2026-11-06",
+      "text": "Cette majeure relie robotique, mécanique et compréhension du corps humain, avec SupBiotech. Les étudiants découvrent anatomie, biomécanique, ergonomie, conception mécanique, biosignaux et apprentissage automatique. L’objectif est de concevoir des dispositifs comme des orthèses, prothèses ou exosquelettes en partant d’un besoin médical. Le parcours peut plaire à quelqu’un attiré par la santé mais qui préfère inventer des outils plutôt que devenir soignant. Les projets étudiants cités incluent Sleepwell, un dispositif explorant la détection des apnées et l’adaptation de la position de la tête ; ce n’est pas une promesse de traitement médical.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "sante",
+        "medical",
+        "medecine",
+        "prothese",
+        "exosquelette",
+        "robotique",
+        "biomecanique",
+        "anatomie",
+        "corps"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "health",
+        "medical_robot"
+      ]
+    },
+    {
+      "id": "majeure-biotech",
+      "title": "Majeure Biotech & numérique",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-sante-biotech-numerique/",
+      "checked_at": "2026-11-06",
+      "text": "Cette majeure associe santé et technologies numériques, avec SupBiotech. Au programme : imagerie biomédicale, analyse d’images, réalité virtuelle, machine learning, signaux physiologiques et interfaces adaptées aux usages médicaux. On apprend aussi les contraintes de confidentialité et de sécurité des données de santé. Cela permet de relier programmation et utilité pour les patients ou les soignants. Exemple étudiant publié : VR Autisme, une application proposant des situations sociales en réalité virtuelle pour s’entraîner à communiquer. Les débouchés se situent notamment dans l’e-santé et les technologies médicales.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "sante",
+        "biotech",
+        "biologie",
+        "medical",
+        "imagerie",
+        "medecine",
+        "image",
+        "donnee",
+        "patient",
+        "vr"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "health",
+        "biotech"
+      ]
+    },
+    {
+      "id": "majeure-finance",
+      "title": "Majeure Ingénierie financière et statistique",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-finance/",
+      "checked_at": "2026-11-06",
+      "text": "Cette majeure applique mathématiques, statistiques et programmation aux décisions financières. Les cours citent calcul stochastique, modèles de prix, produits dérivés, couverture des risques et machine learning. On apprend à modéliser un risque et à analyser des données plutôt qu’à simplement suivre des marchés. Une possibilité de double diplôme avec l’ISG est présentée. Exemple étudiant : Aurum Forecast, une application explorant la prévision de cours boursiers avec l’IA. Elle illustre un projet d’étude, sans garantir des gains. Les métiers visés incluent finance quantitative et gestion des risques.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "finance",
+        "financier",
+        "banque",
+        "bourse",
+        "assurance",
+        "statistique",
+        "mathematique",
+        "risque",
+        "quantitatif"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "finance"
+      ]
+    },
+    {
+      "id": "majeure-bigdata",
+      "title": "Majeure Big Data & Digital Marketing",
+      "url": "https://www.esme.fr/formation-ingenieur/ingenieur-data-digital-marketing/",
+      "checked_at": "2026-11-06",
+      "text": "Cette majeure croise science des données et compréhension des usages, avec une dimension business et un double diplôme présenté avec l’ISG. Les étudiants explorent data mining, machine learning, cloud, bases NoSQL, systèmes de recommandation et analyse des réseaux sociaux. L’objectif est de transformer des données en décisions compréhensibles pour une équipe. Exemple publié : Dash’y, un tableau de bord qui analyse les commentaires YouTube pour aider un créateur à comprendre les réactions de son public. Une piste pour aimer coder tout en s’intéressant aux comportements et à la stratégie.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "cours",
+        "competence",
+        "metier",
+        "data",
+        "big",
+        "donnee",
+        "marketing",
+        "digital",
+        "recommandation",
+        "statistique",
+        "reseau",
+        "social",
+        "business"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "major",
+      "topics": [
+        "data",
+        "marketing"
+      ]
+    },
+    {
+      "id": "majeures",
+      "title": "Explorer les domaines et choisir une majeure",
+      "url": "https://www.esme.fr/formation-ingenieur/domaines-majeures/",
+      "checked_at": "2026-11-06",
+      "text": "Les six domaines de spécialisation sont Énergie & Environnement ; Robotique & numérique ; Aéronautique & Transports intelligents ; Design & Innovation ; Biotech & Santé ; Business & Finance. Le choix s’affine après les bases généralistes, les projets et la découverte de différents métiers. À partir de la quatrième année du cursus ingénieur, les majeures approfondissent un champ : par exemple mécatronique pour les robots, IA pour les modèles, Cybersecurity pour protéger les systèmes, énergies renouvelables pour les réseaux et le stockage, ingénieur designer pour les usages, biomécanique pour les dispositifs médicaux ou ingénierie financière pour les risques. On peut explorer plusieurs centres d’intérêt avant de choisir.",
+      "keywords": [
+        "majeure",
+        "specialisation",
+        "choix",
+        "domaine",
+        "orientation",
+        "hesite",
+        "indecis",
+        "quel",
+        "catalogue"
+      ],
+      "programs": [
+        "ingenieur"
+      ],
+      "category": "overview"
+    },
+    {
+      "id": "majeures-nombre",
+      "title": "Nombre de majeures annoncé au catalogue",
+      "url": "https://www.esme.fr/formation-ingenieur/domaines-majeures/",
+      "checked_at": "2026-11-06",
+      "text": "La page du catalogue consultée le 6 novembre 2026 annonce 19 majeures et six domaines. Ce chiffre est celui de cette page ; l’offre précise se choisit selon le parcours et le campus.",
+      "keywords": [
+        "combien",
+        "nombre",
+        "majeure",
+        "total"
+      ],
+      "intent": "count"
+    },
+    {
+      "id": "groupe-ionis",
+      "title": "Groupe de rattachement de l’ESME",
+      "url": "https://www.esme.fr/",
+      "checked_at": "2026-10-27",
+      "text": "L’ESME est membre de IONIS Education Group. Ce rattachement est une information d’identité ; les questions sur les cours et les majeures se traitent avec les programmes propres à l’ESME.",
+      "keywords": [
+        "ionis",
+        "groupe",
+        "rattachement"
+      ],
+      "intent": "group"
+    }
+  ]
+}

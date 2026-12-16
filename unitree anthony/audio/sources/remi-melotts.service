@@ -1,0 +1,12 @@
+[Unit]
+Description=MeloTTS francais local, modeles conserves en memoire
+
+[Service]
+Type=simple
+WorkingDirectory=/home/unitree/Projets/esme-g1/audio
+Environment=HF_HUB_OFFLINE=1
+Environment=REMI_MELO_THREADS=8
+ExecStart=/home/unitree/Projets/esme-g1/audio/outils/melotts-env/bin/python /home/unitree/Projets/esme-g1/audio/scripts/servir-melotts.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15

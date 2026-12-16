@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rémi · ESME</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#edf2ff;background:#101c30}*{box-sizing:border-box}body{margin:0}main{max-width:780px;margin:auto;padding:28px 18px}header{display:flex;justify-content:space-between;align-items:center;gap:15px}h1{margin:0;font-size:2.2rem}small,.muted{color:#adbad0}header span{color:#ffe186}#messages{min-height:40vh;margin:30px 0;display:flex;flex-direction:column;gap:16px}.message{padding:16px 20px;background:#1b2b45;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.user{background:#31456a;margin-left:35px}.label{display:block;color:#ffe186;font-size:.8rem;font-weight:700;margin-bottom:5px}a{color:#b5d9ff;font-size:.85rem}form{display:flex;gap:10px;align-items:flex-end}textarea{flex:1;min-width:0;resize:vertical;padding:14px;border:1px solid #64728a;border-radius:12px;background:#18263d;color:white;font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:14px;background:#ffe186;color:#172139;font:inherit;font-weight:650}button:disabled{opacity:.5;cursor:wait}#reset{background:#263953;color:#edf2ff;font-size:.8rem;padding:10px}#status{min-height:28px;color:#ffe186;margin-top:12px}footer{font-size:.8rem;line-height:1.6;margin-top:18px}
+
+main{max-width:1320px}.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}.chat-pane{min-width:0}.camera-pane{background:#18263d;padding:20px;border-radius:16px;align-self:start}.camera-pane h2{margin-top:0}.camera-card{padding:14px 0;border-top:1px solid #35445d}.camera-card label{font-weight:650}.camera-card img{display:block;width:100%;margin-top:12px;border-radius:10px;background:#080e18;aspect-ratio:4/3;object-fit:contain}.camera-card img[hidden]{display:none}.camera-info{font-size:.8rem;color:#adbad0;margin:8px 0}#stop-cameras{background:#31456a;color:#edf2ff;padding:10px;font-size:.85rem}.camera-note{font-size:.85rem;line-height:1.6;color:#adbad0}@media(max-width:850px){.workspace{grid-template-columns:1fr}main{padding:20px 14px}h1{font-size:1.8rem}}
+.model-panel{background:#1b2b45;padding:16px;border-radius:12px;margin-top:16px}.model-panel p{margin:10px 0;font-size:.9rem}select{max-width:100%;padding:8px;border-radius:8px;background:#263953;color:#edf2ff;border:1px solid #64728a}#answer-info{font-size:.85rem}.resources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px;font-size:.8rem}.resources strong{display:block;font-size:.95rem;margin:4px 0}.resources progress{display:block;width:100%;height:7px;accent-color:#ffe186}#answer-info{line-height:1.6}</style>
+<main><header><div><span>ESME SUDRIA · JPO</span><h1>Bonjour, moi c’est Rémi.</h1></div><button id="reset" type="button">Nouvelle discussion</button></header>
+<p class="muted">Une question sur l’école ? Discutons.</p>
+<div class="workspace"><section class="chat-pane"><div class="model-panel"><label for="qwen-model">Modèle de Rémi</label> <select id="qwen-model" disabled><option>Chargement…</option></select><p class="muted" id="model-status" role="status">Vérification du modèle…</p><small>Choix partagé par tous les visiteurs. Un seul Qwen est chargé à la fois. Changer de modèle ouvre une nouvelle conversation. Même profil d’accueil pour le 2B et le 4B.</small><div class="resources"><div>CPU <strong id="cpu-value">—</strong><progress id="cpu-meter" max="100" value="0" aria-label="Utilisation CPU"></progress></div><div>GPU <strong id="gpu-value">—</strong><progress id="gpu-meter" max="100" value="0" aria-label="Utilisation GPU"></progress></div><div>RAM robot <strong id="ram-value">—</strong><progress id="ram-meter" max="100" value="0" aria-label="Mémoire utilisée"></progress></div></div><p id="memory-info" class="muted"></p><small>Mesures globales du robot, voix et caméras comprises. CPU : moyenne des cœurs.</small></div><section id="messages" aria-live="polite"></section>
+<form id="form"><textarea id="question" rows="2" maxlength="2000" placeholder="Écris ta question…" aria-label="Ta question" required></textarea><button id="send">Envoyer</button></form>
+<p><label><input id="voice" type="checkbox"> Faire parler Rémi <small>(haut-parleur du robot)</small></label></p>
+<p><label>Voix : <select id="engine"><option value="piper">Piper · français Siwis</option><option value="pocket">Pocket TTS · français (expérimental)</option><option value="melotts">MeloTTS · français (CPU)</option><option value="espeak">eSpeak NG · français</option></select></label></p>
+<p><label for="volume">Volume : <output id="volume-value">80</output> %</label> <input id="volume" type="range" min="1" max="100" value="80" aria-label="Volume du robot"></p>
+<section class="model-panel" aria-label="Conversation vocale">
+<button id="conversation-start" type="button" disabled>Conversation en temps réel</button>
+<button id="conversation-stop" type="button" hidden>Arrêter la conversation</button>
+<p class="muted">Micro de Rémi · fin de phrase détectée automatiquement. Échanges par tours de parole : l’écoute est suspendue pendant la réponse. Piper est conseillé pour la rapidité.</p>
+<p id="conversation-state" role="status">Conversation arrêtée.</p>
+<progress id="micro-level" max="100" value="0" aria-label="Niveau du micro du robot"></progress>
+<p id="conversation-partial" class="muted" aria-live="polite"></p>
+</section>
+<div id="status" role="status"></div><p id="answer-info" class="muted" aria-live="polite"></p></section>
+<aside class="camera-pane"><h2>Les yeux de Rémi</h2><p class="camera-note">Active uniquement les vues dont tu as besoin. Les flux s’arrêtent quand tu les masques ou quittes l’onglet. Commence par une seule caméra pour limiter la charge.</p><button id="stop-cameras" type="button">Tout masquer</button><div id="camera-controls"></div><p id="camera-status" class="camera-note" role="status"></p><p class="camera-note">Les images ne sont ni enregistrées ni envoyées à Qwen.</p></aside></div>
+<footer class="muted">Rémi fonctionne sur le robot, via le Wi-Fi REMI. Coche « Faire parler Rémi » pour entendre sa réponse sur le robot.<br>Les réponses peuvent contenir des erreurs. La base ESME a été enrichie le 6 novembre 2026 ; vérifie les informations importantes auprès de l’école.<br>La conversation reste dans cette page et disparaît à sa fermeture ou à son actualisation.</footer></main>
+<script>
+document.getElementById('volume').oninput=e=>document.getElementById('volume-value').textContent=e.target.value;
+const navigationKey = new URLSearchParams(location.hash.slice(1)).get('navigation');
+if (navigationKey) window.history.replaceState(null, '', location.pathname + location.search);
+let navigationConfirmation = null;
+let history=[];const $=id=>document.getElementById(id);let pending=false;let voiceToken="",voiceActive=false,voiceBusy=false,voiceStarting=false,voiceStopping=false,voicePolling=false,voiceCursor=0;
+function message(who,text,sources=[]){const box=document.createElement('div');box.className='message'+(who==='Vous'?' user':'');const label=document.createElement('span');label.className='label';label.textContent=who;box.append(label,document.createTextNode(text));for(const source of sources){try{const u=new URL(source.url);if(u.protocol!=='https:'||!['www.esme.fr','esme.fr'].includes(u.hostname))continue;const a=document.createElement('a');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=source.title;box.append(document.createElement('br'),a);}catch(e){}}$('messages').append(box);box.scrollIntoView({block:'nearest',behavior:'smooth'});}
+function welcome(){message('Rémi',navigationKey ? 'Bonjour ! Tu peux me demander « je veux aller au point 1 », au point 2, au point 3 ou à Accueil. Je te demanderai confirmation.' : 'Bonjour ! Je peux te renseigner sur les formations, les campus et la vie étudiante à l’ESME. Que souhaites-tu savoir ?');}welcome();
+$('reset').onclick=()=>{if(pending||voiceActive||voiceBusy||voiceStarting)return;history=[];navigationConfirmation=null;$('messages').replaceChildren();$('status').textContent='';welcome();};
+$('question').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!pending)$('form').requestSubmit();}});
+$('form').onsubmit=async e=>{e.preventDefault();const question=$('question').value.trim();if(!question||pending||voiceActive||voiceBusy||voiceStarting||!modelState||modelState.phase!=='ready')return;pending=true;$('send').disabled=true;$('reset').disabled=true;$('qwen-model').disabled=true;const sentAt=performance.now();const elapsedTimer=setInterval(()=>{$('status').textContent='Rémi répond… '+((performance.now()-sentAt)/1000).toFixed(1)+' s';},250);message('Vous',question);$('status').textContent=$('voice').checked?'Rémi prépare et lit sa réponse sur le robot…':'Rémi réfléchit…';try{const response=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,history,navigation_key:navigationKey,navigation_confirmation:navigationConfirmation,model:modelState.active,revision:modelState.revision,voice:$('voice').checked,engine:$('engine').value,volume:Number($('volume').value)})});const data=await response.json();if(!response.ok)throw Error(data.error||'Réponse indisponible.');navigationConfirmation=data.navigation_confirmation||null;message(data.model_used?'Rémi · '+data.model.toUpperCase():'Rémi',data.reply,data.sources);$('answer-info').textContent=data.model_used?data.model.toUpperCase()+' · calcul : '+data.generation_seconds+' s · affichage : '+((performance.now()-sentAt)/1000).toFixed(2)+' s'+formatPeaks(data.resource_peak):'Répétition ou commande locale, sans appel à Qwen.';history.push({role:'user',content:question},{role:'assistant',content:data.reply});while(history.length>6||history.reduce((n,m)=>n+m.content.length,0)>2400)history.splice(0,2);$('question').value='';$('status').textContent=data.voice_error||'';}catch(error){$('status').textContent=error.message+' Ta question reste dans le champ pour réessayer.';}finally{clearInterval(elapsedTimer);pending=false;refreshModelControls();refreshModelControls();$('question').focus();}};
+
+const cameraCards=new Map();
+function updateStream(card){const enabled=card.check.checked&&!document.hidden;if(enabled){if(!card.img.hasAttribute('src')){card.img.src='/camera/'+card.id+'.mjpg?t='+Date.now();card.img.hidden=false;card.info.textContent='Ouverture de la caméra…';}}else{card.img.removeAttribute('src');card.img.hidden=true;card.info.textContent=document.hidden&&card.check.checked?'En pause : onglet masqué.':'Masquée sur cette page.';}}
+async function cameraStatus(){try{if(!document.hidden){const response=await fetch('/api/cameras');const cameras=await response.json();if(!cameras.length)$('camera-status').textContent='Les caméras ne sont pas disponibles pour le moment.';for(const c of cameras){let card=cameraCards.get(c.id);if(!card){const box=document.createElement('div');box.className='camera-card';const check=document.createElement('input');check.type='checkbox';const label=document.createElement('label');label.append(check,document.createTextNode(' '+c.title));const img=document.createElement('img');img.hidden=true;img.alt=c.title;const info=document.createElement('p');info.className='camera-info';box.append(label,img,info);$('camera-controls').append(box);card={id:c.id,check,img,info};cameraCards.set(c.id,card);check.onchange=()=>updateStream(card);img.onerror=()=>{if(check.checked)info.textContent='Flux indisponible : désactive puis réactive la caméra.';};}card.check.disabled=!c.available&&!card.check.checked;if(card.check.checked){card.info.textContent=c.error||(c.fps?c.fps+' images/s · '+c.viewers+' spectateur(s)':'Ouverture de la caméra…');}else{card.info.textContent=c.available?(c.running?'Masquée ici · utilisée sur une autre page.':'Arrêtée · coche pour afficher.'):'Caméra non détectée.';}}}}catch(e){$('camera-status').textContent='État des caméras indisponible.';}setTimeout(cameraStatus,2000);}
+$('stop-cameras').onclick=()=>{for(const card of cameraCards.values()){card.check.checked=false;updateStream(card);}};
+document.addEventListener('visibilitychange',()=>{for(const card of cameraCards.values())updateStream(card);});
+window.addEventListener('pagehide',()=>{for(const card of cameraCards.values()){card.check.checked=false;updateStream(card);}});
+cameraStatus();
+
+
+function gib(bytes){return (bytes/1073741824).toFixed(1);}
+function showResources(r){if(!r||!r.ram_total_bytes)return;for(const key of ['cpu','gpu']){const value=r[key+'_percent'];$(key+'-value').textContent=value==null?'—':value+' %';$(key+'-meter').value=value||0;}$('ram-value').textContent=gib(r.ram_used_bytes)+' / '+gib(r.ram_total_bytes)+' Gio';$('ram-meter').value=100*r.ram_used_bytes/r.ram_total_bytes;$('memory-info').textContent='RAM disponible : '+gib(r.ram_available_bytes)+' Gio · swap utilisé : '+Math.round(r.swap_used_bytes/1048576)+' Mio';}
+function formatPeaks(r){if(!r)return '';let text='';if(r.gpu_percent!=null)text+=' · pic GPU : '+r.gpu_percent+' %';if(r.ram_used_bytes!=null)text+=' · pic RAM robot : '+gib(r.ram_used_bytes)+' Gio';return text;}
+
+let modelState=null;let seenRevision=null;
+function refreshModelControls(){const loading=!modelState||modelState.phase!=='ready';const vocal=voiceActive||voiceBusy||voiceStarting;$('send').disabled=pending||loading||vocal;$('reset').disabled=pending||vocal;$('qwen-model').disabled=pending||vocal||!!(modelState&&modelState.phase==='loading');voiceControls();}
+function showModelState(state){modelState=state;voiceBusy=!!(state.conversation&&state.conversation.active);showResources(state.resources);const selector=$('qwen-model');if(selector.options.length!==state.models.length||!selector.options[0].value.match(/^[24]b$/)){selector.replaceChildren();for(const model of state.models){const option=document.createElement('option');option.value=model.id;option.textContent=model.title;selector.append(option);}}for(const model of state.models){const option=[...selector.options].find(o=>o.value===model.id);option.disabled=!model.installed;}selector.value=state.selected;if(state.phase==='ready'){$('model-status').textContent='Actif : '+state.models.find(m=>m.id===state.active).title;if(seenRevision&&seenRevision!==state.revision){history=[];navigationConfirmation=null;$('messages').replaceChildren();$('answer-info').textContent='Modèle changé : nouvelle conversation.';welcome();}seenRevision=state.revision;}else if(state.phase==='loading'){$('model-status').textContent='Changement en cours : arrêt de l’ancien moteur, puis chargement du '+state.selected.toUpperCase()+'…';}else{$('model-status').textContent=state.error||'Modèle indisponible.';}refreshModelControls();}
+async function modelStatus(){try{const response=await fetch('/api/models');showModelState(await response.json());}catch(e){$('model-status').textContent='Impossible de vérifier le modèle.';$('send').disabled=true;}setTimeout(modelStatus,1500);}
+$('qwen-model').onchange=async()=>{const target=$('qwen-model').value;$('qwen-model').disabled=true;$('send').disabled=true;try{const response=await fetch('/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:target})});const data=await response.json();if(!response.ok)throw Error(data.error);showModelState(data);}catch(e){$('model-status').textContent=e.message;refreshModelControls();}};
+const voicePhases={loading:'Chargement de la reconnaissance…',listening:'Je t’écoute.',thinking:'Rémi réfléchit…',speaking:'Rémi répond · micro suspendu.',stopping:'Arrêt en cours…',stopped:'Conversation arrêtée.'};
+let voicePollFailures=0,voiceQuestion=null,voiceHeartbeatPending=false;
+function voiceControls(){
+  const occupied=voiceActive||voiceStarting||voiceBusy;
+  $('conversation-start').disabled=pending||occupied||!modelState||modelState.phase!=='ready';
+  $('conversation-stop').hidden=!voiceActive;
+  $('conversation-stop').disabled=voiceStopping;
+  for(const id of ['engine','volume','voice'])$(id).disabled=voiceActive||voiceStarting;
+  if(!voiceToken&&voiceBusy)$('conversation-state').textContent='Rémi est déjà en conversation avec une autre page.';
+}
+async function voicePost(path,data){
+  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:path.endsWith('/stop')});
+  const result=await response.json();if(!response.ok)throw Error(result.error||'Conversation indisponible.');return result;
+}
+function displayVoiceState(state){
+  if(!state.owner){
+    voiceToken='';voiceActive=false;voiceBusy=state.active;voiceStopping=false;
+    $('conversation-state').textContent=state.active?'Rémi est déjà en conversation avec une autre page.':'Conversation arrêtée.';
+    $('conversation-partial').textContent='';$('micro-level').value=0;refreshModelControls();return;
+  }
+  voiceActive=state.active;
+  $('conversation-state').textContent=state.error||voicePhases[state.phase]||state.phase;
+  $('conversation-partial').textContent=state.phase==='listening'?(state.partial||'Parle près du robot, puis marque une pause.') : '';
+  $('micro-level').value=state.phase==='listening'?100*(state.level||0):0;
+  for(const event of state.events||[]){
+    voiceCursor=Math.max(voiceCursor,event.id);
+    if(event.type==='question'){
+      voiceQuestion=event.text;message('Vous',event.text);
+    }else if(event.type==='answer'){
+      message('Rémi · '+event.model.toUpperCase(),event.reply,event.sources);
+      if(voiceQuestion!==null){
+        history.push({role:'user',content:voiceQuestion},{role:'assistant',content:event.reply});voiceQuestion=null;
+        while(history.length>6||history.reduce((n,m)=>n+m.content.length,0)>2400)history.splice(0,2);
+      }
+      $('answer-info').textContent='Conversation vocale · '+event.model.toUpperCase()+' · calcul : '+event.generation_seconds+' s';
+    }else if(event.type==='turn_done'){
+      $('answer-info').textContent+=' · calcul + voix : '+event.total_seconds+' s';
+    }
+  }
+  if(!state.active){voiceToken='';voiceBusy=false;voiceStopping=false;voiceQuestion=null;}
+  refreshModelControls();
+}
+async function pollVoice(){
+  if(!voiceToken||voicePolling)return;
+  voicePolling=true;
+  try{
+    const response=await fetch('/api/conversation?after='+voiceCursor,{headers:{'X-Conversation-Token':voiceToken}});
+    if(!response.ok)throw Error();
+    const state=await response.json();voicePollFailures=0;displayVoiceState(state);
+  }catch(e){
+    voicePollFailures++;
+    $('conversation-state').textContent=voicePollFailures>=3?'Connexion interrompue · arrêt automatique en cours.':'Vérification de la connexion…';
+  }finally{voicePolling=false;if(voiceToken)setTimeout(pollVoice,400);}
+}
+$('conversation-start').onclick=async()=>{
+  if(voiceStarting||voiceActive||voiceBusy||pending||!modelState||modelState.phase!=='ready')return;
+  voiceStarting=true;voiceCursor=0;voiceQuestion=null;voicePollFailures=0;$('voice').checked=true;
+  $('conversation-state').textContent='Démarrage du micro de Rémi…';refreshModelControls();
+  try{
+    const state=await voicePost('/conversation/start',{engine:$('engine').value,volume:Number($('volume').value),model:modelState.active,revision:modelState.revision,history});
+    voiceToken=state.token;voiceActive=state.active;displayVoiceState(state);
+    if(document.hidden)await stopVoice();
+    pollVoice();
+  }catch(e){$('conversation-state').textContent=e.message;}
+  finally{voiceStarting=false;refreshModelControls();}
+};
+async function stopVoice(){
+  if(!voiceToken||voiceStopping)return;
+  voiceStopping=true;$('conversation-state').textContent='Arrêt en cours · écoute coupée…';refreshModelControls();
+  try{displayVoiceState(await voicePost('/conversation/stop',{token:voiceToken}));}
+  catch(e){$('conversation-state').textContent='Connexion interrompue. L’écoute s’arrêtera automatiquement si la page ne répond plus.';voiceStopping=false;}
+  refreshModelControls();
+}
+$('conversation-stop').onclick=stopVoice;
+setInterval(async()=>{
+  if(!voiceToken||!voiceActive||voiceStopping||document.hidden||voiceHeartbeatPending||voicePollFailures>=3)return;
+  voiceHeartbeatPending=true;
+  try{await voicePost('/conversation/heartbeat',{token:voiceToken});}catch(e){}finally{voiceHeartbeatPending=false;}
+},3000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice();});
+window.addEventListener('pagehide',()=>{if(voiceToken)fetch('/conversation/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:voiceToken}),keepalive:true}).catch(()=>{});});
+
+modelStatus();
+</script></html>
