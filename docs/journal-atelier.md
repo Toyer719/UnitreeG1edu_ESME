@@ -1959,3 +1959,24 @@ Travail de l'agent Passants, coupé par la limite d'utilisation juste avant la f
 - **Ce que la marche droite sait faire, pour qui la choisit** : elle réussit les 20 autres critères lancés (entrée
   précédente), marche face à son chemin à 1° près, pivote sur place sans avancer, et passe la vraie chaîne à
   0,2 m/s. Ses limites : les deux critères ci-dessus, et des trajets 7 à 30 % plus longs.
+
+## 16/12/2026, 4 h 30 : validation finale de la marche par défaut (diagonale) et de la marche droite demandée
+
+- **Marche par défaut** (diagonale, commit 646b8a4), de bout en bout, deux voies, de 3 h 37 à 4 h 28 : **9 critères
+  sur 9 réussis**. Critère 24 (1389 s) : les quatre scènes à 5 arrivées sur 5, 0 contact causé par le robot, trajets
+  les plus longs de 62, 96, 62 et 78 s (seuil 180 s) ; critère 25 (1825 s) : groupe et foule ; critères 4 (63 s),
+  5 (167 s), 19 (244 s), 22 (196 s), 41 (367 s), 42 (192 s) et 45 (470 s).
+- **Marche droite demandée** (`G1_MARCHE=droite`), relancée après le changement de défaut : critères 45 (519 s) et
+  22 (210 s) réussis. Les journaux de navigation disent « marche droite » pour ces deux-là et « marche diagonale »
+  pour tous les autres.
+- **Tests** : `g1_nav` en entier, 407 réussis et 4 ignorés ; Atelier et docker (10 fichiers), 353 réussis. Les deux
+  images (amd64 et arm64) sont reconstruites à 646b8a4, vérifications réussies.
+- **Journaux du 15/12 relus pour le critère 24** : 0 contact causé par le robot dans les cinq passages de l'ancienne
+  marche (15 h 46, 16 h 45, 17 h 18, 19 h 44, 20 h 35). Deux de ces passages (15 h 46 et 19 h 44) ont quand même
+  échoué, pour un contact causé par un piéton dans une scène où les piétons s'écartent : ce critère a du bruit même
+  avec l'ancienne marche.
+- **Non vérifié** : rien n'a tourné sur le vrai robot ; le lieu « seance » de l'utilisateur ne se simule pas. Les
+  bancs des critères 24 et 25 ne gardent pas la ligne « g1_nav : marche » (dossier de travail supprimé à la
+  réussite) : leur marche est celle du défaut du lancement, comme dans les navigations des mêmes voies.
+- **Pas fait** : l'image n'est pas envoyée sur la Jetson (`g1-jetson envoyer`, à faire par l'utilisateur), GitHub
+  n'est pas mis à jour (sur demande seulement), aucun document Word (demande de l'utilisateur).
