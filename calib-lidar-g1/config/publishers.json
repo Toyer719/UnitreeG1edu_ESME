@@ -1,0 +1,446 @@
+{
+  "/collision_clouds": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/dex3/left/state": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/dex3/right/state": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/dog_imu_raw": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/dog_odom": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/ele_clouds": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/global_costmap/clearing_endpoints": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "TRANSIENT_LOCAL"
+        ]
+      }
+    ]
+  },
+  "/grid_clouds": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/lf/bmsstate": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/lf/dex3/left/state": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/lf/dex3/right/state": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/lf/lowstate": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/lf/mainboardstate": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/lf/secondary_imu": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/lf/sportmodestate": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/local_costmap/clearing_endpoints": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "TRANSIENT_LOCAL"
+        ]
+      }
+    ]
+  },
+  "/lowstate": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      },
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      },
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/no_warning_clouds": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/odom": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/odommodestate": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/points": {
+    "pubs": [
+      {
+        "qos": [
+          "BEST_EFFORT",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/pre_collision_clouds": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/pre_safe_clouds": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/safe_clouds": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/scan": {
+    "pubs": [
+      {
+        "qos": [
+          "BEST_EFFORT",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/secondary_imu": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/sportmodestate": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/state_estimator/fusion_odom": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/state_estimator/fusion_odom_torso": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/state_estimator/odom_pelvis": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/state_estimator/odom_torso": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/tf": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      },
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/tf_static": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "TRANSIENT_LOCAL"
+        ]
+      },
+      {
+        "qos": [
+          "RELIABLE",
+          "TRANSIENT_LOCAL"
+        ]
+      }
+    ]
+  },
+  "/unitree/slam_mapping/odom": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/unitree/slam_mapping/points": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/unitree/slam_relocation/global_map": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/unitree/slam_relocation/odom": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/unitree/slam_relocation/points": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/unitree/slam_relocation/web_points": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/utlidar/cloud_livox_mid360": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/utlidar/imu_livox_mid360": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  },
+  "/warning_clouds": {
+    "pubs": [
+      {
+        "qos": [
+          "RELIABLE",
+          "VOLATILE"
+        ]
+      }
+    ]
+  }
+}

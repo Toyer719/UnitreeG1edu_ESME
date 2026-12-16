@@ -1,0 +1,9 @@
+# Les acquisitions et les bibliothèques locales restent hors du dépôt.
+calib_*/
+bag_*/
+*.db3*
+*.mcap*
+*.bag
+*.bag.*
+.g1_ros2_humble/
+__pycache__/
