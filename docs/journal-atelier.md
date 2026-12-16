@@ -1926,9 +1926,36 @@ Travail de l'agent Passants, coupé par la limite d'utilisation juste avant la f
   délais dépassés, pas des chocs. Dans le passage du critère 24 sans pivot, les scènes `en_face` (passants qui
   viennent en face) réussissaient 5 sur 5, et `coupe_route` avec des piétons qui s'écartent aussi (5 sur 5, aucun
   contact causé par le robot, mais un trajet de 210 s pour 180 s permis).
-- **Décision pour la démo** : la marche droite reste le défaut. C'est la demande de l'utilisateur, elle réussit tous
+- **Décision pour la démo, à 2 h (changée à 3 h 30, entrée suivante)** : la marche droite reste le défaut. C'est la
+  demande de l'utilisateur, elle réussit tous
   les critères lancés sauf le pire cas des passants qui coupent la route, où l'ancienne marche ne tient pas non plus
   le seuil de durée cette nuit. Le choix lui revient : `G1_MARCHE=diagonale g1-atelier` remet l'ancienne marche en
   une commande, sans reconstruire l'image. À lui dire clairement : s'il y a du monde qui traverse devant le robot,
   la marche diagonale se faufile mieux ; dans un lieu au graphe sans boucle (son lieu « seance »), 10 s de blocage
   donnent « Aucun autre chemin ».
+
+## 16/12/2026, 3 h 30 : la marche droite ne passe pas les critères des passants : elle se demande, elle n'est plus le défaut
+
+- **Les deux critères des passants, lancés en entier avec la version finale de la marche droite** (e9192d6) :
+  - **critère 24, échoué** : avec des piétons qui s'écartent, 10 arrivées sur 10 et aucun contact ; avec des piétons
+    qui ne réagissent pas (pire cas), 10 arrivées sur 10 mais **4 contacts « causés par le robot »** (3 dans la scène
+    `en_face`, 1 dans `coupe_route`) : au moment du contact, le robot avançait encore vers le piéton
+    (`atelier.lieu.passants.cause_contact`). Le critère en demande 0, et l'ancienne marche en a 0 dans tous ses
+    passages (15/12 : 16 h 45, 17 h 18, 19 h 44, 20 h 35 ; et le banc de cette nuit). Sans pas de côté, le robot ne
+    s'écarte pas avant l'arrêt du Collision Monitor ;
+  - **critère 25, échoué** : foule, 20 arrivées sur 20 sans contact ; mais devant un groupe qui bouche un couloir,
+    le robot part en détour au lieu d'attendre que le groupe passe (« au plus 0 détour » non tenu, « passant gêné »
+    non dit). Aucun contact, toutes les arrivées. L'ancienne marche a réussi ce critère trois fois le 15/12.
+- **Décision** : la veille d'une démo devant un jury, une marche qui échoue les deux critères de sécurité autour des
+  personnes ne devient pas le comportement par défaut sans l'accord de l'utilisateur. La marche diagonale reste le
+  défaut (`MARCHE_PAR_DEFAUT = 'diagonale'` dans `navigation.launch.py`) ; **la marche droite se demande** :
+  `G1_MARCHE=droite g1-atelier`, ou `g1-jetson demarrer … --marche droite`, ou `marche:=droite`. Rien à
+  reconstruire. C'est à l'utilisateur de choisir pour sa démo, en connaissant le prix.
+- **Le défaut est exactement le comportement du 15/12 au soir** (commit 646b8a4) : avec `marche:=diagonale`, le
+  lancement remet MPPI seul (`FollowPath.plugin`), le pas de côté, les critiques d'avant, et
+  `SimpleProgressChecker` ; et le guide ne compte un pivot comme un progrès qu'en marche droite (réglage
+  `pivot_progres` du nœud, faux par défaut, mis à vrai par le lancement avec `marche:=droite`). Vérifié dans l'image
+  reconstruite, pour les deux marches (« Created controller », « Created progress_checker »).
+- **Ce que la marche droite sait faire, pour qui la choisit** : elle réussit les 20 autres critères lancés (entrée
+  précédente), marche face à son chemin à 1° près, pivote sur place sans avancer, et passe la vraie chaîne à
+  0,2 m/s. Ses limites : les deux critères ci-dessus, et des trajets 7 à 30 % plus longs.
