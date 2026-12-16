@@ -118,7 +118,26 @@ controller_server:
       yaw_goal_tolerance: 0.4
 
     FollowPath:
-      plugin: "nav2_mppi_controller::MPPIController"
+      # Marche droite, suite (16/12/2026) : le pivot sur place de Nav2 (RotationShimController)
+      # devant MPPI. Sans pas de côté, MPPI seul faisait ses demi-tours en arc, en avançant : près
+      # d'un mur, l'arc menait le robot dans le cercle d'arrêt du Collision Monitor, qui arrête
+      # tout, rotation comprise, et le robot restait coincé (critère 45, départ du CDI). À chaque
+      # nouveau chemin (un par seconde), si le chemin part à plus de 29° (0,5 rad, comme
+      # PathAngleCritic) du cap du robot, visé 0,5 m plus loin, le robot pivote sur place, sans
+      # avancer, puis MPPI reprend et marche droit. Mêmes noms de réglages qu'avant
+      # (FollowPath.*) : MPPI les lit toujours. L'ancienne marche (marche:=diagonale) remet MPPI
+      # seul.
+      plugin: "nav2_rotation_shim_controller::RotationShimController"
+      primary_controller: "nav2_mppi_controller::MPPIController"
+      angular_dist_threshold: 0.5
+      forward_sampling_distance: 0.5
+      rotate_to_heading_angular_vel: 0.8    # comme wz_max ; baissé avec lui par vitesse_max:=
+      # Le pivot part d'un coup à sa vitesse (20 rad/s² × 0,05 s = 1 rad/s par calcul) : c'est le
+      # lisseur qui fait la rampe (max_accel). Avec 3,2, la consigne restait à 0,16 rad/s tant que
+      # l'odométrie ne voyait pas le robot tourner ; ralentie de moitié près d'un mur (0,08), elle
+      # passait sous la zone morte du pont (0,1 rad/s) : le robot ne pivotait jamais.
+      max_angular_accel: 20.0
+      simulate_ahead_time: 1.0
       motion_model: "Omni"
       time_steps: 56
       model_dt: 0.05

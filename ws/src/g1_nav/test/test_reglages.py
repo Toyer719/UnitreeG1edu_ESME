@@ -35,7 +35,8 @@ def params(reglages, *chemin):
 
 def test_mppi_omni(reglages):
     suivi = params(reglages, 'controller_server')['FollowPath']
-    assert suivi['plugin'] == 'nav2_mppi_controller::MPPIController'
+    # 16/12/2026 : MPPI derrière le pivot sur place de Nav2 (test_marche_droite)
+    assert suivi['primary_controller'] == 'nav2_mppi_controller::MPPIController'
     assert suivi['motion_model'] == 'Omni'
     assert 'TwirlingCritic' in suivi['critics']
     for critique in suivi['critics']:
@@ -78,6 +79,24 @@ def test_marche_droite(reglages):
     # un pivot de cet angle tient largement dans le délai, à la rotation du vrai robot (12 °/s)
     duree_pivot = progres['required_movement_angle'] / math.radians(12.0)
     assert duree_pivot < progres['movement_time_allowance'] / 3
+    # Le pivot sur place de Nav2 devant MPPI : sans lui, MPPI faisait ses demi-tours en arc, en
+    # avançant, et près d'un mur l'arc menait le robot dans le cercle d'arrêt du Collision
+    # Monitor, où il restait coincé (critère 45, départ du CDI, nuit du 16/12).
+    assert suivi['plugin'] == 'nav2_rotation_shim_controller::RotationShimController'
+    assert 0.4 <= suivi['angular_dist_threshold'] <= 0.8          # pivot au-delà de 23 à 46°
+    assert 0.3 <= suivi['forward_sampling_distance'] <= 1.0
+    assert suivi['rotate_to_heading_angular_vel'] == suivi['wz_max']
+    assert suivi['simulate_ahead_time'] > 0.0
+    # le pivot part d'un coup à sa vitesse (le lisseur fait la rampe) : sinon, ralenti de moitié
+    # près d'un mur, il passe sous la zone morte de rotation du pont et le robot ne tourne pas
+    periode = 1.0 / controleur['controller_frequency']
+    assert suivi['max_angular_accel'] * periode >= suivi['rotate_to_heading_angular_vel']
+    fichier_pont = Path(__file__).resolve().parents[2] / 'g1_bridge' / 'config' / 'pont.yaml'
+    pont = yaml.safe_load(fichier_pont.read_text(encoding='utf-8'))['pont_g1']['ros__parameters']
+    ralenti = min(z['slowdown_ratio'] for z in params(reglages, 'collision_monitor').values()
+                  if isinstance(z, dict) and z.get('action_type') == 'slowdown')
+    # même avec vitesse_max:=0.2 (rotation divisée par deux) et dans une zone « ralentir »
+    assert suivi['rotate_to_heading_angular_vel'] * 0.5 * ralenti >= pont['zone_morte_rot']
 
 
 def test_calcul_du_controleur_allege_pour_le_jetson(reglages):
@@ -333,7 +352,8 @@ def test_reel_ne_differe_que_par_les_vitesses_et_l_horloge():
 
     comparer(simu, reel, ())
     autorisees = {'use_sim_time', 'vx_max', 'vy_max', 'wz_max', 'max_velocity', 'min_velocity',
-                  'max_rotational_vel', 'vx_min'}         # vx_min : vague 5, pas de recul
+                  'max_rotational_vel', 'vx_min',         # vx_min : vague 5, pas de recul
+                  'rotate_to_heading_angular_vel'}        # le pivot sur place, comme wz_max
     assert set(differences) <= autorisees, set(differences) - autorisees
 
 

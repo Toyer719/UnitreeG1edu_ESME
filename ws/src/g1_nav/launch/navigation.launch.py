@@ -24,10 +24,10 @@ Ce que lance ce fichier :
     des points placés ; là où le LiDAR voit le sol : réglage ecarter_par_le_sol, désactivé par
     défaut) ; relancé par ros2 launch s'il s'arrête ;
     marche:= (correction du 16/12/2026 ; défaut : la variable G1_MARCHE si elle existe, sinon
-    droite) : droite, les réglages des fichiers : le robot pivote sur place vers son chemin,
-    puis avance face à lui, sans pas de côté ; diagonale : la marche d'avant le 16/12, avec le
-    pas de côté (MARCHE_DIAGONALE : le robot avance en diagonale, à 30 ou 40° de son chemin),
-    gardée en secours ;
+    droite) : droite, les réglages des fichiers : le robot pivote sur place vers son chemin
+    (RotationShimController devant MPPI), puis avance face à lui, sans pas de côté ; diagonale :
+    la marche d'avant le 16/12, MPPI seul avec le pas de côté (MARCHE_DIAGONALE : le robot
+    avance en diagonale, à 30 ou 40° de son chemin), gardée en secours ;
     moteur:=unitree : pas de Nav2, le guide passe par la commande 1102 du robot ;
   - le pont g1_bridge (pont:=auto : avec Nav2, sauf en localisation simu) : /cmd_vel → ordres de
     marche 7105 du robot, avec ses sécurités (section 10.3) ; vitesse_max:=0.2 (m/s, premiers
@@ -127,6 +127,8 @@ TOLERANCE_ORIENTATION_PONT_RAD = 0.40
 # TwirlingCritic, cap libre jusqu'à 57° du chemin), gardés en secours : G1_MARCHE=diagonale.
 MARCHES = ('droite', 'diagonale')
 MARCHE_DIAGONALE = {
+    # MPPI seul, sans le pivot sur place (RotationShimController) de la marche droite
+    'FollowPath.plugin': 'nav2_mppi_controller::MPPIController',
     'FollowPath.TwirlingCritic.cost_weight': 10.0,
     'FollowPath.PathAngleCritic.cost_weight': 2.0,
     'FollowPath.PathAngleCritic.max_angle_to_furthest': 1.0,
@@ -445,8 +447,9 @@ def vitesses_nav2(reglages, plafonds):
     """
     vitesse_max:= (vague 5) : vitesses maximales de Nav2 baissées comme les plafonds du pont.
 
-    Renvoie {nœud: paramètres} pour le controller_server (FollowPath.vx_max, vy_max, wz_max) et le
-    velocity_smoother (max_velocity, min_velocity), ou {} sans vitesse_max. Le rapport est
+    Renvoie {nœud: paramètres} pour le controller_server (FollowPath.vx_max, vy_max, wz_max, et la
+    vitesse du pivot sur place rotate_to_heading_angular_vel) et le velocity_smoother
+    (max_velocity, min_velocity), ou {} sans vitesse_max. Le rapport est
     vitesse_max / vx_max du fichier (au plus 1) : vx_max de Nav2 vaut alors vitesse_max, et vy,
     wz baissent d'autant. Le modèle de MPPI reste juste. Attention : avec le pont, une consigne
     ralentie sous sa vitesse minimale (0,2 m/s) est remontée à 0,2 : les zones « ralentir » du
@@ -465,9 +468,11 @@ def vitesses_nav2(reglages, plafonds):
     def baisser(valeur):
         return round(float(valeur) * part, 3) + 0.0       # + 0.0 : jamais de -0.0
 
+    # rotate_to_heading_angular_vel : le pivot sur place de la marche droite, baissé comme wz_max
+    axes = ('vx_max', 'vy_max', 'wz_max', 'rotate_to_heading_angular_vel')
     return {
         'controller_server': {f'FollowPath.{axe}': baisser(suivi[axe])
-                              for axe in ('vx_max', 'vy_max', 'wz_max')},
+                              for axe in axes if axe in suivi},
         'velocity_smoother': {'max_velocity': [baisser(v) for v in lisseur['max_velocity']],
                               'min_velocity': [baisser(v) for v in lisseur['min_velocity']]},
     }

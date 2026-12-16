@@ -363,6 +363,8 @@ def test_vitesse_reduite_aussi_pour_nav2(lancement, dossier):
     assert {k: controleur[k] for k in ('FollowPath.vx_max', 'FollowPath.vy_max',
                                        'FollowPath.wz_max')} == {
         'FollowPath.vx_max': 0.25, 'FollowPath.vy_max': 0.0, 'FollowPath.wz_max': 0.375}
+    # 16/12/2026 : le pivot sur place de la marche droite baisse comme wz_max
+    assert controleur['FollowPath.rotate_to_heading_angular_vel'] == 0.375
     # 16/12/2026 : marche droite, vy_max 0 dans le fichier ; le lisseur garde son plafond
     lisseur = parametres(n['velocity_smoother'])
     assert list(lisseur['max_velocity']) == [0.25, 0.125, 0.375]       # launch_ros : un tuple
@@ -591,7 +593,8 @@ def test_course_copies_du_contrat(lancement):
 
 # --- Marche droite ou diagonale (correction du 16/12/2026) -----------------------------------
 
-DIAGONALE = {'FollowPath.TwirlingCritic.cost_weight': 10.0,
+DIAGONALE = {'FollowPath.plugin': 'nav2_mppi_controller::MPPIController',
+             'FollowPath.TwirlingCritic.cost_weight': 10.0,
              'FollowPath.PathAngleCritic.cost_weight': 2.0,
              'FollowPath.PathAngleCritic.max_angle_to_furthest': 1.0,
              'FollowPath.PathAlignCritic.offset_from_furthest': 20,
@@ -613,6 +616,8 @@ def test_marche_diagonale_rend_le_controleur_d_avant(lancement, dossier, monkeyp
     monkeypatch.delenv('G1_MARCHE', raising=False)
     liste = actions(lancement, dossier, marche='diagonale')                 # simulation : vx 0,5
     controleur = parametres(noeuds(liste)['controller_server'])
+    # MPPI seul, sans le pivot sur place (launch_ros range les chaînes en substitutions)
+    controleur['FollowPath.plugin'] = texte(controleur['FollowPath.plugin'])
     assert {k: v for k, v in controleur.items() if k.startswith('FollowPath.')} == dict(
         DIAGONALE, **{'FollowPath.vy_max': 0.25})
     assert isinstance(controleur['FollowPath.PathAlignCritic.offset_from_furthest'], int)
@@ -628,6 +633,7 @@ def test_marche_diagonale_rend_le_controleur_d_avant(lancement, dossier, monkeyp
     assert {k: controleur[k] for k in ('FollowPath.vx_max', 'FollowPath.vy_max',
                                        'FollowPath.wz_max')} == {
         'FollowPath.vx_max': 0.2, 'FollowPath.vy_max': 0.1, 'FollowPath.wz_max': 0.3}
+    controleur['FollowPath.plugin'] = texte(controleur['FollowPath.plugin'])
     assert {k: controleur[k] for k in DIAGONALE} == DIAGONALE
 
 
@@ -639,9 +645,11 @@ def test_marche_diagonale_remet_les_valeurs_d_avant_le_16_12(lancement):
             'controller_server']['ros__parameters']['FollowPath']
         assert suivi['vy_max'] == 0.0 and suivi['TwirlingCritic']['cost_weight'] == 0.0
         for cle in DIAGONALE:
-            _, critique, reglage = cle.split('.')
-            assert reglage in suivi[critique], cle
-            assert suivi[critique][reglage] != DIAGONALE[cle], cle
+            valeur = suivi
+            for nom_cle in cle.split('.')[1:]:          # FollowPath.plugin, FollowPath.X.y
+                assert nom_cle in valeur, cle
+                valeur = valeur[nom_cle]
+            assert valeur != DIAGONALE[cle], cle
         en_plus = lancement.reglages_marche('diagonale', str(chemin))['controller_server']
         assert en_plus == dict(DIAGONALE, **{'FollowPath.vy_max': vy})
         assert lancement.reglages_marche('droite', str(chemin)) == {}
