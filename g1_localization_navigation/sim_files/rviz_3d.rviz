@@ -1,0 +1,71 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Affichages 3D
+  - Class: rviz_common/Views
+    Name: Vues
+Visualization Manager:
+  Class: ""
+  Name: root
+  Enabled: true
+  Global Options:
+    Fixed Frame: map
+    Frame Rate: 25
+    Background Color: 34; 46; 58
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Name: Sol / Carte 2D
+      Enabled: true
+      Alpha: 0.9
+      Color Scheme: map
+      Draw Behind: true
+      Topic: {Value: /map, Durability Policy: Transient Local, Reliability Policy: Reliable, Depth: 1}
+    - Class: rviz_default_plugins/Marker
+      Name: Murs 3D (ESME)
+      Enabled: true
+      Topic: {Value: /walls, Durability Policy: Transient Local, Reliability Policy: Reliable, Depth: 1}
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Salles (47 points)
+      Enabled: true
+      Topic: {Value: /rooms_3d, Durability Policy: Transient Local, Reliability Policy: Reliable, Depth: 1}
+    - Class: rviz_default_plugins/Map
+      Name: Costmap locale
+      Enabled: true
+      Alpha: 0.45
+      Color Scheme: costmap
+      Topic: {Value: /local_costmap/costmap, Durability Policy: Volatile, Reliability Policy: Reliable, Depth: 1}
+    - Class: rviz_default_plugins/Path
+      Name: Trajectoire Nav2 (/plan)
+      Enabled: true
+      Color: 0; 150; 255
+      Line Style: Billboards
+      Line Width: 0.28
+      Topic: {Value: /plan, Durability Policy: Volatile, Reliability Policy: Reliable, Depth: 1}
+    - Class: rviz_default_plugins/RobotModel
+      Name: Robot G1 EDU
+      Enabled: true
+      Description Source: Topic
+      Description Topic: {Value: /robot_description, Durability Policy: Transient Local, Reliability Policy: Reliable, Depth: 1}
+      Visual Enabled: true
+      Collision Enabled: false
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/SetGoal
+      Topic: {Value: /goal_pose}
+  Transformation:
+    Current:
+      Class: rviz_default_plugins/TF
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Vue 3D G1
+      Target Frame: base_link
+      Distance: 14.0
+      Pitch: 0.72
+      Yaw: 4.85
+      Focal Point: {X: 2.0, Y: 0.0, Z: 0.6}
+Window Geometry:
+  Width: 1400
+  Height: 780
+  X: 0
+  Y: 0

@@ -1,0 +1,86 @@
+map_server:
+  ros__parameters:
+    use_sim_time: true
+    yaml_filename: ""
+
+amcl:
+  ros__parameters:
+    use_sim_time: true
+    base_frame_id: base_link
+    scan_topic: /scan
+    min_particles: 400   # num de particles
+    max_particles: 1500
+    alpha1: 0.05         #运动噪声 1：转弯造成的“转弯误差” 2：直走造成的“转弯误差” 3：直走造成的“距离误差” 4：转弯造成的“距离误差”
+    alpha2: 0.05
+    alpha3: 0.05
+    alpha4: 0.05
+    update_min_d: 0.06   #重采
+    update_min_a: 0.07
+    max_beams: 80
+    sigma_hit: 0.15      # σ
+    set_initial_pose: true
+    initial_pose: {x: 18.82, y: 16.99, z: 0.0, yaw: 0.0}
+
+planner_server:
+  ros__parameters:
+    use_sim_time: true
+    planner_plugins: ["GridBased"]
+    GridBased:
+      plugin: nav2_navfn_planner/NavfnPlanner
+      use_astar: true
+      allow_unknown: false
+
+controller_server:
+  ros__parameters:
+    use_sim_time: true
+    controller_plugins: ["FollowPath"]
+    FollowPath:
+      plugin: nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+      desired_linear_vel: 0.40
+      regulated_linear_scaling_min_speed: 0.20
+      rotate_to_heading_min_angle: 0.65
+      lookahead_dist: 0.55
+
+velocity_smoother:
+  ros__parameters:
+    use_sim_time: true
+    max_velocity: [0.40, 0.0, 0.80]
+    min_velocity: [-0.25, 0.0, -0.80]
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      use_sim_time: true
+      robot_base_frame: base_link
+      robot_radius: 0.30
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      static_layer: {plugin: nav2_costmap_2d::StaticLayer}
+      obstacle_layer:
+        plugin: nav2_costmap_2d::ObstacleLayer
+        observation_sources: scan
+        scan: {topic: /scan, data_type: LaserScan, marking: true, clearing: true}
+      inflation_layer: {plugin: nav2_costmap_2d::InflationLayer, inflation_radius: 0.65, cost_scaling_factor: 3.0}
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      use_sim_time: true
+      global_frame: odom
+      robot_base_frame: base_link
+      rolling_window: true
+      width: 3
+      height: 3
+      robot_radius: 0.30
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      static_layer: {plugin: nav2_costmap_2d::StaticLayer}
+      obstacle_layer:
+        plugin: nav2_costmap_2d::ObstacleLayer
+        observation_sources: scan
+        scan: {topic: /scan, data_type: LaserScan, marking: true, clearing: true}
+      inflation_layer: {plugin: nav2_costmap_2d::InflationLayer, inflation_radius: 0.65, cost_scaling_factor: 3.0}
+
+bt_navigator:
+  ros__parameters:
+    use_sim_time: true
+    robot_base_frame: base_link
+    default_server_timeout: 250
