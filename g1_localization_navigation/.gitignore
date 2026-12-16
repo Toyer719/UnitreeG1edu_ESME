@@ -1,0 +1,8 @@
+# Rapports locaux et fichiers générés
+/report/
+*.pdf
+*.docx
+*.db3*
+*.mcap*
+*.bag
+/sim_files/bridge/lib/libros_gz_bridge.so
