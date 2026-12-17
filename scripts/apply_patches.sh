@@ -17,8 +17,10 @@ grep -v '^#' patches/BASES.txt | while IFS='|' read -r repo url base; do
     git -C "$repo" remote rename origin upstream
   fi
   if [ -f "patches/$repo.patch" ]; then
+    # Le patch se teste sur le commit de base, pas sur la dernière version d'Unitree.
+    # Un dépôt déjà patché (fichiers modifiés) reste où il est.
+    if git -C "$repo" diff --quiet; then git -C "$repo" checkout -q "$base"; fi
     if git -C "$repo" apply --check --binary "$ROOT/patches/$repo.patch" 2>/dev/null; then
-      git -C "$repo" checkout -q "$base" 2>/dev/null || true
       git -C "$repo" apply --binary "$ROOT/patches/$repo.patch"
       echo "   $repo : patch appliqué (base $base)"
     elif git -C "$repo" apply --check --reverse --binary "$ROOT/patches/$repo.patch" 2>/dev/null; then
